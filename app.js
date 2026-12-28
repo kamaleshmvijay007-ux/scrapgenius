@@ -1083,7 +1083,7 @@
       { minLv: 4, k: 'Tolerance / Check', v: geo.tolerance },
       { minLv: 4, k: 'CO₂ Impact', v: geo.co2Text },
       { minLv: 5, k: 'Tilt & Sharpness', v: `${geo.tiltDeg}° • ${geo.sharpness}%` },
-      { minLv: 6, k: 'Master Tip', v: state.currentItem.scale === 'macro' ? 'Solar + Rainwater = 2x ROI' : 'Modular join = zero glue waste' }
+      { minLv: 6, k: 'Master Tip', v: state.currentItem.scale === 'macro' ? 'Solar + Rainwater = Double Savings!' : 'Modular join = zero glue waste!' }
     ];
 
     $('geoMetricsGrid').innerHTML = metrics.map((m) => {
@@ -1298,7 +1298,7 @@
     if (name === 'NotReadableError' || name === 'TrackStartError') {
       return 'Camera is currently busy in another app. Close other camera apps & tap Retry.';
     }
-    return 'Live WebRTC camera is blocked in this browser view. Use Direct Phone Camera below!';
+    return 'Live camera could not open in this view. Tap Direct Phone Camera below!';
   }
 
   // Full-Screen Camera Handling: call getUserMedia FIRST (before fullscreen!) so browsers never block permission prompt.
@@ -1622,7 +1622,7 @@
       } else if (hasPhoto && dup) {
         dupBanner.hidden = false;
         dupBanner.className = 'dup-banner';
-        dupBanner.textContent = `✅ Unique fresh photo verified! (hash: ${(dup.fp.dHash || dup.fp.sha256).slice(0, 8)})`;
+        dupBanner.textContent = '✅ Fresh unique photo verified! Ready to scan.';
         $('submitConfirmBtn').textContent = '✨ Show What It Becomes!';
       } else {
         dupBanner.hidden = true;
@@ -2654,7 +2654,7 @@
               <strong>${e.mode === 'cleanup' ? '🗑️' : '♻️'} ${e.label}</strong>
               <div class="an-log-meta">${e.dateStr} ${e.timeStr} • ${e.engine}${e.loc ? ` • 📍 ${e.loc.lat},${e.loc.lng}` : (e.area ? ` • 📍 ${e.area}` : '')}</div>
             </div>
-            <span class="an-hash" title="Perceptual dHash fingerprint">#${(e.dHash || e.sha256 || 'n/a').slice(0, 6)}</span>
+            <span class="an-hash" title="Unique photo check ID">✅ #${(e.dHash || e.sha256 || 'ok').slice(0, 5)}</span>
           </div>
         `).join('')
       : `<p class="an-log-meta">No verified photo submissions yet.</p>`;
@@ -2703,7 +2703,7 @@
     } else {
       banner.hidden = false;
       banner.className = 'dup-banner';
-      banner.textContent = `✅ Unique proof photo verified! (hash: ${(dup.fp.dHash || dup.fp.sha256).slice(0, 8)})`;
+      banner.textContent = '✅ Fresh clean-up proof photo verified!';
       if (btn) btn.disabled = false;
     }
   }
@@ -2861,8 +2861,15 @@
 
     if (user && sess) {
       $('authUserName').textContent = `👤 ${user.name}`;
+      if ($('authUserCode')) $('authUserCode').textContent = `User ID: ${user.userCode || 'SG-NEW'}`;
       $('authUserEmail').textContent = user.email;
-      $('authUserPlan').textContent = 'Plan: Beginner Free (Lv.1–Lv.5 Always Free)';
+      if ($('authUserPhone')) $('authUserPhone').textContent = user.phone ? `📱 ${user.phone}` : '📱 Phone not added';
+      const sub = BL ? BL.getCurrentSub() : null;
+      $('authUserPlan').textContent = sub ? `Plan: ${sub.plan.badge} ${sub.plan.name}` : 'Plan: Beginner Free (Lv.1–Lv.5)';
+      if ($('authReverifyDate')) {
+        const nextDt = user.nextReverifyAt ? new Date(user.nextReverifyAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '60 days';
+        $('authReverifyDate').textContent = `🛡️ Next 2-month OTP check: ${nextDt}`;
+      }
       const hrsLeft = Math.max(1, Math.round((sess.expiresAt - Date.now()) / 3600000));
       $('authSessionExp').textContent = `Session active • expires in ~${hrsLeft}h`;
     }
@@ -2992,7 +2999,7 @@
               <strong>${e.action}</strong>
               <div class="an-log-meta">${e.detail} • ${e.userEmail} • ${e.timeStr}</div>
             </div>
-            <span class="an-hash" title="Hash-chained integrity tag">#${(e.hash || '').slice(0, 6)}</span>
+            <span class="an-hash" title="Verified activity record">🛡️ #${(e.hash || '').slice(0, 5)}</span>
           </div>
         `).join('')
       : `<p class="an-log-meta" style="padding:8px">No audit events recorded for this filter yet.</p>`;
@@ -3139,57 +3146,254 @@
   if ($('cycleYearlyBtn')) $('cycleYearlyBtn').addEventListener('click', () => { state.billingCycle = 'yearly'; renderPlansGrid(); });
 
   // ========================================================
-  // Step 3: 4-Angle Marketplace, Quality Scoring & Weekly Auction
+  // Step 3 (v19): 360° Craft Studio Marketplace, Funny Quotes,
+  //               Strict Visitor/Free Bid Lock & Weekly Auction
   // ========================================================
   const ANGLE_KEYS = ['front', 'back', 'left', 'right'];
   const ANGLE_LABELS = { front: 'Front', back: 'Back', left: 'Left', right: 'Right' };
+  const SIDE_FUN_LABELS = {
+    front: '😎 Mass Front',
+    back: '🕵️ Back Proof',
+    left: '👈 Left Curve',
+    right: '✨ Right Polish'
+  };
+  const MKT_JOKES = [
+    '🤣 "Idhu second-hand illa bro… SECOND CHANCE luxury!"',
+    '😂 "Amma thooki podra munnaadi Market-la ₹500 tag podunga!"',
+    '😎 "Broken mug-la pen potta → ₹250 Vintage Studio Decor!"',
+    '🪑 "Old chair solradhu: Boss, ennai sell pannunga, retire aagaren!"',
+    '💸 "Kuppai-um kooda 4 side photo potta VIP product aagum!"',
+    '🏆 "Indha week trash, next Sunday Weekly Auction star macha!"',
+    '😄 "Plastic bottle: Naan dustbin-ku poga maaten, balcony-la poven!"',
+    '🛒 "Budget-friendly? Illa bro, FUN-friendly & Earth-friendly!"'
+  ];
+  let mktJokeIdx = 0;
+  const studioModeMap = {}; // id -> 'slide' | 'split' | 'spin'
+  const studioAutoMap = {}; // id -> intervalId
+
+  function refreshMktComedy() {
+    if ($('mktComedyText')) $('mktComedyText').textContent = MKT_JOKES[mktJokeIdx % MKT_JOKES.length];
+  }
+  if ($('mktComedyNextBtn')) {
+    $('mktComedyNextBtn').addEventListener('click', () => {
+      mktJokeIdx = (mktJokeIdx + 1) % MKT_JOKES.length;
+      refreshMktComedy();
+      G.playSfx('pop');
+      if (AU && AU.isLoggedIn()) grantXp(3, 'comedy', $('mktComedyNextBtn'));
+    });
+  }
 
   function renderAngleVisual(angleObj) {
-    if (!angleObj) return MK.makeAngleCardSvg('No Photo', 'Angle not uploaded', '#58635C');
+    if (!angleObj) return MK.makeAngleCardSvg('No Photo', 'Side not uploaded yet', '#58635C');
     if (typeof angleObj === 'string' && angleObj.startsWith('data:image')) {
-      return `<img src="${angleObj}" alt="Creation angle" draggable="false" />`;
+      return `<img src="${angleObj}" alt="Creation side" draggable="false" />`;
     }
     if (angleObj.dataUrl) {
-      return `<img src="${angleObj.dataUrl}" alt="${angleObj.label || 'Angle'}" draggable="false" />`;
+      return `<img src="${angleObj.dataUrl}" alt="${angleObj.label || 'Side'}" draggable="false" />`;
     }
     if (angleObj.photoUrl) {
-      return `<img src="${angleObj.photoUrl}" alt="${angleObj.label || 'Angle'}" draggable="false" />`;
+      return `<img src="${angleObj.photoUrl}" alt="${angleObj.label || 'Side'}" draggable="false" />`;
     }
-    return MK.makeAngleCardSvg(angleObj.label || 'Angle', angleObj.note || '', angleObj.color || '#1F7A54');
+    return MK.makeAngleCardSvg(angleObj.label || 'Side', angleObj.note || '', angleObj.color || '#1F7A54');
+  }
+
+  function buildStudioHtml(id, anglesObj, activeKey) {
+    const mode = studioModeMap[id] || 'slide';
+    const isAuto = Boolean(studioAutoMap[id]);
+    const idx = Math.max(0, ANGLE_KEYS.indexOf(activeKey));
+    const currKey = ANGLE_KEYS[idx];
+    const currObj = (anglesObj && anglesObj[currKey]) || null;
+
+    let stageHtml = '';
+    if (mode === 'split') {
+      stageHtml = `<div class="studio-split-grid">
+        ${ANGLE_KEYS.map((k) => `
+          <div class="studio-split-cell" data-studio-pick="${id}" data-side="${k}" title="Tap to open ${ANGLE_LABELS[k]}">
+            ${renderAngleVisual(anglesObj && anglesObj[k])}
+            <span class="studio-split-tag">${SIDE_FUN_LABELS[k]}</span>
+          </div>
+        `).join('')}
+      </div>`;
+    } else if (mode === 'spin') {
+      stageHtml = `<div class="studio-spin-stage" data-studio-spin="${id}">
+        <div class="studio-spin-card" data-spin-card="${id}">
+          ${renderAngleVisual(currObj)}
+        </div>
+        <span class="studio-side-pill">${SIDE_FUN_LABELS[currKey]} (${idx + 1}/4)</span>
+        <span class="studio-spin-hint">🌀 Drag Left / Right to Spin Sides!</span>
+      </div>`;
+    } else {
+      stageHtml = `<div class="studio-slide-stage">
+        <div class="studio-slide-inner">${renderAngleVisual(currObj)}</div>
+        <span class="studio-side-pill">${SIDE_FUN_LABELS[currKey]} (${idx + 1}/4)</span>
+        <button type="button" class="studio-arrow prev" data-studio-step="${id}" data-dir="-1" aria-label="Previous side">‹</button>
+        <button type="button" class="studio-arrow next" data-studio-step="${id}" data-dir="1" aria-label="Next side">›</button>
+        <div class="studio-dots">
+          ${ANGLE_KEYS.map((k, i) => `<button type="button" class="studio-dot ${i === idx ? 'active' : ''}" data-studio-pick="${id}" data-side="${k}" aria-label="View ${ANGLE_LABELS[k]}"></button>`).join('')}
+        </div>
+      </div>`;
+    }
+
+    return `<div class="studio-wrap" data-studio-root="${id}">
+      <div class="studio-mode-bar">
+        <div class="studio-modes">
+          <button type="button" class="studio-mode-btn ${mode === 'slide' ? 'active' : ''}" data-studio-mode="${id}" data-mode="slide">🎞️ Slide</button>
+          <button type="button" class="studio-mode-btn ${mode === 'split' ? 'active' : ''}" data-studio-mode="${id}" data-mode="split">↔️ Side-by-Side</button>
+          <button type="button" class="studio-mode-btn ${mode === 'spin' ? 'active' : ''}" data-studio-mode="${id}" data-mode="spin">🌀 3D Spin</button>
+        </div>
+        <button type="button" class="studio-auto-btn ${isAuto ? 'active' : ''}" data-studio-auto="${id}">${isAuto ? '⏸ Stop Auto' : '▶ Auto Slide'}</button>
+      </div>
+      ${stageHtml}
+    </div>`;
+  }
+
+  function bindStudioEvents(container, id, getCurrKey, setCurrKey, rerenderFn) {
+    if (!container) return;
+    container.querySelectorAll(`[data-studio-mode="${id}"]`).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        studioModeMap[id] = btn.dataset.mode;
+        G.playSfx('pop');
+        rerenderFn();
+      });
+    });
+    container.querySelectorAll(`[data-studio-step="${id}"]`).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dir = Number(btn.dataset.dir || 1);
+        const i = Math.max(0, ANGLE_KEYS.indexOf(getCurrKey()));
+        setCurrKey(ANGLE_KEYS[(i + dir + ANGLE_KEYS.length) % ANGLE_KEYS.length]);
+        G.playSfx('pop');
+        rerenderFn();
+      });
+    });
+    container.querySelectorAll(`[data-studio-pick="${id}"]`).forEach((el) => {
+      el.addEventListener('click', () => {
+        setCurrKey(el.dataset.side);
+        if (studioModeMap[id] === 'split') studioModeMap[id] = 'slide';
+        G.playSfx('pop');
+        rerenderFn();
+      });
+    });
+    container.querySelectorAll(`[data-studio-auto="${id}"]`).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (studioAutoMap[id]) {
+          clearInterval(studioAutoMap[id]);
+          delete studioAutoMap[id];
+        } else {
+          studioModeMap[id] = 'slide';
+          studioAutoMap[id] = setInterval(() => {
+            if (!$('viewMarket') || !$('viewMarket').classList.contains('active')) return;
+            const i = Math.max(0, ANGLE_KEYS.indexOf(getCurrKey()));
+            setCurrKey(ANGLE_KEYS[(i + 1) % ANGLE_KEYS.length]);
+            rerenderFn();
+          }, 1800);
+        }
+        G.playSfx('pop');
+        rerenderFn();
+      });
+    });
+
+    // Interactive 3D Drag / Swipe Spin
+    const spinStage = container.querySelector(`[data-studio-spin="${id}"]`);
+    const spinCard = container.querySelector(`[data-spin-card="${id}"]`);
+    if (spinStage && spinCard) {
+      let startX = null;
+      const start = (x) => { startX = x; };
+      const move = (x) => {
+        if (startX === null) return;
+        const dx = x - startX;
+        const deg = Math.max(-28, Math.min(28, dx * 0.25));
+        spinCard.style.transform = `rotateY(${deg}deg) scale(1.02)`;
+      };
+      const end = (x) => {
+        if (startX === null) return;
+        const dx = x - startX;
+        startX = null;
+        spinCard.style.transform = 'rotateY(0deg)';
+        if (Math.abs(dx) > 36) {
+          const dir = dx < 0 ? 1 : -1;
+          const i = Math.max(0, ANGLE_KEYS.indexOf(getCurrKey()));
+          setCurrKey(ANGLE_KEYS[(i + dir + ANGLE_KEYS.length) % ANGLE_KEYS.length]);
+          G.playSfx('pop');
+          rerenderFn();
+        }
+      };
+      spinStage.addEventListener('pointerdown', (e) => start(e.clientX));
+      spinStage.addEventListener('pointermove', (e) => move(e.clientX));
+      spinStage.addEventListener('pointerup', (e) => end(e.clientX));
+      spinStage.addEventListener('pointerleave', () => { startX = null; spinCard.style.transform = 'rotateY(0deg)'; });
+    }
   }
 
   function renderAuctionArena() {
     if (!MK || !$('auctionArena')) return;
     const auc = MK.getAuction();
-    const canBid = Boolean(BL && BL.canBidAuction());
+    const loggedIn = Boolean(AU && AU.isLoggedIn());
+    const canBid = Boolean(loggedIn && BL && BL.canBidAuction());
 
     $('auctionTitle').textContent = `${auc.emoji} ${auc.title}`;
     $('auctionSellerMeta').textContent = `By ${auc.seller} • 📍 ${auc.area} • Min +₹${auc.minStep}/bid`;
     $('auctionCountdown').textContent = auc.countdown;
     $('auctionCurrentBid').textContent = `₹${Number(auc.currentBid).toLocaleString('en-IN')}`;
     $('auctionLeaderTag').textContent = `👑 ${auc.highestBidder}`;
-    $('auctionBidInput').placeholder = `Min ₹${auc.minNextBid}`;
-    if (!Number($('auctionBidInput').value) || Number($('auctionBidInput').value) < auc.minNextBid) {
-      $('auctionBidInput').value = String(auc.minNextBid);
+
+    // STRICTLY lock rate-quote input box for Visitors & Free users!
+    const bidForm = $('auctionBidForm');
+    const bidInp = $('auctionBidInput');
+    const bidBtn = $('auctionBidBtn');
+    const lockedBox = $('auctionLockedBox');
+    const lockedText = $('auctionLockedText');
+    const unlockBtn = $('auctionUnlockBtn');
+
+    if (canBid) {
+      if (bidForm) bidForm.hidden = false;
+      if (bidInp) {
+        bidInp.disabled = false;
+        bidInp.placeholder = `Min ₹${auc.minNextBid}`;
+        if (!Number(bidInp.value) || Number(bidInp.value) < auc.minNextBid) bidInp.value = String(auc.minNextBid);
+      }
+      if (bidBtn) { bidBtn.disabled = false; bidBtn.textContent = '🔨 Place Bid'; }
+      if (lockedBox) lockedBox.hidden = true;
+      $('auctionAccessNote').textContent = `✅ Paid member (${BL.getCurrentSub().plan.name}) — You can quote & bid live!`;
+    } else {
+      if (bidForm) bidForm.hidden = true;
+      if (bidInp) { bidInp.disabled = true; bidInp.value = ''; }
+      if (bidBtn) bidBtn.disabled = true;
+      if (lockedBox) lockedBox.hidden = false;
+      if (!loggedIn) {
+        $('auctionAccessNote').textContent = '👀 Visitor Read-Only — Rate quoting disabled!';
+        if (lockedText) lockedText.textContent = '🔒 Login required (Pro or Master) to quote a bid rate or participate in the Weekly Auction.';
+        if (unlockBtn) unlockBtn.textContent = '🔐 Sign In / Join Free';
+      } else {
+        $('auctionAccessNote').textContent = '👀 Free Plan Viewer — Watch live auction only!';
+        if (lockedText) lockedText.textContent = '🔒 Free users can watch only — upgrade to Pro or Master to quote bids!';
+        if (unlockBtn) unlockBtn.textContent = '💎 Upgrade to Bid';
+      }
     }
 
-    $('auctionAccessNote').textContent = canBid
-      ? `✅ Paid member (${BL.getCurrentSub().plan.name}) — You can bid live!`
-      : '👀 Free Viewer Mode — Upgrade to Pro or Master to place bids!';
-    $('auctionBidBtn').textContent = canBid ? '🔨 Place Bid' : '🔒 Bid (Paid Only)';
-
-    // 4-angle viewer for weekly auction
-    const actAngle = state.auctionAngle || 'front';
-    $('auctionViewer').innerHTML = renderAngleVisual(auc.angles && auc.angles[actAngle]);
-    $('auctionAngleTabs').innerHTML = ANGLE_KEYS.map((k) => `
-      <button type="button" class="angle-tab-btn ${k === actAngle ? 'active' : ''}" data-auc-angle="${k}">${ANGLE_LABELS[k]}</button>
-    `).join('');
-    $('auctionAngleTabs').querySelectorAll('[data-auc-angle]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.auctionAngle = btn.dataset.aucAngle;
-        renderAuctionArena();
+    if (unlockBtn && !unlockBtn.dataset.bound) {
+      unlockBtn.dataset.bound = '1';
+      unlockBtn.addEventListener('click', () => {
+        if (!AU || !AU.isLoggedIn()) {
+          G.playSfx('pop');
+          if (typeof syncAuthGate === 'function') syncAuthGate(false);
+        } else {
+          openPlansModal('auction_gate');
+        }
       });
-    });
+    }
+
+    // Creative 360° Studio viewer for weekly auction
+    const actAngle = state.auctionAngle || 'front';
+    if ($('auctionStudioWrap')) {
+      $('auctionStudioWrap').innerHTML = buildStudioHtml('__auction__', auc.angles, actAngle);
+      bindStudioEvents(
+        $('auctionStudioWrap'),
+        '__auction__',
+        () => state.auctionAngle || 'front',
+        (k) => { state.auctionAngle = k; },
+        renderAuctionArena
+      );
+    }
 
     $('auctionBidHistory').innerHTML = (auc.bids || []).slice().reverse().slice(0, 6).map((b, i) => `
       <div class="auc-bid-row">
@@ -3209,7 +3413,13 @@
 
   function renderMarketView() {
     if (!MK || !$('marketGrid')) return;
+    refreshMktComedy();
     renderAuctionArena();
+
+    const loggedIn = Boolean(AU && AU.isLoggedIn());
+    if ($('openMarketPostBtn')) {
+      $('openMarketPostBtn').textContent = loggedIn ? '📸 Post 360° Item' : '🔒 Login to Sell / Post';
+    }
 
     document.querySelectorAll('.mkt-filter-pill').forEach((p) => {
       p.classList.toggle('active', p.dataset.mktFilter === state.marketFilter);
@@ -3219,8 +3429,23 @@
     $('marketGrid').innerHTML = posts.map((p) => {
       const sc = MK.computeQualityScore(p);
       const currAngle = state.mktAngleMap[p.id] || 'front';
-      const activeObj = (p.angles && p.angles[currAngle]) || null;
       const liked = MK.hasLiked(p.id);
+
+      const buyBtnHtml = p.forSale
+        ? (loggedIn
+            ? `<button type="button" class="btn btn-primary btn-sm" data-mkt-buy="${p.id}">🛒 Reserve (₹${p.priceInr})</button>`
+            : `<button type="button" class="btn btn-secondary btn-sm mkt-buy-locked" data-mkt-buy="${p.id}">🔒 Login to Buy (₹${p.priceInr})</button>`)
+        : '';
+
+      const commentAreaHtml = loggedIn
+        ? `<form class="comment-form" data-mkt-comment="${p.id}">
+            <input type="text" placeholder="Drop a funny or helpful comment..." autocomplete="off" />
+            <button class="btn btn-secondary btn-sm" type="submit">Send</button>
+          </form>`
+        : `<div class="mkt-locked-comment">
+            <span>🔒 Sign in (Free or Paid) to comment!</span>
+            <button type="button" class="btn btn-secondary btn-sm" data-mkt-login="1">Login</button>
+          </div>`;
 
       return `
         <article class="mkt-card" data-mkt-id="${p.id}">
@@ -3235,18 +3460,11 @@
             </div>
           </div>
 
-          <div class="mkt-viewer">${renderAngleVisual(activeObj)}</div>
-          <div class="angle-tabs">
-            ${ANGLE_KEYS.map((k) => `
-              <button type="button" class="angle-tab-btn ${k === currAngle ? 'active' : ''}" data-post-angle="${p.id}" data-angle-key="${k}">
-                ${p.angles && p.angles[k] ? '✅ ' : ''}${ANGLE_LABELS[k]}
-              </button>
-            `).join('')}
-          </div>
+          ${buildStudioHtml(p.id, p.angles, currAngle)}
 
           <p class="post-caption" style="margin:0">${p.desc || ''}</p>
           <div class="mkt-score-breakdown">
-            Score Breakdown: 📐 ${sc.anglePts}/40 (${sc.angleCount}/4 sides) • 🛡️ ${sc.trustPts}/25 Trust • ✅ ${sc.verifiedPts}/15 Verified • ❤️ ${sc.engagementPts}/20 Likes/Shares
+            Score: 🌀 ${sc.anglePts}/40 (${sc.angleCount}/4 sides) • 🛡️ ${sc.trustPts}/25 Trust • ✅ ${sc.verifiedPts}/15 Verified • ❤️ ${sc.engagementPts}/20 Likes/Shares
           </div>
 
           <div class="mkt-actions">
@@ -3256,7 +3474,7 @@
             <button type="button" class="mkt-act-btn" data-mkt-share="${p.id}">
               📤 Share <span>${p.shares || 0}</span>
             </button>
-            ${p.forSale ? `<button type="button" class="btn btn-primary btn-sm" data-mkt-buy="${p.id}">🛒 Reserve (₹${p.priceInr})</button>` : ''}
+            ${buyBtnHtml}
           </div>
 
           ${(p.comments && p.comments.length) ? `
@@ -3265,19 +3483,21 @@
             </div>
           ` : ''}
 
-          <form class="comment-form" data-mkt-comment="${p.id}">
-            <input type="text" placeholder="Comment on this 4-angle build..." autocomplete="off" />
-            <button class="btn btn-secondary btn-sm" type="submit">Send</button>
-          </form>
+          ${commentAreaHtml}
         </article>
       `;
     }).join('');
 
-    $('marketGrid').querySelectorAll('[data-post-angle]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.mktAngleMap[btn.dataset.postAngle] = btn.dataset.angleKey;
-        renderMarketView();
-      });
+    // Bind 360° Craft Studio controls for each card
+    posts.forEach((p) => {
+      const cardEl = $('marketGrid').querySelector(`[data-mkt-id="${p.id}"]`);
+      bindStudioEvents(
+        cardEl,
+        p.id,
+        () => state.mktAngleMap[p.id] || 'front',
+        (k) => { state.mktAngleMap[p.id] = k; },
+        renderMarketView
+      );
     });
 
     function requireLoginForMarket(actionLabel) {
@@ -3287,6 +3507,10 @@
       if (typeof syncAuthGate === 'function') syncAuthGate(false);
       return false;
     }
+
+    $('marketGrid').querySelectorAll('[data-mkt-login]').forEach((btn) => {
+      btn.addEventListener('click', () => requireLoginForMarket('comment & participate'));
+    });
 
     $('marketGrid').querySelectorAll('[data-mkt-like]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -3304,7 +3528,7 @@
         const pid = btn.dataset.mktShare;
         MK.recordShare(pid);
         const post = MK.getPosts('all').find((x) => x.id === pid);
-        const txt = post ? `Check out "${post.title}" on ScrapGenius 4-Angle Marketplace! ${post.forSale ? `₹${post.priceInr}` : 'Showcase'}` : 'ScrapGenius Marketplace';
+        const txt = post ? `Check out "${post.title}" on ScrapGenius 360° Craft Studio! ${post.forSale ? `₹${post.priceInr}` : 'Showcase'}` : 'ScrapGenius Marketplace';
         try {
           if (navigator.share) await navigator.share({ title: 'ScrapGenius Market', text: txt });
           else if (navigator.clipboard) await navigator.clipboard.writeText(txt);
@@ -3646,17 +3870,40 @@
   if ($('gateVisitorBtn')) $('gateVisitorBtn').addEventListener('click', enterVisitorMarket);
   if ($('visitorSignInBtn')) $('visitorSignInBtn').addEventListener('click', () => syncAuthGate(false));
 
+  let pendingReverifyUser = null;
+
   function switchGateTab(mode) {
     const isLogin = mode === 'login';
+    const isSignup = mode === 'signup';
+    const isForgot = mode === 'forgot';
+    const isReverify = mode === 'reverify';
     if ($('gateTabLogin')) $('gateTabLogin').classList.toggle('active', isLogin);
-    if ($('gateTabSignup')) $('gateTabSignup').classList.toggle('active', !isLogin);
+    if ($('gateTabSignup')) $('gateTabSignup').classList.toggle('active', isSignup);
     if ($('gateLoginForm')) $('gateLoginForm').hidden = !isLogin;
-    if ($('gateSignupForm')) $('gateSignupForm').hidden = isLogin;
+    if ($('gateSignupForm')) $('gateSignupForm').hidden = !isSignup;
+    if ($('gateForgotForm')) $('gateForgotForm').hidden = !isForgot;
+    if ($('gateReverifyForm')) $('gateReverifyForm').hidden = !isReverify;
     if ($('gateAuthError')) $('gateAuthError').hidden = true;
+  }
+
+  function showGateErr(msg) {
+    if (!$('gateAuthError')) return;
+    $('gateAuthError').textContent = msg;
+    $('gateAuthError').hidden = false;
   }
 
   if ($('gateTabLogin')) $('gateTabLogin').addEventListener('click', () => switchGateTab('login'));
   if ($('gateTabSignup')) $('gateTabSignup').addEventListener('click', () => switchGateTab('signup'));
+  if ($('gateForgotOpenBtn')) $('gateForgotOpenBtn').addEventListener('click', () => {
+    if ($('gateForgotResult')) $('gateForgotResult').hidden = true;
+    if ($('gateForgotHint')) $('gateForgotHint').hidden = true;
+    switchGateTab('forgot');
+  });
+  if ($('gateForgotBackBtn')) $('gateForgotBackBtn').addEventListener('click', () => switchGateTab('login'));
+  if ($('gateReverifyBackBtn')) $('gateReverifyBackBtn').addEventListener('click', () => {
+    pendingReverifyUser = null;
+    switchGateTab('login');
+  });
 
   if ($('gateToggleLoginPw')) {
     $('gateToggleLoginPw').addEventListener('click', () => {
@@ -3694,6 +3941,29 @@
     });
   }
 
+  // Send 6-Digit One-Time OTP (Email OR Phone) for Signup
+  if ($('gateSendOtpBtn')) {
+    $('gateSendOtpBtn').addEventListener('click', async () => {
+      if (!AU) return;
+      const chanEl = document.querySelector('input[name="gateOtpChan"]:checked');
+      const channel = chanEl ? chanEl.value : 'email';
+      const target = channel === 'phone' ? ($('gateSignupPhone').value || '') : ($('gateSignupEmail').value || '');
+      const res = await AU.requestOtp({ target, channel, purpose: 'signup' });
+      if (!res.ok) {
+        G.playSfx('roast');
+        showGateErr(res.error);
+        return;
+      }
+      if ($('gateAuthError')) $('gateAuthError').hidden = true;
+      if ($('gateOtpHint')) {
+        $('gateOtpHint').hidden = false;
+        $('gateOtpHint').textContent = `📩 OTP sent to ${res.maskedTarget} (Preview code: ${res.demoCode} • valid 5 min)`;
+      }
+      G.playSfx('cheer');
+      showToast(`📩 Preview OTP for ${channel}: ${res.demoCode}`);
+    });
+  }
+
   if ($('gateLoginForm')) {
     $('gateLoginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -3703,9 +3973,19 @@
         password: $('gateLoginPass').value
       });
       if (!res.ok) {
+        if (res.needsReverify) {
+          pendingReverifyUser = res;
+          if ($('gateReverifyMeta')) {
+            $('gateReverifyMeta').textContent = `Hi ${res.name} (${res.userCode})! It's been 60 days — verify OTP via Email or Phone to stay protected.`;
+          }
+          if ($('gateReverifyHint')) $('gateReverifyHint').hidden = true;
+          if ($('gateReverifyOtpInput')) $('gateReverifyOtpInput').value = '';
+          switchGateTab('reverify');
+          showToast('🗓️ 2-month OTP check needed to continue!');
+          return;
+        }
         G.playSfx('roast');
-        $('gateAuthError').textContent = res.error;
-        $('gateAuthError').hidden = false;
+        showGateErr(res.error);
         return;
       }
       G.playSfx('win');
@@ -3714,7 +3994,7 @@
       syncPlansHeader();
       renderAccountAuditPanel();
       syncAuthGate(false);
-      showToast(`👋 Welcome back, ${res.user.name}!`);
+      showToast(`👋 Welcome back, ${res.user.name} (${res.user.userCode})!`);
     });
   }
 
@@ -3722,25 +4002,125 @@
     $('gateSignupForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!AU) return;
+      const chanEl = document.querySelector('input[name="gateOtpChan"]:checked');
+      const otpChannel = chanEl ? chanEl.value : 'email';
       const res = await AU.signUp({
         name: $('gateSignupName').value,
         email: $('gateSignupEmail').value,
-        password: $('gateSignupPass').value
+        phone: $('gateSignupPhone').value,
+        password: $('gateSignupPass').value,
+        otpChannel,
+        otpCode: ($('gateSignupOtpInput') ? $('gateSignupOtpInput').value : '')
       });
       if (!res.ok) {
         G.playSfx('roast');
-        $('gateAuthError').textContent = res.error;
-        $('gateAuthError').hidden = false;
+        showGateErr(res.error);
         return;
       }
       G.playSfx('congrats');
       triggerConfetti(36);
       $('gateSignupPass').value = '';
+      if ($('gateSignupOtpInput')) $('gateSignupOtpInput').value = '';
       syncAuthHeader();
       syncPlansHeader();
       renderAccountAuditPanel();
       syncAuthGate(false);
-      showToast(`🎉 Welcome, ${res.user.name}! Beginner Lv.1–Lv.5 is Free!`);
+      showToast(`🎉 Verified! Welcome ${res.user.name} — Your User ID is ${res.user.userCode}!`);
+    });
+  }
+
+  // Forgot Username / User ID OTP flow
+  if ($('gateForgotSendBtn')) {
+    $('gateForgotSendBtn').addEventListener('click', async () => {
+      if (!AU) return;
+      const contact = ($('gateForgotContact').value || '').trim();
+      const res = await AU.requestForgotOtp(contact);
+      if (!res.ok) {
+        G.playSfx('roast');
+        showGateErr(res.error);
+        return;
+      }
+      if ($('gateAuthError')) $('gateAuthError').hidden = true;
+      if ($('gateForgotHint')) {
+        $('gateForgotHint').hidden = false;
+        $('gateForgotHint').textContent = `📩 Recovery OTP sent to ${res.maskedTarget} (Preview code: ${res.demoCode})`;
+      }
+      G.playSfx('cheer');
+      showToast(`📩 Recovery OTP: ${res.demoCode}`);
+    });
+  }
+  if ($('gateForgotForm')) {
+    $('gateForgotForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!AU) return;
+      const contact = ($('gateForgotContact').value || '').trim();
+      const code = ($('gateForgotOtpInput').value || '').trim();
+      const res = await AU.verifyForgotAndReveal({ contact, code });
+      if (!res.ok) {
+        G.playSfx('roast');
+        showGateErr(res.error);
+        return;
+      }
+      if ($('gateAuthError')) $('gateAuthError').hidden = true;
+      const r = res.recovered;
+      if ($('gateForgotResult')) {
+        $('gateForgotResult').hidden = false;
+        $('gateForgotResult').innerHTML = `
+          <strong>✅ Account Found!</strong><br/>
+          Username: <strong>${r.name}</strong><br/>
+          User ID: <strong>${r.userCode}</strong><br/>
+          Email: ${r.maskedEmail} • Phone: ${r.maskedPhone}
+        `;
+      }
+      if ($('gateLoginEmail')) $('gateLoginEmail').value = r.userCode;
+      G.playSfx('win');
+      showToast(`🔑 Recovered! User ID ${r.userCode} copied to login box.`);
+    });
+  }
+
+  // 2-Month (60-day) Re-Verification OTP flow
+  if ($('gateReverifySendBtn')) {
+    $('gateReverifySendBtn').addEventListener('click', async () => {
+      if (!AU || !pendingReverifyUser) return;
+      const chanEl = document.querySelector('input[name="gateReverifyChan"]:checked');
+      const channel = chanEl ? chanEl.value : 'email';
+      const target = channel === 'phone' ? pendingReverifyUser.phone : pendingReverifyUser.email;
+      const res = await AU.requestOtp({ target, channel, purpose: 'reverify' });
+      if (!res.ok) {
+        G.playSfx('roast');
+        showGateErr(res.error);
+        return;
+      }
+      if ($('gateAuthError')) $('gateAuthError').hidden = true;
+      if ($('gateReverifyHint')) {
+        $('gateReverifyHint').hidden = false;
+        $('gateReverifyHint').textContent = `📩 Check OTP sent to ${res.maskedTarget} (Preview code: ${res.demoCode})`;
+      }
+      G.playSfx('cheer');
+      showToast(`📩 60-day Check OTP: ${res.demoCode}`);
+    });
+  }
+  if ($('gateReverifyForm')) {
+    $('gateReverifyForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!AU || !pendingReverifyUser) return;
+      const chanEl = document.querySelector('input[name="gateReverifyChan"]:checked');
+      const channel = chanEl ? chanEl.value : 'email';
+      const code = ($('gateReverifyOtpInput').value || '').trim();
+      const res = await AU.completeReverifyLogin({ userId: pendingReverifyUser.userId, channel, code });
+      if (!res.ok) {
+        G.playSfx('roast');
+        showGateErr(res.error);
+        return;
+      }
+      pendingReverifyUser = null;
+      G.playSfx('congrats');
+      triggerConfetti(28);
+      syncAuthHeader();
+      syncPlansHeader();
+      renderAccountAuditPanel();
+      syncAuthGate(false);
+      showToast(`✅ Ownership re-verified for next 60 days! Welcome back, ${res.user.name}!`);
     });
   }
 

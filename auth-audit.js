@@ -129,10 +129,14 @@ window.SG_AUTH = (function () {
     if (!u) return null;
     return {
       id: u.id,
+      userCode: u.userCode || u.id.slice(0, 10).toUpperCase(),
       name: u.name,
       email: u.email,
+      phone: u.phone || '',
       role: u.role || 'member',
       plan: u.plan || 'beginner_free',
+      verifiedAt: u.verifiedAt || null,
+      nextReverifyAt: u.nextReverifyAt || null,
       createdAt: u.createdAt
     };
   }
@@ -189,11 +193,129 @@ window.SG_AUTH = (function () {
     return l;
   }
 
-  async function signUp({ name, email, password }) {
+  const OTP_KEY = 'scrapgenius_otp_v1';
+  const OTP_TTL_MS = 5 * 60 * 1000; // 5 minutes
+  const REVERIFY_DAYS = 60; // Every 2 months!
+  const REVERIFY_MS = REVERIFY_DAYS * 24 * 60 * 60 * 1000;
+
+  function normalizePhone(phone) {
+    const digits = String(phone || '').replace(/\D/g, '');
+    if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+    return digits;
+  }
+
+  function isValidPhone(phone) {
+    const d = normalizePhone(phone);
+    return d.length >= 10 && d.length <= 15;
+  }
+
+  function maskEmail(email) {
+    const [u, dom] = String(email || '').split('@');
+    if (!dom) return '***';
+    return (u.slice(0, 2) + '***@' + dom);
+  }
+
+  function maskPhone(phone) {
+    const d = normalizePhone(phone);
+    if (d.length < 4) return '****';
+    return '******' + d.slice(-4);
+  }
+
+  function generateUserCode() {
+    const arr = new Uint32Array(1);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(arr);
+    else arr[0] = Math.floor(Math.random() * 900000) + 100000;
+    const num = 100000 + (arr[0] % 900000);
+    return `SG-${num}`;
+  }
+
+  function generateSixDigitOtp() {
+    const arr = new Uint32Array(1);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(arr);
+    else arr[0] = Math.floor(Math.random() * 900000) + 100000;
+    return String(100000 + (arr[0] % 900000));
+  }
+
+  function findUserByIdentifier(identifier) {
+    const raw = String(identifier || '').trim();
+    const low = raw.toLowerCase();
+    const phoneDigits = normalizePhone(raw);
+    return getUsers().find((u) =>
+      u.email === low ||
+      (u.userCode && u.userCode.toLowerCase() === low) ||
+      (phoneDigits.length >= 10 && normalizePhone(u.phone) === phoneDigits)
+    ) || null;
+  }
+
+  async function requestOtp({ target, channel = 'email', purpose = 'signup' }) {
+    const cleanTarget = channel === 'phone' ? normalizePhone(target) : normalizeEmail(target);
+    if (channel === 'phone' && !isValidPhone(cleanTarget)) {
+      return { ok: false, error: 'Please enter a valid 10-digit phone number.' };
+    }
+    if (channel === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanTarget)) {
+      return { ok: false, error: 'Please enter a valid email address.' };
+    }
+    const code = generateSixDigitOtp();
+    const salt = randomHex(8);
+    const hash = await sha256Hex(`${salt}:${purpose}:${cleanTarget}:${code}`);
+    saveJson(OTP_KEY, {
+      target: cleanTarget,
+      channel,
+      purpose,
+      salt,
+      hash,
+      attempts: 0,
+      expiresAt: Date.now() + OTP_TTL_MS
+    });
+    const masked = channel === 'phone' ? maskPhone(cleanTarget) : maskEmail(cleanTarget);
+    await logEvent('OTP_SENT', 'SECURITY', `6-digit OTP issued via ${channel.toUpperCase()} (${masked}) for ${purpose} [Demo Mode]`);
+    return {
+      ok: true,
+      channel,
+      maskedTarget: masked,
+      expiresInSec: Math.round(OTP_TTL_MS / 1000),
+      demoCode: code, // Honest Demo Mode: no real SMS/SMTP gateway on static GitHub Pages
+      note: `Demo Mode OTP (real SMS/Email sends in Backend Step 4): ${code}`
+    };
+  }
+
+  async function verifyOtp({ target, channel = 'email', code, purpose = 'signup' }) {
+    const rec = loadJson(OTP_KEY, null);
+    const cleanTarget = channel === 'phone' ? normalizePhone(target) : normalizeEmail(target);
+    const cleanCode = String(code || '').trim();
+    if (!rec) return { ok: false, error: 'No OTP requested yet. Tap Send OTP first!' };
+    if (Date.now() > rec.expiresAt) {
+      localStorage.removeItem(OTP_KEY);
+      return { ok: false, error: 'OTP expired (5 min limit). Please request a new OTP.' };
+    }
+    if (rec.purpose !== purpose || rec.target !== cleanTarget) {
+      return { ok: false, error: 'OTP does not match this email/phone. Request a fresh OTP.' };
+    }
+    if ((rec.attempts || 0) >= 5) {
+      localStorage.removeItem(OTP_KEY);
+      return { ok: false, error: 'Too many wrong OTP tries. Please request a new OTP.' };
+    }
+    const candidate = await sha256Hex(`${rec.salt}:${purpose}:${cleanTarget}:${cleanCode}`);
+    if (!constantTimeEq(candidate, rec.hash)) {
+      rec.attempts = (rec.attempts || 0) + 1;
+      saveJson(OTP_KEY, rec);
+      await logEvent('OTP_FAIL', 'SECURITY', `Invalid OTP attempt for ${purpose} [${rec.attempts}/5]`);
+      return { ok: false, error: `Wrong OTP code (${rec.attempts}/5). Please check and retry.` };
+    }
+    localStorage.removeItem(OTP_KEY);
+    await logEvent('OTP_VERIFIED', 'SECURITY', `Verified ${channel.toUpperCase()} OTP for ${purpose}`);
+    return { ok: true };
+  }
+
+  async function signUp({ name, email, phone, password, otpChannel = 'email', otpCode = '' }) {
     const cleanEmail = normalizeEmail(email);
+    const cleanPhone = normalizePhone(phone);
     const cleanName = sanitizeName(name);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return { ok: false, error: 'Please enter a valid email address.' };
+    }
+    if (!isValidPhone(cleanPhone)) {
+      return { ok: false, error: 'Please enter a valid 10-digit mobile phone number.' };
     }
     if (String(password || '').length < 6) {
       return { ok: false, error: 'Password must be at least 6 characters.' };
@@ -202,18 +324,35 @@ window.SG_AUTH = (function () {
     if (users.some((u) => u.email === cleanEmail)) {
       return { ok: false, error: 'An account with this email already exists. Please Sign In!' };
     }
+    if (users.some((u) => u.phone && normalizePhone(u.phone) === cleanPhone)) {
+      return { ok: false, error: 'An account with this phone number already exists. Please Sign In!' };
+    }
+
+    // Require one-time Email OR Phone OTP verification on registration
+    const target = otpChannel === 'phone' ? cleanPhone : cleanEmail;
+    const otpCheck = await verifyOtp({ target, channel: otpChannel, code: otpCode, purpose: 'signup' });
+    if (!otpCheck.ok) {
+      return { ok: false, error: otpCheck.error, needsOtp: true };
+    }
 
     const salt = randomHex(16);
     const pwHash = await derivePasswordHash(password, salt);
+    const userCode = generateUserCode();
+    const nowMs = Date.now();
     const user = {
-      id: 'usr_' + Date.now().toString(36) + randomHex(3),
+      id: 'usr_' + nowMs.toString(36) + randomHex(3),
+      userCode,
       name: cleanName,
       email: cleanEmail,
+      phone: cleanPhone,
+      otpChannel,
       salt,
       pwHash,
       role: 'member',
-      plan: 'beginner_free', // Beginner Lv.1-Lv.2 always Free!
-      createdAt: new Date().toISOString()
+      plan: 'beginner_free', // Free Lv.1–Lv.5 (Login Compulsory)
+      verifiedAt: nowMs,
+      nextReverifyAt: nowMs + REVERIFY_MS, // Re-verify once every 2 months (60 days)
+      createdAt: new Date(nowMs).toISOString()
     };
     users.push(user);
     saveJson(USERS_KEY, users);
@@ -221,14 +360,17 @@ window.SG_AUTH = (function () {
     const session = {
       token: randomHex(24),
       userId: user.id,
+      userCode: user.userCode,
       name: user.name,
       email: user.email,
+      phone: user.phone,
       plan: user.plan,
-      createdAt: Date.now(),
-      expiresAt: Date.now() + SESSION_TTL_MS
+      nextReverifyAt: user.nextReverifyAt,
+      createdAt: nowMs,
+      expiresAt: nowMs + SESSION_TTL_MS
     };
     saveJson(SESSION_KEY, session);
-    await logEvent('SIGN_UP', 'AUTH', `New account created (${user.name}) — Beginner Free tier`, session);
+    await logEvent('SIGN_UP', 'AUTH', `One-time verified account ${user.userCode} (${user.name}) via ${otpChannel.toUpperCase()} OTP — next check in ${REVERIFY_DAYS}d`, session);
     return { ok: true, user: getCurrentUser(), session };
   }
 
@@ -239,36 +381,129 @@ window.SG_AUTH = (function () {
       return { ok: false, error: `Too many tries. Please wait ${secs}s before retrying.` };
     }
 
-    const cleanEmail = normalizeEmail(email);
-    const user = getUsers().find((u) => u.email === cleanEmail);
+    const rawId = String(email || '').trim();
+    const user = findUserByIdentifier(rawId);
     if (!user) {
       const fails = (lock.fails || 0) + 1;
       saveJson(LOCK_KEY, { fails, until: fails >= MAX_FAILS ? Date.now() + LOCK_MS : 0 });
-      await logEvent('LOGIN_FAIL', 'SECURITY', `Unknown account login attempt (${cleanEmail})`);
-      return { ok: false, error: 'Account not found or wrong password.' };
+      await logEvent('LOGIN_FAIL', 'SECURITY', `Unknown account login attempt (${rawId})`);
+      return { ok: false, error: 'Account not found or wrong password. Try Forgot User ID?' };
     }
 
     const candidate = await derivePasswordHash(password, user.salt);
     if (!constantTimeEq(candidate, user.pwHash)) {
       const fails = (lock.fails || 0) + 1;
       saveJson(LOCK_KEY, { fails, until: fails >= MAX_FAILS ? Date.now() + LOCK_MS : 0 });
-      await logEvent('LOGIN_FAIL', 'SECURITY', `Invalid password attempt (${cleanEmail}) [${fails}/${MAX_FAILS}]`);
+      await logEvent('LOGIN_FAIL', 'SECURITY', `Invalid password attempt (${user.email}) [${fails}/${MAX_FAILS}]`);
       return { ok: false, error: fails >= MAX_FAILS ? 'Account locked for 30s for safety.' : 'Wrong password. Please try again.' };
+    }
+
+    // Backfill older demo accounts with User ID + 60-day re-verify timestamp
+    if (!user.userCode || !user.nextReverifyAt) {
+      const users = getUsers();
+      const idx = users.findIndex((x) => x.id === user.id);
+      if (idx >= 0) {
+        if (!users[idx].userCode) { users[idx].userCode = generateUserCode(); user.userCode = users[idx].userCode; }
+        if (!users[idx].nextReverifyAt) { users[idx].nextReverifyAt = Date.now() + REVERIFY_MS; user.nextReverifyAt = users[idx].nextReverifyAt; }
+        saveJson(USERS_KEY, users);
+      }
+    }
+
+    // Enforce 2-Month (60-day) periodic OTP ownership re-verification
+    if (Date.now() > Number(user.nextReverifyAt || 0)) {
+      await logEvent('REVERIFY_DUE', 'SECURITY', `2-month OTP ownership check required for ${user.userCode || user.email}`);
+      return {
+        ok: false,
+        needsReverify: true,
+        userId: user.id,
+        name: user.name,
+        userCode: user.userCode,
+        email: user.email,
+        phone: user.phone || '',
+        error: '2-month security check! Please verify OTP via Email or Phone to continue.'
+      };
     }
 
     saveJson(LOCK_KEY, { fails: 0, until: 0 });
     const session = {
       token: randomHex(24),
       userId: user.id,
+      userCode: user.userCode,
       name: user.name,
       email: user.email,
+      phone: user.phone || '',
       plan: user.plan || 'beginner_free',
+      nextReverifyAt: user.nextReverifyAt,
       createdAt: Date.now(),
       expiresAt: Date.now() + SESSION_TTL_MS
     };
     saveJson(SESSION_KEY, session);
-    await logEvent('LOGIN', 'AUTH', `Signed in securely (24h session)`, session);
+    await logEvent('LOGIN', 'AUTH', `Signed in securely (${user.userCode || user.email}, 24h session)`, session);
     return { ok: true, user: getCurrentUser(), session };
+  }
+
+  async function completeReverifyLogin({ userId, channel, code }) {
+    const users = getUsers();
+    const idx = users.findIndex((u) => u.id === userId);
+    if (idx < 0) return { ok: false, error: 'Account not found.' };
+    const user = users[idx];
+    const target = channel === 'phone' ? normalizePhone(user.phone) : user.email;
+    const chk = await verifyOtp({ target, channel, code, purpose: 'reverify' });
+    if (!chk.ok) return { ok: false, error: chk.error };
+
+    const nowMs = Date.now();
+    users[idx].verifiedAt = nowMs;
+    users[idx].nextReverifyAt = nowMs + REVERIFY_MS;
+    saveJson(USERS_KEY, users);
+
+    saveJson(LOCK_KEY, { fails: 0, until: 0 });
+    const session = {
+      token: randomHex(24),
+      userId: user.id,
+      userCode: user.userCode,
+      name: user.name,
+      email: user.email,
+      phone: user.phone || '',
+      plan: user.plan || 'beginner_free',
+      nextReverifyAt: users[idx].nextReverifyAt,
+      createdAt: nowMs,
+      expiresAt: nowMs + SESSION_TTL_MS
+    };
+    saveJson(SESSION_KEY, session);
+    await logEvent('REVERIFY_OK', 'AUTH', `2-month ownership check completed via ${channel.toUpperCase()} OTP — valid for next ${REVERIFY_DAYS}d`, session);
+    return { ok: true, user: getCurrentUser(), session };
+  }
+
+  async function requestForgotOtp(contact) {
+    const user = findUserByIdentifier(contact);
+    if (!user) return { ok: false, error: 'No account found for this Email or Phone number.' };
+    const rawDigits = normalizePhone(contact);
+    const channel = (rawDigits.length >= 10 && !String(contact).includes('@')) ? 'phone' : 'email';
+    const target = channel === 'phone' ? normalizePhone(user.phone || contact) : user.email;
+    const res = await requestOtp({ target, channel, purpose: 'forgot' });
+    if (!res.ok) return res;
+    return { ...res, userId: user.id, target };
+  }
+
+  async function verifyForgotAndReveal({ contact, code }) {
+    const user = findUserByIdentifier(contact);
+    if (!user) return { ok: false, error: 'Account not found.' };
+    const rawDigits = normalizePhone(contact);
+    const channel = (rawDigits.length >= 10 && !String(contact).includes('@')) ? 'phone' : 'email';
+    const target = channel === 'phone' ? normalizePhone(user.phone || contact) : user.email;
+    const chk = await verifyOtp({ target, channel, code, purpose: 'forgot' });
+    if (!chk.ok) return { ok: false, error: chk.error };
+    await logEvent('FORGOT_RECOVERY', 'SECURITY', `Recovered username & User ID (${user.userCode}) via ${channel.toUpperCase()} OTP`);
+    return {
+      ok: true,
+      recovered: {
+        name: user.name,
+        userCode: user.userCode || user.id.slice(0, 10).toUpperCase(),
+        maskedEmail: maskEmail(user.email),
+        maskedPhone: user.phone ? maskPhone(user.phone) : 'Not added',
+        email: user.email
+      }
+    };
   }
 
   async function signOut() {
@@ -349,11 +584,17 @@ window.SG_AUTH = (function () {
 
   return {
     MODE: 'local-demo',
+    REVERIFY_DAYS,
     getSession,
     isLoggedIn,
     getCurrentUser,
+    requestOtp,
+    verifyOtp,
     signUp,
     signIn,
+    completeReverifyLogin,
+    requestForgotOtp,
+    verifyForgotAndReveal,
     signOut,
     logEvent,
     getLogs,

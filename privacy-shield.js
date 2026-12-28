@@ -90,14 +90,27 @@ window.SG_SHIELD = (function () {
       isExtendedDisplay = false;
     }
 
-    // 2. Keep Picture-in-Picture disabled on all videos
+    // 2. Keep Picture-in-Picture AND Remote Playback (Screen Cast) disabled on all videos
     document.querySelectorAll('video').forEach((v) => {
       try {
         v.disablePictureInPicture = true;
+        v.disableRemotePlayback = true;
         v.setAttribute('disablepictureinpicture', '');
-        v.setAttribute('controlslist', 'nodownload nopictureinpicture');
+        v.setAttribute('disableremoteplayback', '');
+        v.setAttribute('controlslist', 'nodownload nopictureinpicture noremoteplayback');
       } catch (_) {}
     });
+
+    // 3. Detect screen-cast receiver / extended screen APIs when exposed
+    try {
+      if (navigator.presentation && navigator.presentation.receiver) {
+        navigator.presentation.receiver.connectionList.then((list) => {
+          if (list && list.connections && list.connections.length > 0) {
+            triggerShield('Screen casting detected! Please disconnect casting to protect makers & buyers.', 'CAST_BLOCK');
+          }
+        }).catch(() => {});
+      }
+    } catch (_) {}
   }
 
   function init({ getWatermarkText, onEvent } = {}) {
@@ -113,16 +126,15 @@ window.SG_SHIELD = (function () {
       resumeBtn.addEventListener('click', () => {
         if (window.screen && window.screen.isExtended === true) {
           if (shieldReasonEl) {
-            shieldReasonEl.textContent = 'External display still active — disconnect mirroring/HDMI to view safely, or continue in watermarked mode.';
+            shieldReasonEl.textContent = 'Extra screen or mirroring is still connected. Disconnect it to view safely, or continue with your owner tag visible.';
           }
-          // Allow user to dismiss once if they genuinely use a dual-monitor workstation
           if (resumeBtn.dataset.confirmedOnce === '1') {
             resumeBtn.dataset.confirmedOnce = '';
             isExtendedDisplay = false;
             dismiss();
           } else {
             resumeBtn.dataset.confirmedOnce = '1';
-            resumeBtn.textContent = '⚠️ Acknowledge & Resume (Watermarked)';
+            resumeBtn.textContent = '⚠️ Continue Safely (Tagged)';
           }
           return;
         }
@@ -137,6 +149,16 @@ window.SG_SHIELD = (function () {
     initialized = true;
     document.body.classList.add('sg-content-protected');
 
+    // Block in-page screen capture / recording requests (getDisplayMedia)
+    try {
+      if (navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function') {
+        navigator.mediaDevices.getDisplayMedia = async () => {
+          triggerShield('Screen recording and casting are disabled to protect creators & buyers.', 'CAST_BLOCK');
+          throw new DOMException('Screen capture is disabled by ScrapGenius Privacy Shield.', 'NotAllowedError');
+        };
+      }
+    } catch (_) {}
+
     // Block right-click & drag-to-save on media
     document.addEventListener('contextmenu', (e) => {
       e.preventDefault();
@@ -145,6 +167,13 @@ window.SG_SHIELD = (function () {
     document.addEventListener('dragstart', (e) => {
       if (e.target && (e.target.tagName === 'IMG' || e.target.tagName === 'SVG' || e.target.tagName === 'VIDEO')) {
         e.preventDefault();
+      }
+    });
+    document.addEventListener('copy', (e) => {
+      const tag = e.target && e.target.tagName;
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        e.preventDefault();
+        emit('COPY_BLOCK', 'Copy blocked to protect listings');
       }
     });
 
@@ -164,12 +193,12 @@ window.SG_SHIELD = (function () {
         if (isPrintScr) attemptClipboardClear();
         triggerShield(
           isPrintScr
-            ? 'Screenshot shortcut blocked! Screen hidden & logged.'
+            ? 'Screenshot attempt blocked! Screen hidden & recorded.'
             : isPrint
               ? 'Printing / PDF save is disabled to protect creators.'
-              : 'Capture / inspection shortcut blocked by Privacy Shield.',
+              : 'Quick-capture or inspection shortcut blocked for safety.',
           'CAPTURE_ATTEMPT',
-          2200
+          2400
         );
       }
     }, true);
@@ -177,33 +206,36 @@ window.SG_SHIELD = (function () {
     document.addEventListener('keyup', (e) => {
       if ((e.key || '').toLowerCase() === 'printscreen' || e.keyCode === 44) {
         attemptClipboardClear();
-        triggerShield('PrintScreen detected! Content hidden & watermark logged.', 'CAPTURE_ATTEMPT', 2200);
+        triggerShield('Screenshot key detected! Content hidden for safety.', 'CAPTURE_ATTEMPT', 2400);
       }
     }, true);
 
     // Block Print events
     window.addEventListener('beforeprint', () => {
-      triggerShield('Printing / Save as PDF is blocked on ScrapGenius.', 'CAPTURE_ATTEMPT');
+      triggerShield('Printing and PDF saving are turned off on ScrapGenius.', 'CAPTURE_ATTEMPT');
     });
 
-    // Hide content immediately when switching tabs / opening OS capture sheets
+    // Hide content immediately on app switch / capture sheet / page hide
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        triggerShield('App moved to background — screen protected against previews & capture.', 'BLUR_SHIELD');
+        triggerShield('App moved to background — screen hidden for safety.', 'BLUR_SHIELD');
       }
     });
+    window.addEventListener('pagehide', () => {
+      triggerShield('Screen hidden while leaving app.', 'BLUR_SHIELD');
+    });
 
-    // Blur shield (ignore when an active camera/file picker dialog opens)
+    // Blur shield (skip only while camera modal or file picker is open)
     window.addEventListener('blur', () => {
       const camModal = document.getElementById('cameraModal');
       const camOpen = camModal && !camModal.hidden;
       const filePicking = Boolean(document.body.dataset.filePickerOpen === '1');
       if (!camOpen && !filePicking) {
-        triggerShield('Window lost focus — content temporarily veiled for screen protection.', 'BLUR_SHIELD');
+        triggerShield('Window lost focus — content veiled against screen capture & mirroring.', 'BLUR_SHIELD');
       }
     });
 
-    // Mark transient file-picker opens so picking photos doesn't alarm users
+    // Mark transient file-picker opens so picking photos doesn't interrupt users
     document.addEventListener('click', (e) => {
       const lbl = e.target && e.target.closest ? e.target.closest('label[for], input[type="file"]') : null;
       if (lbl) {
@@ -212,12 +244,12 @@ window.SG_SHIELD = (function () {
       }
     });
 
-    // Observe dynamic <video> tags to keep PiP disabled
+    // Observe dynamic <video> tags to keep PiP & casting disabled
     if (window.MutationObserver) {
       new MutationObserver(() => checkMirrorCues()).observe(document.body, { childList: true, subtree: true });
     }
 
-    // Monitor external display changes (Chromium)
+    // Monitor external display changes
     if (window.screen && typeof window.screen.addEventListener === 'function') {
       try { window.screen.addEventListener('change', checkMirrorCues); } catch (_) {}
     }
@@ -230,7 +262,7 @@ window.SG_SHIELD = (function () {
     updateWatermark();
     checkMirrorCues();
     wmTimer = setInterval(updateWatermark, 30000);
-    mirrorTimer = setInterval(checkMirrorCues, 6000);
+    mirrorTimer = setInterval(checkMirrorCues, 5000);
   }
 
   function getStatus() {
@@ -248,6 +280,6 @@ window.SG_SHIELD = (function () {
     dismiss,
     updateWatermark,
     getStatus,
-    honestNote: 'Web/PWA blocks right-click, drag, print, save, capture shortcuts, focus previews, PiP & external display cues + adds live anti-leak watermarks. OS hardware buttons (Power+Vol) & AirPlay/Miracast require a native Android FLAG_SECURE / iOS shell.'
+    honestNote: 'Strict browser shield active against quick screenshots, copy/save/print, in-app screen recording, video casting, background previews & extra screens, with live owner watermarking. Phone hardware buttons require the native mobile app version.'
   };
 })();

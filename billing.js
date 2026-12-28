@@ -68,7 +68,7 @@ window.SG_BILLING = (function () {
         '🏷️ Sell Items in 4-Angle Marketplace',
         '🔨 Weekly Auction Bidding & Priority',
         'Unlocks Tier 3: Master & Elite Lab (Lv.13–Lv.25)',
-        '2.2× XP + 30-day pilot & ROI briefs'
+        '2.2× XP + 30-day home plan & savings guide'
       ]
     }
   ];

@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=18" />
+  <link rel="stylesheet" href="./styles.css?v=19" />
 </head>
 <body class="auth-locked">
   <!-- Dynamic Anti-Leak Watermark Overlay (active on every page) -->
@@ -28,7 +28,7 @@
       <h2 id="sgShieldTitle">Screen Protected</h2>
       <p id="sgShieldReason" class="sg-shield-reason">Screen capture, print, and mirroring are restricted to protect ScrapGenius creators &amp; buyers.</p>
       <p class="sg-shield-note">
-        <strong>Web Security Honesty:</strong> This browser shield blocks right-click, save, drag, print, capture shortcuts, focus previews, PiP &amp; detects external displays + stamps a live watermark. OS hardware buttons (Power+Vol) &amp; AirPlay/Miracast need a native Android <code>FLAG_SECURE</code> / iOS app shell for 100% hard blocking.
+        <strong>Screen Safety Note:</strong> We hide the screen when you switch apps, print, or try quick-capture keys, and add a light owner tag to protect makers &amp; buyers. Full phone-button screenshot lock arrives in our dedicated mobile app version.
       </p>
       <button id="sgShieldResumeBtn" class="btn btn-primary btn-lg" type="button">🔓 Tap to Resume Safely</button>
     </div>
@@ -126,27 +126,88 @@
           <p id="gateAuthError" class="auth-error" hidden></p>
 
           <form id="gateLoginForm" class="auth-form">
-            <label class="gate-label" for="gateLoginEmail">Email Address</label>
-            <input id="gateLoginEmail" type="email" class="text-input" placeholder="you@example.com" required autocomplete="email" />
+            <label class="gate-label" for="gateLoginEmail">Email, Phone, or User ID</label>
+            <input id="gateLoginEmail" type="text" class="text-input" placeholder="you@example.com / 9876543210 / SG-123456" required autocomplete="username" />
             <label class="gate-label" for="gateLoginPass">Password</label>
             <div class="gate-pw-wrap">
               <input id="gateLoginPass" type="password" class="text-input" placeholder="Enter password (min 6 chars)" required autocomplete="current-password" />
               <button id="gateToggleLoginPw" class="gate-pw-btn" type="button" aria-label="Show or hide password">👁</button>
             </div>
             <button class="btn btn-primary btn-lg gate-submit-btn" type="submit">🚀 Sign In &amp; Open App</button>
+            <button id="gateForgotOpenBtn" class="gate-link-btn" type="button">🔑 Forgot Username / User ID?</button>
           </form>
 
           <form id="gateSignupForm" class="auth-form" hidden>
-            <label class="gate-label" for="gateSignupName">Your Name</label>
+            <label class="gate-label" for="gateSignupName">Your Name (Username)</label>
             <input id="gateSignupName" type="text" class="text-input" placeholder="e.g. Karthik / Anitha" required autocomplete="name" />
             <label class="gate-label" for="gateSignupEmail">Email Address</label>
             <input id="gateSignupEmail" type="email" class="text-input" placeholder="you@example.com" required autocomplete="email" />
+            <label class="gate-label" for="gateSignupPhone">Mobile Phone Number</label>
+            <input id="gateSignupPhone" type="tel" class="text-input" placeholder="10-digit mobile (e.g. 9876543210)" required autocomplete="tel" />
             <label class="gate-label" for="gateSignupPass">Create Password</label>
             <div class="gate-pw-wrap">
               <input id="gateSignupPass" type="password" class="text-input" placeholder="Min 6 characters" required minlength="6" autocomplete="new-password" />
               <button id="gateToggleSignupPw" class="gate-pw-btn" type="button" aria-label="Show or hide password">👁</button>
             </div>
-            <button class="btn btn-primary btn-lg gate-submit-btn" type="submit">🌱 Create Free Account &amp; Enter</button>
+
+            <div class="otp-box">
+              <span class="otp-box-title">🛡️ One-Time OTP Verification (Every 2 Months re-check)</span>
+              <div class="otp-channel-row">
+                <label class="otp-chan-pill">
+                  <input type="radio" name="gateOtpChan" value="email" checked />
+                  <span>📧 Email OTP</span>
+                </label>
+                <label class="otp-chan-pill">
+                  <input type="radio" name="gateOtpChan" value="phone" />
+                  <span>📱 Phone OTP</span>
+                </label>
+              </div>
+              <div class="otp-send-row">
+                <input id="gateSignupOtpInput" type="text" inputmode="numeric" maxlength="6" class="text-input" placeholder="6-digit OTP" autocomplete="one-time-code" />
+                <button id="gateSendOtpBtn" class="btn btn-secondary btn-sm" type="button">Send OTP</button>
+              </div>
+              <p id="gateOtpHint" class="otp-hint" hidden></p>
+            </div>
+
+            <button class="btn btn-primary btn-lg gate-submit-btn" type="submit">🌱 Verify OTP &amp; Create Account</button>
+          </form>
+
+          <!-- Forgot Username / User ID Recovery -->
+          <form id="gateForgotForm" class="auth-form" hidden>
+            <span class="otp-box-title">🔑 Recover Username &amp; User ID</span>
+            <label class="gate-label" for="gateForgotContact">Registered Email or Phone</label>
+            <input id="gateForgotContact" type="text" class="text-input" placeholder="you@example.com or 9876543210" autocomplete="email" />
+            <div class="otp-send-row">
+              <input id="gateForgotOtpInput" type="text" inputmode="numeric" maxlength="6" class="text-input" placeholder="6-digit OTP" />
+              <button id="gateForgotSendBtn" class="btn btn-secondary btn-sm" type="button">Send OTP</button>
+            </div>
+            <p id="gateForgotHint" class="otp-hint" hidden></p>
+            <div id="gateForgotResult" class="forgot-result-box" hidden></div>
+            <button class="btn btn-primary btn-lg gate-submit-btn" type="submit">✅ Verify &amp; Show My User ID</button>
+            <button id="gateForgotBackBtn" class="gate-link-btn" type="button">← Back to Sign In</button>
+          </form>
+
+          <!-- 2-Month (60-day) Periodic Ownership Re-Verification -->
+          <form id="gateReverifyForm" class="auth-form" hidden>
+            <span class="otp-box-title">🗓️ 2-Month Ownership Check (60-Day OTP)</span>
+            <p id="gateReverifyMeta" class="an-log-meta" style="margin:0">Please confirm this email or phone is still yours!</p>
+            <div class="otp-channel-row">
+              <label class="otp-chan-pill">
+                <input type="radio" name="gateReverifyChan" value="email" checked />
+                <span>📧 Email OTP</span>
+              </label>
+              <label class="otp-chan-pill">
+                <input type="radio" name="gateReverifyChan" value="phone" />
+                <span>📱 Phone OTP</span>
+              </label>
+            </div>
+            <div class="otp-send-row">
+              <input id="gateReverifyOtpInput" type="text" inputmode="numeric" maxlength="6" class="text-input" placeholder="6-digit OTP" />
+              <button id="gateReverifySendBtn" class="btn btn-secondary btn-sm" type="button">Send OTP</button>
+            </div>
+            <p id="gateReverifyHint" class="otp-hint" hidden></p>
+            <button class="btn btn-primary btn-lg gate-submit-btn" type="submit">✅ Confirm &amp; Continue (+60 Days)</button>
+            <button id="gateReverifyBackBtn" class="gate-link-btn" type="button">← Back to Sign In</button>
           </form>
 
           <button id="gateVisitorBtn" class="btn btn-secondary btn-lg gate-visitor-btn" type="button">
@@ -159,7 +220,7 @@
           </div>
 
           <p class="auth-demo-note">
-            <strong>Honest Security &amp; Screen Protection Note:</strong> Passwords use salted <code>PBKDF2-SHA-256</code> hashing with a SHA-256 hash-chained Audit Log (local Demo Mode until Backend Step 4). Web Shield blocks right-click, drag, save, print, capture shortcuts, focus previews &amp; stamps a live watermark — hardware screenshot buttons (Power+Vol) &amp; OS mirroring require a native <code>FLAG_SECURE</code> app shell.
+            <strong>Your Privacy Matters:</strong> Passwords stay locked &amp; scrambled on this device. One-time OTP (Email or Phone) verifies your account now and once every 2 months. Preview mode shows your 6-digit OTP on screen; live SMS &amp; Email delivery arrives with online launch!
           </p>
         </div>
       </aside>
@@ -585,7 +646,7 @@
           <div class="analytics-head">
             <div>
               <h3 class="geo-title">🛡️ Account, Eco Accountability & Audit Log</h3>
-              <p class="geo-sub">Salted <code>PBKDF2-SHA-256</code> demo auth • SHA-256 hash-chained log • Accountability unlocks fair subscription options (Step 2).</p>
+              <p class="geo-sub">Protected sign-in • Safe activity log • Good eco habits unlock big plan discounts!</p>
             </div>
             <div class="analytics-export-btns">
               <button id="openAuthFromProfileBtn" class="btn btn-primary btn-sm" type="button">🔐 Manage Account</button>
@@ -684,7 +745,7 @@
           <div class="analytics-head">
             <div>
               <h3 class="geo-title">📊 Photo Integrity & Location Analytics</h3>
-              <p class="geo-sub">Perceptual <code>dHash</code> blocks same-day duplicate photos • Optional GPS tags stored locally for clean data (global sync needs Phase 3 backend).</p>
+              <p class="geo-sub">Smart photo check stops same-day duplicate uploads • Optional location tag keeps your clean-up records neat.</p>
             </div>
             <div class="analytics-export-btns">
               <button id="exportCsvBtn" class="btn btn-secondary btn-sm" type="button">⬇️ Export CSV</button>
@@ -713,22 +774,27 @@
         </div>
         <div class="market-hero">
           <div>
-            <span class="live-dot-badge">🛒 4-ANGLE MARKETPLACE</span>
-            <h2 class="section-title">Buy, Sell &amp; Showcase Creations</h2>
-            <p class="geo-sub">Show all <strong>4 sides</strong> (Front, Back, Left, Right) • Optional Selling Tag • Community likes, shares, comments &amp; Quality Score!</p>
+            <span class="live-dot-badge">🌀 360° CRAFT STUDIO MARKET</span>
+            <h2 class="section-title">Buy, Sell &amp; Spin Real Builds!</h2>
+            <p class="geo-sub"><strong>Slide-by-Slide</strong>, <strong>Side-by-Side</strong> &amp; <strong>3D Spin</strong> view — ellā pakkamum paththu nambikkaiyā vaangunga! 😎</p>
           </div>
-          <button id="openMarketPostBtn" class="btn btn-accent btn-lg" type="button">📸 Post 4-Angle Item</button>
+          <button id="openMarketPostBtn" class="btn btn-accent btn-lg" type="button">📸 Post 360° Item</button>
+        </div>
+
+        <div id="mktComedyStrip" class="comedy-strip" role="status" aria-live="polite">
+          <span id="mktComedyText">🤣 "Idhu second-hand illa bro… SECOND CHANCE luxury!"</span>
+          <button id="mktComedyNextBtn" class="btn btn-ghost btn-sm" type="button">😂 Next Joke</button>
         </div>
 
         <div class="score-legend-bar" aria-label="Marketplace scoring method">
           <strong>⭐ How Scoring Works (0–100):</strong>
-          <span class="score-legend-chip">📐 4 Angles: 40 pts</span>
+          <span class="score-legend-chip">🌀 All 4 Sides: 40 pts</span>
           <span class="score-legend-chip">🛡️ Eco Trust: 25 pts</span>
           <span class="score-legend-chip">✅ Verified Build: 15 pts</span>
           <span class="score-legend-chip">❤️ Likes &amp; Shares: 20 pts</span>
         </div>
 
-        <!-- Weekly Live Auction Arena (Paid bids / Free view only!) -->
+        <!-- Weekly Live Auction Arena (Rate Quote STRICTLY locked for Visitors & Free users!) -->
         <article id="auctionArena" class="auction-card" aria-label="Weekly Live Auction">
           <div class="auction-top">
             <div>
@@ -741,8 +807,7 @@
 
           <div class="auction-grid">
             <div>
-              <div id="auctionViewer" class="mkt-viewer"></div>
-              <div id="auctionAngleTabs" class="angle-tabs" style="margin-top:6px"></div>
+              <div id="auctionStudioWrap"></div>
             </div>
 
             <div class="auction-bid-box">
@@ -753,10 +818,18 @@
                 </div>
                 <span id="auctionLeaderTag" class="mkt-score-pill">Leader: Divya P.</span>
               </div>
-              <p id="auctionAccessNote" class="an-log-meta" style="margin:0">👀 Free users can watch live • Pro &amp; Master plans can bid!</p>
-              <form id="auctionBidForm" class="auction-bid-form">
-                <input id="auctionBidInput" type="number" class="text-input" min="1" step="10" placeholder="Your bid (₹)" />
-                <button id="auctionBidBtn" class="btn btn-primary" type="submit">🔨 Place Bid</button>
+              <p id="auctionAccessNote" class="an-log-meta" style="margin:0">👀 Visitor / Free Mode — Read-Only view!</p>
+
+              <!-- Locked box shown for Visitors & Free users (no bid input allowed!) -->
+              <div id="auctionLockedBox" class="auction-locked-box">
+                <span id="auctionLockedText">🔒 Rate quoting &amp; bidding are locked in Visitor Read-Only Mode.</span>
+                <button id="auctionUnlockBtn" class="btn btn-primary btn-sm" type="button">🔐 Sign In to Unlock</button>
+              </div>
+
+              <!-- Editable bid form ONLY visible & enabled for Paid (Pro / Master) signed-in members -->
+              <form id="auctionBidForm" class="auction-bid-form" hidden>
+                <input id="auctionBidInput" type="number" class="text-input" min="1" step="10" placeholder="Your bid (₹)" disabled />
+                <button id="auctionBidBtn" class="btn btn-primary" type="submit" disabled>🔨 Place Bid</button>
               </form>
               <div id="auctionBidHistory" class="auction-history"></div>
             </div>
@@ -770,7 +843,7 @@
             <button class="mkt-filter-pill filter-pill" data-mkt-filter="showcase" type="button">✨ Showcase</button>
             <button class="mkt-filter-pill filter-pill" data-mkt-filter="top" type="button">🔥 Top Scored</button>
           </div>
-          <span class="demo-chip">Demo marketplace • Backend Step 4 syncs real orders</span>
+          <span class="demo-chip">✨ Community Preview • Live delivery &amp; payments opening soon!</span>
         </div>
 
         <div id="marketGrid" class="market-grid"></div>
@@ -793,28 +866,28 @@
             <div class="rm-step">
               <div class="rm-dot">2</div>
               <div>
-                <strong>Phase 2 — Real Multimodal Vision AI (Gemini API)</strong>
-                <p>Send snapped photos to a secure backend endpoint that detects exact materials, scale (paper vs building), cracks/damage, and returns bespoke Tanglish/Tamil/English roasts + blueprints.</p>
+                <strong>Step 2 — Even Smarter Photo Scan</strong>
+                <p>Upcoming cloud upgrade will spot even rarer items, furniture, and spaces with extra jokes and easy guides.</p>
               </div>
             </div>
             <div class="rm-step">
               <div class="rm-dot">3</div>
               <div>
-                <strong>Phase 3 — Global Multi-User Sync & Verified Badges</strong>
-                <p>Connect real cloud auth + database so every street clean-up, photo, cheer, comment & leaderboard score syncs live across every user worldwide.</p>
+                <strong>Step 3 — Live Community Sync Across Phones</strong>
+                <p>Real-time orders, live auctions, street clean-up maps, and verified badges shared across everyone.</p>
               </div>
             </div>
             <div class="rm-step">
               <div class="rm-dot">4</div>
               <div>
-                <strong>Phase 4 — Live HTTPS Deploy (GitHub Pages / Cloud)</strong>
-                <p>Auto-deploy workflow included at <code>.github/workflows/deploy-pages.yml</code> for instant HTTPS mobile camera & home-screen install.</p>
+                <strong>Step 4 — Install Anywhere Anytime</strong>
+                <p>Works smoothly on Android, iPhone, tablet, and desktop. Add it to your home screen for one-tap access!</p>
               </div>
             </div>
           </div>
 
           <div class="api-note">
-            <strong>Tip for Developers:</strong> Plug your backend endpoint inside <code>analyzeWithRealVisionAI(imageDataUrl)</code> in <code>app.js</code> to upgrade from Demo Smart Match to live Vision AI without touching the UI!
+            <strong>💡 Good to Know:</strong> Built-in smart scanning works right inside your browser today. Live SMS OTPs, real deliveries, and online payments switch on with our cloud launch!
           </div>
         </div>
       </section>
@@ -1144,8 +1217,11 @@
       <div id="authSessionView" hidden>
         <div class="auth-session-box">
           <strong id="authUserName">User</strong>
+          <span id="authUserCode">User ID: SG------</span>
           <span id="authUserEmail">email</span>
+          <span id="authUserPhone">phone</span>
           <span id="authUserPlan">Plan: Beginner Free (Lv.1–Lv.5)</span>
+          <span id="authReverifyDate">Next OTP check: every 60 days</span>
           <span id="authSessionExp">Session expires in 24h</span>
         </div>
         <div class="dialog-foot" style="justify-content:space-between;margin-top:12px">
@@ -1177,17 +1253,17 @@
       </div>
 
       <p class="auth-demo-note">
-        <strong>Honest Demo Mode:</strong> Passwords are hashed with <code>PBKDF2-SHA-256</code> + random salt and stored locally on this device (never plaintext). Every login, logout, failed attempt, scan & clean-up is recorded in a SHA-256 hash-chained Audit Log. Multi-device sync & real payment webhooks connect in Backend Step 4.
+        <strong>Your Privacy Matters:</strong> Passwords stay locked &amp; scrambled on this device (never saved as plain text). Every login, logout, scan &amp; clean-up is neatly recorded in your Activity Log. Cross-device sync arrives with our online launch!
       </p>
     </div>
   </div>
 
-  <!-- Accountability-Based Subscription Plans Modal (Step 2) -->
+  <!-- Accountability-Based Subscription Plans Modal -->
   <div id="plansModal" class="modal-backdrop" hidden>
     <div class="dialog-card plans-dialog">
       <div class="dialog-head">
         <div>
-          <h3>💎 ScrapGenius Plans (Accountability Pricing)</h3>
+          <h3>💎 ScrapGenius Plans (Fair Eco Pricing)</h3>
           <span class="guide-step-badge">Beginner Lv.1–Lv.5 Always Free • Up to 60% Eco Discount</span>
         </div>
         <button id="closePlansBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
@@ -1204,7 +1280,7 @@
       <div id="plansGrid" class="plans-grid"></div>
 
       <p class="auth-demo-note">
-        <strong>Honest Demo Billing Mode:</strong> No real money is charged here. Real Razorpay / UPI checkout &amp; server-side subscription verification connect inside <code>SG_BILLING.startRealCheckout()</code> during Backend Step 4 so plans cannot be bypassed client-side.
+        <strong>Preview Mode:</strong> No real money is charged right now. Live UPI &amp; card payments will open soon — explore the plans and eco-discounts freely!
       </p>
     </div>
   </div>
@@ -1272,22 +1348,22 @@
   <div id="toast" class="toast" hidden role="status"></div>
   <button id="updateReadyBtn" class="update-banner" type="button" hidden>✨ New update ready — Tap to refresh</button>
 
-  <script src="./data.js?v=18"></script>
-  <script src="./data-scales.js?v=18"></script>
-  <script src="./vision-engine.js?v=18"></script>
-  <script src="./ai-vision.js?v=18"></script>
-  <script src="./anti-fraud.js?v=18"></script>
-  <script src="./step-auditor.js?v=18"></script>
-  <script src="./reconnect-manager.js?v=18"></script>
-  <script src="./auth-audit.js?v=18"></script>
-  <script src="./billing.js?v=18"></script>
-  <script src="./voice-coach.js?v=18"></script>
-  <script src="./marketplace.js?v=18"></script>
-  <script src="./login-showcase.js?v=18"></script>
-  <script src="./privacy-shield.js?v=18"></script>
-  <script src="./gamification.js?v=18"></script>
-  <script src="./social.js?v=18"></script>
-  <script src="./genius-coach.js?v=18"></script>
-  <script src="./app.js?v=18"></script>
+  <script src="./data.js?v=19"></script>
+  <script src="./data-scales.js?v=19"></script>
+  <script src="./vision-engine.js?v=19"></script>
+  <script src="./ai-vision.js?v=19"></script>
+  <script src="./anti-fraud.js?v=19"></script>
+  <script src="./step-auditor.js?v=19"></script>
+  <script src="./reconnect-manager.js?v=19"></script>
+  <script src="./auth-audit.js?v=19"></script>
+  <script src="./billing.js?v=19"></script>
+  <script src="./voice-coach.js?v=19"></script>
+  <script src="./marketplace.js?v=19"></script>
+  <script src="./login-showcase.js?v=19"></script>
+  <script src="./privacy-shield.js?v=19"></script>
+  <script src="./gamification.js?v=19"></script>
+  <script src="./social.js?v=19"></script>
+  <script src="./genius-coach.js?v=19"></script>
+  <script src="./app.js?v=19"></script>
 </body>
 </html>
