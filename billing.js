@@ -19,12 +19,13 @@ window.SG_BILLING = (function () {
       maxLevelLabel: 'Lv.1 – Lv.2',
       canSell: false,
       canVoiceCoach: false,
+      canBidAuction: false,
       canExport: true,
       features: [
         'Quick Flip reuse ideas (30+ items)',
         'Camera scan + real AI identification',
         'Live Step Audit (Beginner level)',
-        'Street Clean-Up Live + Daily Tasks',
+        'Street Clean-Up Live + Weekly Auction Viewer',
         'Hash-chained Audit Log & Safety'
       ]
     },
@@ -39,13 +40,14 @@ window.SG_BILLING = (function () {
       maxLevelLabel: 'Lv.1 – Lv.5',
       canSell: false,
       canVoiceCoach: true,
+      canBidAuction: true,
       canExport: true,
       features: [
         'Everything in Beginner Free',
         '🎙️ Real-Time 2-Way Voice Coach (Hands-Free)',
+        '🔨 Weekly Auction Bidding Access',
         'Unlocks Tier 2: Smart Upgrade (±2 mm)',
-        '1.5× XP & Skill Level multiplier',
-        'Smart Material Swaps + Wobble QA'
+        '1.5× XP & Skill Level multiplier'
       ]
     },
     {
@@ -59,13 +61,14 @@ window.SG_BILLING = (function () {
       maxLevelLabel: 'Lv.1 – Lv.8 (All)',
       canSell: true,
       canVoiceCoach: true,
+      canBidAuction: true,
       canExport: true,
       features: [
         'Everything in Pro Maker',
-        '🎙️ Priority 2-Way Voice Coach + Q&A',
+        '🏷️ Sell Items in 4-Angle Marketplace',
+        '🔨 Weekly Auction Bidding & Priority',
         'Unlocks Tier 3: Mega Vision & Master Lab',
-        '2.2× XP + 30-day pilot & ROI briefs',
-        'Buy & Sell Marketplace Seller Access (Step 3)'
+        '2.2× XP + 30-day pilot & ROI briefs'
       ]
     }
   ];
@@ -128,6 +131,10 @@ window.SG_BILLING = (function () {
     return Boolean(getCurrentSub().plan.canVoiceCoach);
   }
 
+  function canBidAuction() {
+    return Boolean(getCurrentSub().plan.canBidAuction);
+  }
+
   // Developer Payment Integration Hook (plug Razorpay Order + Server Webhook here in Backend Step 4!)
   async function startRealCheckout(_planId, _cycle, _pricing) {
     // Intentionally returns null in static GitHub Pages mode so UI stays honest in Demo Billing Mode.
@@ -166,6 +173,7 @@ window.SG_BILLING = (function () {
     canAccessTier,
     canListForSale,
     canUseVoiceCoach,
+    canBidAuction,
     startRealCheckout,
     activateDemoPlan
   };

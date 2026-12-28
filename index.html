@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=15" />
+  <link rel="stylesheet" href="./styles.css?v=16" />
 </head>
 <body>
   <div class="app-shell">
@@ -33,6 +33,12 @@
         <nav class="desktop-nav" aria-label="Main navigation">
           <button class="nav-tab active" data-view="home" type="button">
             <span aria-hidden="true">📷</span> <span data-i18n="navScan">Scan</span>
+          </button>
+          <button class="nav-tab" data-view="social" type="button">
+            <span aria-hidden="true">🌍</span> <span>Live</span>
+          </button>
+          <button class="nav-tab" data-view="market" type="button">
+            <span aria-hidden="true">🛒</span> <span>Market</span>
           </button>
           <button class="nav-tab" data-view="saved" type="button">
             <span aria-hidden="true">🏅</span> <span data-i18n="navSaved">My Saves</span>
@@ -551,6 +557,73 @@
         </div>
       </section>
 
+      <!-- 4-ANGLE MARKETPLACE COMMUNITY & WEEKLY AUCTION VIEW (Step 3) -->
+      <section id="viewMarket" class="view">
+        <div class="market-hero">
+          <div>
+            <span class="live-dot-badge">🛒 4-ANGLE MARKETPLACE</span>
+            <h2 class="section-title">Buy, Sell &amp; Showcase Creations</h2>
+            <p class="geo-sub">Show all <strong>4 sides</strong> (Front, Back, Left, Right) • Optional Selling Tag • Community likes, shares, comments &amp; Quality Score!</p>
+          </div>
+          <button id="openMarketPostBtn" class="btn btn-accent btn-lg" type="button">📸 Post 4-Angle Item</button>
+        </div>
+
+        <div class="score-legend-bar" aria-label="Marketplace scoring method">
+          <strong>⭐ How Scoring Works (0–100):</strong>
+          <span class="score-legend-chip">📐 4 Angles: 40 pts</span>
+          <span class="score-legend-chip">🛡️ Eco Trust: 25 pts</span>
+          <span class="score-legend-chip">✅ Verified Build: 15 pts</span>
+          <span class="score-legend-chip">❤️ Likes &amp; Shares: 20 pts</span>
+        </div>
+
+        <!-- Weekly Live Auction Arena (Paid bids / Free view only!) -->
+        <article id="auctionArena" class="auction-card" aria-label="Weekly Live Auction">
+          <div class="auction-top">
+            <div>
+              <span class="live-dot-badge">🔨 WEEKLY AUCTION (EVERY SUN 8 PM IST)</span>
+              <h3 id="auctionTitle" class="geo-title" style="margin-top:4px">Weekly Featured Creation</h3>
+              <p id="auctionSellerMeta" class="geo-sub">Verified Maker</p>
+            </div>
+            <span id="auctionCountdown" class="auction-countdown">0d 00h 00m 00s</span>
+          </div>
+
+          <div class="auction-grid">
+            <div>
+              <div id="auctionViewer" class="mkt-viewer"></div>
+              <div id="auctionAngleTabs" class="angle-tabs" style="margin-top:6px"></div>
+            </div>
+
+            <div class="auction-bid-box">
+              <div class="auction-bid-curr">
+                <div>
+                  <span class="mini-label">CURRENT HIGHEST BID</span>
+                  <strong id="auctionCurrentBid">₹530</strong>
+                </div>
+                <span id="auctionLeaderTag" class="mkt-score-pill">Leader: Divya P.</span>
+              </div>
+              <p id="auctionAccessNote" class="an-log-meta" style="margin:0">👀 Free users can watch live • Pro &amp; Master plans can bid!</p>
+              <form id="auctionBidForm" class="auction-bid-form">
+                <input id="auctionBidInput" type="number" class="text-input" min="1" step="10" placeholder="Your bid (₹)" />
+                <button id="auctionBidBtn" class="btn btn-primary" type="submit">🔨 Place Bid</button>
+              </form>
+              <div id="auctionBidHistory" class="auction-history"></div>
+            </div>
+          </div>
+        </article>
+
+        <div class="feed-header">
+          <div class="scale-filters" role="tablist" aria-label="Marketplace filters">
+            <button class="mkt-filter-pill filter-pill active" data-mkt-filter="all" type="button">All Items</button>
+            <button class="mkt-filter-pill filter-pill" data-mkt-filter="sale" type="button">🏷️ For Sale</button>
+            <button class="mkt-filter-pill filter-pill" data-mkt-filter="showcase" type="button">✨ Showcase</button>
+            <button class="mkt-filter-pill filter-pill" data-mkt-filter="top" type="button">🔥 Top Scored</button>
+          </div>
+          <span class="demo-chip">Demo marketplace • Backend Step 4 syncs real orders</span>
+        </div>
+
+        <div id="marketGrid" class="market-grid"></div>
+      </section>
+
       <!-- PHASE 2 AI ROADMAP VIEW -->
       <section id="viewRoadmap" class="view">
         <div class="roadmap-card">
@@ -605,13 +678,13 @@
         <span class="bnav-ico" aria-hidden="true">🌍</span>
         <span>Live</span>
       </button>
+      <button class="bnav-btn" data-view="market" type="button">
+        <span class="bnav-ico" aria-hidden="true">🛒</span>
+        <span>Market</span>
+      </button>
       <button class="bnav-btn" data-view="saved" type="button">
         <span class="bnav-ico" aria-hidden="true">🏅</span>
         <span data-i18n="navSaved">Saves</span>
-      </button>
-      <button class="bnav-btn" data-view="roadmap" type="button">
-        <span class="bnav-ico" aria-hidden="true">✨</span>
-        <span data-i18n="navGuide">AI</span>
       </button>
     </nav>
   </div>
@@ -971,23 +1044,83 @@
     </div>
   </div>
 
+  <!-- 4-Angle Marketplace Post Composer Modal (Step 3) -->
+  <div id="marketPostModal" class="modal-backdrop" hidden>
+    <div class="dialog-card intake-dialog">
+      <div class="dialog-head">
+        <div>
+          <h3>📸 Post Your Creation (4 Angles)</h3>
+          <span class="guide-step-badge">+10 Quality Score per angle • Max 40 pts</span>
+        </div>
+        <button id="closeMarketPostBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="cleanup-body">
+        <input id="mktTitleInput" type="text" class="text-input" placeholder="Item title (e.g. Bottle Desk Lamp)" />
+        <input id="mktDescInput" type="text" class="text-input" placeholder="Short note about materials & strength" />
+        <input id="mktAreaInput" type="text" class="text-input" placeholder="Area / City (e.g. Anna Nagar, Chennai)" />
+
+        <label class="field-label">Upload / Snap all 4 side angles (Front, Back, Left, Right):</label>
+        <div class="angles-upload-grid">
+          <label class="angle-slot" id="slotFront" for="angleFrontInput">
+            <img id="prevFront" alt="Front view" hidden />
+            <span id="lblFront">📸 1. Front Side</span>
+            <input id="angleFrontInput" type="file" accept="image/*" hidden />
+          </label>
+          <label class="angle-slot" id="slotBack" for="angleBackInput">
+            <img id="prevBack" alt="Back view" hidden />
+            <span id="lblBack">📸 2. Back Side</span>
+            <input id="angleBackInput" type="file" accept="image/*" hidden />
+          </label>
+          <label class="angle-slot" id="slotLeft" for="angleLeftInput">
+            <img id="prevLeft" alt="Left view" hidden />
+            <span id="lblLeft">📸 3. Left Side</span>
+            <input id="angleLeftInput" type="file" accept="image/*" hidden />
+          </label>
+          <label class="angle-slot" id="slotRight" for="angleRightInput">
+            <img id="prevRight" alt="Right view" hidden />
+            <span id="lblRight">📸 4. Right Side</span>
+            <input id="angleRightInput" type="file" accept="image/*" hidden />
+          </label>
+        </div>
+
+        <div class="sale-toggle-box">
+          <label class="live-check-row">
+            <input id="mktForSaleCheck" type="checkbox" />
+            <span><strong>🏷️ Add Selling Tag (Put Up for Sale)</strong> — optional (Master plan)</span>
+          </label>
+          <div id="mktPriceRow" style="display:flex;gap:8px;flex-wrap:wrap" hidden>
+            <input id="mktPriceInput" type="number" class="text-input" min="10" placeholder="Price (₹)" style="width:120px" />
+            <input id="mktCondInput" type="text" class="text-input" placeholder="Condition (e.g. Newly Made)" value="Newly Made" style="flex:1" />
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-foot">
+        <button id="cancelMarketPostBtn" class="btn btn-ghost" type="button">Cancel</button>
+        <button id="submitMarketPostBtn" class="btn btn-primary btn-lg" type="button">🚀 Publish 4-Angle Post</button>
+      </div>
+    </div>
+  </div>
+
   <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
   <div id="toast" class="toast" hidden role="status"></div>
   <button id="updateReadyBtn" class="update-banner" type="button" hidden>✨ New update ready — Tap to refresh</button>
 
-  <script src="./data.js?v=15"></script>
-  <script src="./data-scales.js?v=15"></script>
-  <script src="./vision-engine.js?v=15"></script>
-  <script src="./ai-vision.js?v=15"></script>
-  <script src="./anti-fraud.js?v=15"></script>
-  <script src="./step-auditor.js?v=15"></script>
-  <script src="./reconnect-manager.js?v=15"></script>
-  <script src="./auth-audit.js?v=15"></script>
-  <script src="./billing.js?v=15"></script>
-  <script src="./voice-coach.js?v=15"></script>
-  <script src="./gamification.js?v=15"></script>
-  <script src="./social.js?v=15"></script>
-  <script src="./genius-coach.js?v=15"></script>
-  <script src="./app.js?v=15"></script>
+  <script src="./data.js?v=16"></script>
+  <script src="./data-scales.js?v=16"></script>
+  <script src="./vision-engine.js?v=16"></script>
+  <script src="./ai-vision.js?v=16"></script>
+  <script src="./anti-fraud.js?v=16"></script>
+  <script src="./step-auditor.js?v=16"></script>
+  <script src="./reconnect-manager.js?v=16"></script>
+  <script src="./auth-audit.js?v=16"></script>
+  <script src="./billing.js?v=16"></script>
+  <script src="./voice-coach.js?v=16"></script>
+  <script src="./marketplace.js?v=16"></script>
+  <script src="./gamification.js?v=16"></script>
+  <script src="./social.js?v=16"></script>
+  <script src="./genius-coach.js?v=16"></script>
+  <script src="./app.js?v=16"></script>
 </body>
 </html>

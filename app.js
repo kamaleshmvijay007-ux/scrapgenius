@@ -14,12 +14,19 @@
   const NET = window.SG_NET;
   const AU = window.SG_AUTH;
   const BL = window.SG_BILLING;
+  const VC = window.SG_VOICE;
+  const MK = window.SG_MARKET;
 
   const state = {
     lang: 'tanglish',
     mode: 'comedy',
     scaleFilter: 'all',
     feedFilter: 'all',
+    marketFilter: 'all',
+    mktAngles: {},
+    mktAngleMap: {},
+    auctionAngle: 'front',
+    auctionTimer: null,
     auditFilter: 'ALL',
     billingCycle: 'monthly',
     cleanupPhoto: null,
@@ -325,6 +332,7 @@
 
     if (name === 'saved') renderSavedView();
     if (name === 'social') renderSocialView();
+    if (name === 'market') renderMarketView();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -2970,6 +2978,339 @@
   if ($('closePlansBtn')) $('closePlansBtn').addEventListener('click', () => { $('plansModal').hidden = true; });
   if ($('cycleMonthlyBtn')) $('cycleMonthlyBtn').addEventListener('click', () => { state.billingCycle = 'monthly'; renderPlansGrid(); });
   if ($('cycleYearlyBtn')) $('cycleYearlyBtn').addEventListener('click', () => { state.billingCycle = 'yearly'; renderPlansGrid(); });
+
+  // ========================================================
+  // Step 3: 4-Angle Marketplace, Quality Scoring & Weekly Auction
+  // ========================================================
+  const ANGLE_KEYS = ['front', 'back', 'left', 'right'];
+  const ANGLE_LABELS = { front: 'Front', back: 'Back', left: 'Left', right: 'Right' };
+
+  function renderAngleVisual(angleObj) {
+    if (!angleObj) return MK.makeAngleCardSvg('No Photo', 'Angle not uploaded', '#58635C');
+    if (typeof angleObj === 'string' && angleObj.startsWith('data:image')) {
+      return `<img src="${angleObj}" alt="Creation angle" />`;
+    }
+    if (angleObj.dataUrl) {
+      return `<img src="${angleObj.dataUrl}" alt="${angleObj.label || 'Angle'}" />`;
+    }
+    return MK.makeAngleCardSvg(angleObj.label || 'Angle', angleObj.note || '', angleObj.color || '#1F7A54');
+  }
+
+  function renderAuctionArena() {
+    if (!MK || !$('auctionArena')) return;
+    const auc = MK.getAuction();
+    const canBid = Boolean(BL && BL.canBidAuction());
+
+    $('auctionTitle').textContent = `${auc.emoji} ${auc.title}`;
+    $('auctionSellerMeta').textContent = `By ${auc.seller} • 📍 ${auc.area} • Min +₹${auc.minStep}/bid`;
+    $('auctionCountdown').textContent = auc.countdown;
+    $('auctionCurrentBid').textContent = `₹${Number(auc.currentBid).toLocaleString('en-IN')}`;
+    $('auctionLeaderTag').textContent = `👑 ${auc.highestBidder}`;
+    $('auctionBidInput').placeholder = `Min ₹${auc.minNextBid}`;
+    if (!Number($('auctionBidInput').value) || Number($('auctionBidInput').value) < auc.minNextBid) {
+      $('auctionBidInput').value = String(auc.minNextBid);
+    }
+
+    $('auctionAccessNote').textContent = canBid
+      ? `✅ Paid member (${BL.getCurrentSub().plan.name}) — You can bid live!`
+      : '👀 Free Viewer Mode — Upgrade to Pro or Master to place bids!';
+    $('auctionBidBtn').textContent = canBid ? '🔨 Place Bid' : '🔒 Bid (Paid Only)';
+
+    // 4-angle viewer for weekly auction
+    const actAngle = state.auctionAngle || 'front';
+    $('auctionViewer').innerHTML = renderAngleVisual(auc.angles && auc.angles[actAngle]);
+    $('auctionAngleTabs').innerHTML = ANGLE_KEYS.map((k) => `
+      <button type="button" class="angle-tab-btn ${k === actAngle ? 'active' : ''}" data-auc-angle="${k}">${ANGLE_LABELS[k]}</button>
+    `).join('');
+    $('auctionAngleTabs').querySelectorAll('[data-auc-angle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.auctionAngle = btn.dataset.aucAngle;
+        renderAuctionArena();
+      });
+    });
+
+    $('auctionBidHistory').innerHTML = (auc.bids || []).slice().reverse().slice(0, 6).map((b, i) => `
+      <div class="auc-bid-row">
+        <span>${i === 0 ? '👑 ' : ''}${b.bidder}</span>
+        <strong>₹${Number(b.amount).toLocaleString('en-IN')} <small style="color:var(--text-muted)">${b.time}</small></strong>
+      </div>
+    `).join('');
+
+    if (!state.auctionTimer) {
+      state.auctionTimer = setInterval(() => {
+        if ($('viewMarket') && $('viewMarket').classList.contains('active') && $('auctionCountdown')) {
+          $('auctionCountdown').textContent = MK.getAuction().countdown;
+        }
+      }, 1000);
+    }
+  }
+
+  function renderMarketView() {
+    if (!MK || !$('marketGrid')) return;
+    renderAuctionArena();
+
+    document.querySelectorAll('.mkt-filter-pill').forEach((p) => {
+      p.classList.toggle('active', p.dataset.mktFilter === state.marketFilter);
+    });
+
+    const posts = MK.getPosts(state.marketFilter);
+    $('marketGrid').innerHTML = posts.map((p) => {
+      const sc = MK.computeQualityScore(p);
+      const currAngle = state.mktAngleMap[p.id] || 'front';
+      const activeObj = (p.angles && p.angles[currAngle]) || null;
+      const liked = MK.hasLiked(p.id);
+
+      return `
+        <article class="mkt-card" data-mkt-id="${p.id}">
+          <div class="mkt-head">
+            <div class="mkt-seller">
+              <strong>${p.emoji} ${p.title}</strong>
+              <span>By ${p.seller} • 📍 ${p.area} • ${p.createdAt}</span>
+            </div>
+            <div class="mkt-badges">
+              ${p.forSale ? `<span class="mkt-sale-tag">🏷️ FOR SALE • ₹${p.priceInr}</span>` : `<span class="mkt-show-tag">✨ Showcase</span>`}
+              <span class="mkt-score-pill">⭐ ${sc.total}/100 (${sc.grade})</span>
+            </div>
+          </div>
+
+          <div class="mkt-viewer">${renderAngleVisual(activeObj)}</div>
+          <div class="angle-tabs">
+            ${ANGLE_KEYS.map((k) => `
+              <button type="button" class="angle-tab-btn ${k === currAngle ? 'active' : ''}" data-post-angle="${p.id}" data-angle-key="${k}">
+                ${p.angles && p.angles[k] ? '✅ ' : ''}${ANGLE_LABELS[k]}
+              </button>
+            `).join('')}
+          </div>
+
+          <p class="post-caption" style="margin:0">${p.desc || ''}</p>
+          <div class="mkt-score-breakdown">
+            Score Breakdown: 📐 ${sc.anglePts}/40 (${sc.angleCount}/4 sides) • 🛡️ ${sc.trustPts}/25 Trust • ✅ ${sc.verifiedPts}/15 Verified • ❤️ ${sc.engagementPts}/20 Likes/Shares
+          </div>
+
+          <div class="mkt-actions">
+            <button type="button" class="mkt-act-btn ${liked ? 'liked' : ''}" data-mkt-like="${p.id}">
+              ${liked ? '❤️' : '🤍'} <span>${p.likes || 0}</span>
+            </button>
+            <button type="button" class="mkt-act-btn" data-mkt-share="${p.id}">
+              📤 Share <span>${p.shares || 0}</span>
+            </button>
+            ${p.forSale ? `<button type="button" class="btn btn-primary btn-sm" data-mkt-buy="${p.id}">🛒 Reserve (₹${p.priceInr})</button>` : ''}
+          </div>
+
+          ${(p.comments && p.comments.length) ? `
+            <div class="post-comments">
+              ${p.comments.map((c) => `<div class="comment-line"><strong>${c.author}:</strong> ${c.text} <small style="color:var(--text-muted)">(${c.time})</small></div>`).join('')}
+            </div>
+          ` : ''}
+
+          <form class="comment-form" data-mkt-comment="${p.id}">
+            <input type="text" placeholder="Comment on this 4-angle build..." autocomplete="off" />
+            <button class="btn btn-secondary btn-sm" type="submit">Send</button>
+          </form>
+        </article>
+      `;
+    }).join('');
+
+    $('marketGrid').querySelectorAll('[data-post-angle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.mktAngleMap[btn.dataset.postAngle] = btn.dataset.angleKey;
+        renderMarketView();
+      });
+    });
+
+    $('marketGrid').querySelectorAll('[data-mkt-like]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const res = MK.toggleLike(btn.dataset.mktLike);
+        G.playSfx('pop');
+        if (res.liked) grantXp(5, 'comedy', btn);
+        renderMarketView();
+      });
+    });
+
+    $('marketGrid').querySelectorAll('[data-mkt-share]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const pid = btn.dataset.mktShare;
+        MK.recordShare(pid);
+        const post = MK.getPosts('all').find((x) => x.id === pid);
+        const txt = post ? `Check out "${post.title}" on ScrapGenius 4-Angle Marketplace! ${post.forSale ? `₹${post.priceInr}` : 'Showcase'}` : 'ScrapGenius Marketplace';
+        try {
+          if (navigator.share) await navigator.share({ title: 'ScrapGenius Market', text: txt });
+          else if (navigator.clipboard) await navigator.clipboard.writeText(txt);
+        } catch (_) {}
+        G.playSfx('cheer');
+        showToast('📤 Shared & +1 share score added!');
+        renderMarketView();
+      });
+    });
+
+    $('marketGrid').querySelectorAll('[data-mkt-buy]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const user = AU ? AU.getCurrentUser() : null;
+        const ord = MK.reserveItem(btn.dataset.mktBuy, user ? user.name : 'Guest');
+        if (ord) {
+          if (AU) AU.logEvent('MARKET_ORDER', 'MARKET', `Reserved "${ord.title}" (₹${ord.priceInr}) from ${ord.seller}`);
+          G.playSfx('win');
+          triggerConfetti(26);
+          showToast(`🛒 Reserved "${ord.title}" (Demo Order)!`);
+        }
+      });
+    });
+
+    $('marketGrid').querySelectorAll('[data-mkt-comment]').forEach((form) => {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = form.querySelector('input');
+        const txt = inp.value.trim();
+        if (!txt) return;
+        const user = AU ? AU.getCurrentUser() : null;
+        MK.addComment(form.dataset.mktComment, user ? user.name : 'You', txt);
+        inp.value = '';
+        G.playSfx('pop');
+        grantXp(5, 'comedy', form);
+        renderMarketView();
+      });
+    });
+  }
+
+  document.querySelectorAll('.mkt-filter-pill').forEach((p) => {
+    p.addEventListener('click', () => {
+      G.playSfx('pop');
+      state.marketFilter = p.dataset.mktFilter;
+      renderMarketView();
+    });
+  });
+
+  if ($('auctionBidForm')) {
+    $('auctionBidForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!BL || !BL.canBidAuction()) {
+        G.playSfx('roast');
+        if (AU) AU.logEvent('PAYWALL_VIEW', 'BILLING', 'Tapped Weekly Auction Bid on Free plan');
+        openPlansModal('auction_gate');
+        showToast('🔨 Upgrade to Pro or Master to bid in the Weekly Auction!');
+        return;
+      }
+      const user = AU ? AU.getCurrentUser() : null;
+      const amt = Number($('auctionBidInput').value || 0);
+      const res = MK.placeBid({ bidder: user ? user.name : 'Pro Member', amount: amt, isPaid: true });
+      if (!res.ok) {
+        G.playSfx('roast');
+        showToast(res.error);
+        return;
+      }
+      if (AU) AU.logEvent('AUCTION_BID', 'MARKET', `Placed bid ₹${amt} on Weekly Auction`);
+      G.playSfx('congrats');
+      triggerConfetti(32);
+      showToast(`🔨 Bid placed! You lead at ₹${amt}!`);
+      renderAuctionArena();
+    });
+  }
+
+  // 4-Angle Post Composer Modal
+  function resetMarketComposer() {
+    state.mktAngles = {};
+    if ($('mktTitleInput')) $('mktTitleInput').value = '';
+    if ($('mktDescInput')) $('mktDescInput').value = '';
+    if ($('mktAreaInput')) $('mktAreaInput').value = '';
+    if ($('mktForSaleCheck')) $('mktForSaleCheck').checked = false;
+    if ($('mktPriceRow')) $('mktPriceRow').hidden = true;
+    ANGLE_KEYS.forEach((k) => {
+      const cap = k[0].toUpperCase() + k.slice(1);
+      if ($('prev' + cap)) $('prev' + cap).hidden = true;
+      if ($('slot' + cap)) $('slot' + cap).classList.remove('filled');
+    });
+  }
+
+  if ($('openMarketPostBtn')) $('openMarketPostBtn').addEventListener('click', () => { resetMarketComposer(); $('marketPostModal').hidden = false; });
+  if ($('closeMarketPostBtn')) $('closeMarketPostBtn').addEventListener('click', () => { $('marketPostModal').hidden = true; });
+  if ($('cancelMarketPostBtn')) $('cancelMarketPostBtn').addEventListener('click', () => { $('marketPostModal').hidden = true; });
+
+  if ($('mktForSaleCheck')) {
+    $('mktForSaleCheck').addEventListener('change', (e) => {
+      if (e.target.checked && BL && !BL.canListForSale()) {
+        e.target.checked = false;
+        $('mktPriceRow').hidden = true;
+        if (AU) AU.logEvent('PAYWALL_VIEW', 'BILLING', 'Tapped Selling Tag without Master & Seller plan');
+        openPlansModal('seller_gate');
+        showToast('👑 Master & Seller plan unlocks FOR SALE listing tags!');
+        return;
+      }
+      $('mktPriceRow').hidden = !e.target.checked;
+    });
+  }
+
+  ANGLE_KEYS.forEach((k) => {
+    const cap = k[0].toUpperCase() + k.slice(1);
+    const inp = $('angle' + cap + 'Input');
+    if (!inp) return;
+    inp.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const dataUrl = reader.result;
+        // Soft check against duplicate photo reused across two angle slots
+        if (GD) {
+          const fp = await GD.computeFingerprints(dataUrl);
+          const clash = ANGLE_KEYS.some((ok) => ok !== k && state.mktAngles[ok] && state.mktAngles[ok].dHash && fp.dHash && GD.hammingDist(fp.dHash, state.mktAngles[ok].dHash) <= 5);
+          if (clash) {
+            showToast('⚠️ That looks like the same angle photo! Please upload a different side.');
+            return;
+          }
+          state.mktAngles[k] = { label: ANGLE_LABELS[k], dataUrl, dHash: fp.dHash };
+        } else {
+          state.mktAngles[k] = { label: ANGLE_LABELS[k], dataUrl };
+        }
+        $('prev' + cap).src = dataUrl;
+        $('prev' + cap).hidden = false;
+        $('slot' + cap).classList.add('filled');
+        G.playSfx('pop');
+      };
+      reader.readAsDataURL(file);
+    });
+  });
+
+  if ($('submitMarketPostBtn')) {
+    $('submitMarketPostBtn').addEventListener('click', () => {
+      const title = ($('mktTitleInput').value || '').trim();
+      const angleCount = ANGLE_KEYS.filter((k) => Boolean(state.mktAngles[k])).length;
+      if (!title) { showToast('Please add a title for your creation!'); return; }
+      if (angleCount < 4) {
+        showToast(`📸 Please upload all 4 sides (${angleCount}/4 uploaded: Front, Back, Left, Right)!`);
+        return;
+      }
+      const forSale = Boolean($('mktForSaleCheck').checked && BL && BL.canListForSale());
+      const priceInr = forSale ? Number($('mktPriceInput').value || 0) : 0;
+      if (forSale && priceInr < 10) {
+        showToast('Please enter a valid selling price (₹10 or more).');
+        return;
+      }
+      const user = AU ? AU.getCurrentUser() : null;
+      const acct = AU ? AU.getAccountability(GD ? GD.getAnalytics() : null, state.saved.length) : { score: 50 };
+      const post = MK.addPost({
+        title,
+        desc: $('mktDescInput').value.trim(),
+        seller: user ? user.name : 'You',
+        area: $('mktAreaInput').value.trim() || 'My City',
+        emoji: forSale ? '🏷️' : '✨',
+        forSale,
+        priceInr,
+        condition: $('mktCondInput').value.trim() || 'Newly Made',
+        verifiedBuild: true,
+        sellerTrust: acct.score,
+        angles: { ...state.mktAngles }
+      });
+      if (AU) AU.logEvent('MARKET_LIST', 'MARKET', `Posted "${post.title}" (4 angles, ${forSale ? `FOR SALE ₹${priceInr}` : 'Showcase'})`);
+      $('marketPostModal').hidden = true;
+      state.marketFilter = 'all';
+      G.playSfx('congrats');
+      triggerConfetti(42);
+      grantXp(40, 'craft', $('openMarketPostBtn'));
+      renderMarketView();
+      showToast(`🚀 4-Angle post published! Quality Score: ${MK.computeQualityScore(post).total}/100`);
+    });
+  }
 
   // Init
   syncAuthHeader();
