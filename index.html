@@ -201,6 +201,9 @@
               </div>
 
               <div class="verdict-btns">
+                <button id="openGuideBtn" class="btn btn-primary btn-sm" type="button">
+                  <span aria-hidden="true">🎥</span> <span id="lblGuideMe">Guide Me via Camera</span>
+                </button>
                 <button id="roastAgainBtn" class="btn btn-secondary btn-sm" type="button">
                   <span aria-hidden="true">🔄</span> <span data-i18n="roastAgain">Innoru Roast</span>
                 </button>
@@ -230,6 +233,39 @@
             <div class="stat-box">
               <span class="stat-label" data-i18n="ecoSaved">Impact Scale</span>
               <strong id="statImpact" class="stat-value">0.08 kg</strong>
+            </div>
+          </div>
+
+          <!-- Geometric Camera Analysis + Progressive Genius Depth Panel -->
+          <div class="geo-panel">
+            <div class="geo-head">
+              <div>
+                <h3 class="geo-title">📐 Camera Geometry & Genius Specs</h3>
+                <p id="geoSubtitle" class="geo-sub">Zero-text geometric bounding box, cut lines & depth specs that grow with your Genius Level.</p>
+              </div>
+              <div class="geo-actions">
+                <button id="peekMaxBtn" class="btn btn-secondary btn-sm" type="button">👀 Peek Lv.6 Details</button>
+                <button id="swapItemBtn" class="btn btn-ghost btn-sm" type="button">🔄 Wrong guess?</button>
+              </div>
+            </div>
+
+            <div class="geo-grid">
+              <div class="geo-canvas-wrap">
+                <canvas id="geoCanvas" width="480" height="320"></canvas>
+                <div class="ref-bar" role="group" aria-label="Quick scale calibration">
+                  <span class="ref-lbl">Scale ref:</span>
+                  <button class="ref-pill active" data-ref="auto" type="button">✨ Auto</button>
+                  <button class="ref-pill" data-ref="micro" type="button">✋ Hand</button>
+                  <button class="ref-pill" data-ref="midi" type="button">🪑 Chair</button>
+                  <button class="ref-pill" data-ref="macro" type="button">🚪 Building</button>
+                </div>
+              </div>
+
+              <div class="geo-specs">
+                <div id="geoMetricsGrid" class="geo-metrics-grid"></div>
+                <div id="geoSwatchesRow" class="swatch-row"></div>
+                <div id="geniusUnlockList" class="unlock-list"></div>
+              </div>
             </div>
           </div>
 
@@ -268,9 +304,12 @@
                 <span id="tierSavePill" class="meta-pill pill-emerald"></span>
               </div>
             </div>
-            <button id="saveBuildBtn" class="btn btn-primary" type="button">
-              <span aria-hidden="true">✅</span> <span data-i18n="markBuilt">Idha Save Pannu!</span>
-            </button>
+            <div class="blueprint-cta-row">
+              <button id="bpGuideBtn" class="btn btn-fun btn-sm" type="button">🎥 Camera Guide</button>
+              <button id="saveBuildBtn" class="btn btn-primary" type="button">
+                <span aria-hidden="true">✅</span> <span data-i18n="markBuilt">Idha Save Pannu!</span>
+              </button>
+            </div>
           </div>
 
           <div class="blueprint-grid">
@@ -434,20 +473,23 @@
     </div>
   </div>
 
-  <!-- Live Camera Modal -->
+  <!-- Live Camera Modal (Zero-Text Geometric Capture!) -->
   <div id="cameraModal" class="modal-backdrop" hidden>
     <div class="dialog-card camera-dialog">
       <div class="dialog-head">
         <h3 data-i18n="cameraTitle">Camera Scanner</h3>
         <button id="closeCameraBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
       </div>
+      <div class="cam-ref-row" role="group" aria-label="Size reference">
+        <button class="cam-ref-pill active" data-camref="auto" type="button">✨ Auto</button>
+        <button class="cam-ref-pill" data-camref="micro" type="button">✋ Hand</button>
+        <button class="cam-ref-pill" data-camref="midi" type="button">🪑 Chair</button>
+        <button class="cam-ref-pill" data-camref="macro" type="button">🚪 Building</button>
+      </div>
       <div id="cameraWrap" class="camera-wrap">
         <video id="cameraVideo" autoplay playsinline muted></video>
-        <div class="camera-reticle">
-          <span class="corner tl"></span><span class="corner tr"></span>
-          <span class="corner bl"></span><span class="corner br"></span>
-        </div>
-        <p class="camera-hint" data-i18n="cameraHint">Frame the scrap item, furniture, or building</p>
+        <canvas id="cameraHudCanvas" class="camera-hud-canvas" width="480" height="360"></canvas>
+        <p id="cameraLiveStatus" class="camera-hint">Point at any waste or building — zero typing!</p>
       </div>
       <div id="cameraErrorBox" class="camera-error" hidden>
         <p data-i18n="cameraFallback">Live camera is unavailable or blocked.</p>
@@ -455,22 +497,56 @@
       </div>
       <div id="cameraActions" class="camera-actions">
         <button id="flipCameraBtn" class="btn btn-secondary" type="button">🔄 <span data-i18n="flipCam">Flip</span></button>
-        <button id="capturePhotoBtn" class="btn btn-primary btn-lg" type="button">📸 <span data-i18n="captureBtn">Snap & Roast</span></button>
+        <button id="capturePhotoBtn" class="btn btn-primary btn-lg" type="button">📸 <span data-i18n="captureBtn">Snap & Analyze</span></button>
       </div>
       <canvas id="captureCanvas" hidden></canvas>
     </div>
   </div>
 
-  <!-- Photo Confirm Modal -->
+  <!-- Live Camera Guided Coach Modal -->
+  <div id="guideModal" class="modal-backdrop" hidden>
+    <div class="dialog-card guide-dialog">
+      <div class="dialog-head">
+        <div>
+          <h3>🎥 Live Camera Builder Guide</h3>
+          <span id="guideStepBadge" class="guide-step-badge">Step 1 of 3</span>
+        </div>
+        <button id="closeGuideBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="guide-stage">
+        <video id="guideVideo" autoplay playsinline muted hidden></video>
+        <canvas id="guideCanvas" width="520" height="340"></canvas>
+        <div id="guideLivePills" class="guide-live-pills">
+          <span id="gpLight" class="gp-pill">💡 Light: Good</span>
+          <span id="gpCenter" class="gp-pill">🎯 Frame: Ready</span>
+          <span id="gpTilt" class="gp-pill">📐 Tilt: 0°</span>
+        </div>
+      </div>
+
+      <div class="guide-instruction-box">
+        <strong id="guideStepText">Line up the object inside the dashed cut/fold zone.</strong>
+        <p id="guideFeedbackText" class="guide-feedback"></p>
+      </div>
+
+      <div class="dialog-foot guide-foot">
+        <button id="guidePrevBtn" class="btn btn-secondary btn-sm" type="button">← Prev</button>
+        <button id="guideVerifyBtn" class="btn btn-primary" type="button">📸 Verify This Step (+20 XP)</button>
+        <button id="guideNextBtn" class="btn btn-secondary btn-sm" type="button">Next →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Confirm / Wrong-Guess Fix Modal -->
   <div id="confirmModal" class="modal-backdrop" hidden>
     <div class="dialog-card">
       <div class="dialog-head">
-        <h3>Photo Captured!</h3>
+        <h3>Fine-Tune Detected Item</h3>
         <button id="closeConfirmBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
       </div>
       <div class="confirm-body">
         <img id="confirmPreviewImg" class="confirm-img" alt="Captured preview" />
-        <p class="confirm-note" data-i18n="uploadPickPrompt"></p>
+        <p class="confirm-note">Tap a quick icon to swap — or type any custom object/building:</p>
         <input id="confirmItemInput" type="text" class="text-input" autocomplete="off" />
         <div id="confirmQuickChips" class="confirm-chips"></div>
       </div>
@@ -504,6 +580,7 @@
 
   <script src="./data.js"></script>
   <script src="./data-scales.js"></script>
+  <script src="./vision-engine.js"></script>
   <script src="./gamification.js"></script>
   <script src="./app.js"></script>
 </body>

@@ -122,6 +122,7 @@
     }
     renderHud();
     if (res.leveledUp) {
+      if (state.currentItem && state.view === 'result') renderGeometryPanel();
       setTimeout(() => openLevelUp(res.newLevel), 260);
     }
   }
@@ -315,7 +316,7 @@
     }, 105);
   }
 
-  function runScan(item, photoDataUrl, fromSpin) {
+  function runScan(item, photoDataUrl, fromSpin, geoData) {
     stopTimer();
     const overlay = $('scanOverlay');
     const media = $('scanPreviewMedia');
@@ -338,13 +339,15 @@
     setTimeout(() => {
       clearInterval(interval);
       overlay.hidden = true;
-      finishScan(item, photoDataUrl, null, fromSpin);
+      finishScan(item, photoDataUrl, null, fromSpin, geoData);
     }, 1150);
   }
 
-  function finishScan(item, photoDataUrl, anchorEl, fromSpin) {
+  function finishScan(item, photoDataUrl, anchorEl, fromSpin, geoData) {
     state.currentItem = item;
     state.currentPhoto = photoDataUrl;
+    state.currentGeo = geoData || (photoDataUrl ? state.currentGeo : null);
+    state.peekMax = false;
     state.roastIdx = 0;
     state.tierIdx = 0;
     state.checkedSteps = {};
@@ -415,6 +418,7 @@
       btn.classList.toggle('active', idx === state.tierIdx);
     });
 
+    renderGeometryPanel();
     renderTier();
   }
 
@@ -626,7 +630,143 @@
     });
   }
 
-  // Camera Handling
+  // Build synthetic geometry for catalog/text items without photo
+  function syntheticGeoForItem(item) {
+    const scale = state.refScale !== 'auto' ? state.refScale : (item.scale || 'micro');
+    const isMacro = scale === 'macro';
+    const isMidi = scale === 'midi';
+    const aspectRatio = isMacro ? 1.55 : item.id === 'plastic_bottle' || item.id === 'shampoo_bottle' ? 0.48 : 1.18;
+    const box = aspectRatio < 0.7
+      ? { x: 0.32, y: 0.12, w: 0.36, h: 0.76 }
+      : isMacro
+      ? { x: 0.1, y: 0.16, w: 0.8, h: 0.68 }
+      : { x: 0.2, y: 0.18, w: 0.6, h: 0.64 };
+    const dims = isMacro ? '~14 × 9 m' : isMidi ? '~95 × 68 cm' : (aspectRatio < 0.7 ? '~9 × 22 cm' : '~20 × 15 cm');
+    const areaText = isMacro ? '~126 m²' : isMidi ? '~0.65 m²' : '~280 cm²';
+    return {
+      box, centerX: 0.5, centerY: 0.5, offsetDist: 0, fillRatio: 52, aspectRatio,
+      brightness: 72, sharpness: 68, tiltDeg: 0,
+      swatches: isMacro
+        ? [{ hex: '#8B918E' }, { hex: '#C68B59' }, { hex: '#4B7B5C' }]
+        : isMidi
+        ? [{ hex: '#5D7D9A' }, { hex: '#9E734E' }, { hex: '#39403C' }]
+        : [{ hex: '#39B07C' }, { hex: '#F5A623' }, { hex: '#DCE3DD' }],
+      materialTone: isMacro ? 'concrete_metal' : isMidi ? 'cardboard_wood' : 'plastic_denim',
+      shapeClass: aspectRatio < 0.7 ? 'tall_vertical' : isMacro ? 'wide_horizontal' : 'boxy',
+      estimatedScale: scale,
+      dims, areaText,
+      cutHint: isMacro ? 'Zone split: 35% public / 65% utility' : (aspectRatio < 0.7 ? 'Primary cut at 35% from top' : 'Fold / cut along 50% axis'),
+      tolerance: isMacro ? 'Verify load limit, drainage & fire exit width' : isMidi ? 'Sand edges ±2 mm; test load' : 'Trim cleanly ±3 mm; tape sharp edge',
+      co2Text: isMacro ? '~1,800 kg CO₂ saved vs rebuild' : isMidi ? '~8.2 kg CO₂ saved' : '~0.65 kg CO₂ saved',
+      candidateId: item.id, alignmentStatus: 'centered', lightingStatus: 'good', confidence: 92,
+      cutLine: isMacro ? { type: 'grid', ratio: 0.5, label: 'ZONE GRID' }
+        : aspectRatio < 0.7 ? { type: 'horizontal', ratio: 0.35, label: 'CUT 35%' }
+        : { type: 'diagonal', ratio: 0.45, label: 'FOLD / CUT' }
+    };
+  }
+
+  function effectiveGeniusLevel() {
+    if (state.peekMax) return 6;
+    return G.getScoreLevelInfo().curr.level;
+  }
+
+  function renderGeometryPanel() {
+    const item = state.currentItem;
+    if (!item || !V) return;
+    if (!state.currentGeo) state.currentGeo = syntheticGeoForItem(item);
+    const geo = state.currentGeo;
+    const lv = effectiveGeniusLevel();
+
+    // Update scale ref buttons
+    document.querySelectorAll('.ref-pill').forEach((p) => {
+      p.classList.toggle('active', p.dataset.ref === state.refScale);
+    });
+    $('peekMaxBtn').textContent = state.peekMax ? '🔒 Back to My Level' : '👀 Peek Lv.6 Details';
+
+    // Draw schematic or photo with live blueprint overlay
+    const cv = $('geoCanvas');
+    const drawWithBg = (imgEl) => {
+      if (imgEl) {
+        V.drawGeometryOverlay(cv, imgEl, geo, lv, 0);
+      } else {
+        const ctx = cv.getContext('2d');
+        ctx.fillStyle = '#182A21';
+        ctx.fillRect(0, 0, cv.width, cv.height);
+        // subtle drafting blueprint ticks
+        ctx.strokeStyle = 'rgba(203, 231, 216, 0.12)';
+        ctx.lineWidth = 1;
+        for (let x = 24; x < cv.width; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cv.height); ctx.stroke(); }
+        for (let y = 24; y < cv.height; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cv.width, y); ctx.stroke(); }
+        ctx.font = '88px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(item.emoji, cv.width / 2, cv.height / 2 + 28);
+        ctx.textAlign = 'left';
+        V.drawGeometryOverlay(cv, null, geo, lv, 0);
+      }
+    };
+
+    if (state.currentPhoto) {
+      const img = new Image();
+      img.onload = () => drawWithBg(img);
+      img.src = state.currentPhoto;
+    } else {
+      drawWithBg(null);
+    }
+
+    // Progressive Genius Level Metrics
+    const metrics = [
+      { minLv: 1, k: 'Shape / Class', v: geo.shapeClass.replace(/_/g, ' ') },
+      { minLv: 1, k: 'Confidence', v: `${geo.confidence}%` },
+      { minLv: 2, k: 'Aspect Ratio', v: `${geo.aspectRatio} : 1` },
+      { minLv: 2, k: 'Guide Cut-Line', v: geo.cutHint },
+      { minLv: 3, k: 'Est. Size', v: geo.dims },
+      { minLv: 3, k: 'Surface Area', v: geo.areaText },
+      { minLv: 4, k: 'Tolerance / Check', v: geo.tolerance },
+      { minLv: 4, k: 'CO₂ Impact', v: geo.co2Text },
+      { minLv: 5, k: 'Tilt & Sharpness', v: `${geo.tiltDeg}° • ${geo.sharpness}%` },
+      { minLv: 6, k: 'Master Tip', v: state.currentItem.scale === 'macro' ? 'Solar + Rainwater = 2x ROI' : 'Modular join = zero glue waste' }
+    ];
+
+    $('geoMetricsGrid').innerHTML = metrics.map((m) => {
+      const ok = lv >= m.minLv;
+      return `
+        <div class="geo-metric ${ok ? '' : 'locked'}">
+          <span>${m.k} ${ok ? '' : `• 🔒 Lv.${m.minLv}`}</span>
+          <strong>${ok ? m.v : 'Level up to unlock'}</strong>
+        </div>
+      `;
+    }).join('');
+
+    $('geoSwatchesRow').innerHTML = `
+      <span>Material tones:</span>
+      ${geo.swatches.map((s) => `<span class="swatch-dot" style="background:${s.hex}" title="${s.hex}"></span>`).join('')}
+      <span>(${geo.materialTone.replace(/_/g, ' ')})</span>
+    `;
+
+    $('geniusUnlockList').innerHTML = V.GENIUS_UNLOCKS.map((u) => {
+      const ok = lv >= u.level;
+      return `
+        <div class="unlock-row ${ok ? 'unlocked' : 'locked'}">
+          <span class="unlock-lv">Lv.${u.level}</span>
+          <strong>${pick(u.name)}</strong>
+          <span>${ok ? '✅' : '🔒'} ${pick(u.desc)}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Zero-Text Instant Geometric Scan (from live camera snap OR photo upload!)
+  async function analyzeAndLaunchPhoto(dataUrl) {
+    const aiMatch = await analyzeWithRealVisionAI(dataUrl);
+    let geo = null;
+    try { geo = await V.analyzeDataUrl(dataUrl, state.refScale); } catch (_) {}
+    const matched = aiMatch || (geo && window.SG_ITEMS.find((x) => x.id === geo.candidateId)) || window.SG_ITEMS[0];
+    state.currentGeo = geo || syntheticGeoForItem(matched);
+    state.pendingPhoto = dataUrl;
+    runScan(matched, dataUrl, false, state.currentGeo);
+  }
+
+  // Camera Handling (with Real-Time Live Geometry HUD!)
   async function startCamera() {
     stopCamera();
     $('cameraErrorBox').hidden = true;
@@ -647,7 +787,18 @@
         audio: false
       });
       state.cameraStream = stream;
-      $('cameraVideo').srcObject = stream;
+      const vid = $('cameraVideo');
+      vid.srcObject = stream;
+
+      state.camHudLoop = setInterval(() => {
+        if (!vid.videoWidth || $('cameraModal').hidden) return;
+        const geo = V.analyzeSource(vid, state.refScale);
+        const hud = $('cameraHudCanvas');
+        V.drawGeometryOverlay(hud, null, geo, effectiveGeniusLevel(), 0);
+        const alignMsg = geo.alignmentStatus === 'centered' ? 'Centered ✅' : 'Move closer to center 🎯';
+        const lightMsg = geo.lightingStatus === 'dark' ? 'Needs more light 💡' : 'Light OK';
+        $('cameraLiveStatus').textContent = `${geo.dims} • ${alignMsg} • ${lightMsg}`;
+      }, 360);
     } catch (_) {
       $('cameraWrap').hidden = true;
       $('cameraActions').hidden = true;
@@ -656,6 +807,7 @@
   }
 
   function stopCamera() {
+    if (state.camHudLoop) { clearInterval(state.camHudLoop); state.camHudLoop = null; }
     if (state.cameraStream) {
       state.cameraStream.getTracks().forEach((tr) => tr.stop());
       state.cameraStream = null;
@@ -670,6 +822,32 @@
     startCamera();
   });
 
+  document.querySelectorAll('.cam-ref-pill, .ref-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      G.playSfx('pop');
+      state.refScale = btn.dataset.camref || btn.dataset.ref || 'auto';
+      document.querySelectorAll('.cam-ref-pill').forEach((x) => x.classList.toggle('active', x.dataset.camref === state.refScale));
+      document.querySelectorAll('.ref-pill').forEach((x) => x.classList.toggle('active', x.dataset.ref === state.refScale));
+      if (state.currentPhoto && state.currentItem) {
+        V.analyzeDataUrl(state.currentPhoto, state.refScale).then((g) => {
+          state.currentGeo = g;
+          renderGeometryPanel();
+        }).catch(() => {});
+      } else if (state.currentItem) {
+        state.currentGeo = syntheticGeoForItem(state.currentItem);
+        renderGeometryPanel();
+      }
+    });
+  });
+
+  $('peekMaxBtn').addEventListener('click', () => {
+    G.playSfx('pop');
+    state.peekMax = !state.peekMax;
+    renderGeometryPanel();
+  });
+
+  $('swapItemBtn').addEventListener('click', () => openPhotoConfirm(state.currentPhoto || ''));
+
   $('capturePhotoBtn').addEventListener('click', () => {
     const video = $('cameraVideo');
     const canvas = $('captureCanvas');
@@ -679,10 +857,10 @@
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
     canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
     stopCamera();
     $('cameraModal').hidden = true;
-    openPhotoConfirm(dataUrl);
+    analyzeAndLaunchPhoto(dataUrl);
   });
 
   $('photoUploadInput').addEventListener('change', (e) => {
@@ -691,16 +869,15 @@
     stopCamera();
     $('cameraModal').hidden = true;
     const reader = new FileReader();
-    reader.onload = () => openPhotoConfirm(reader.result);
+    reader.onload = () => analyzeAndLaunchPhoto(reader.result);
     reader.readAsDataURL(file);
     e.target.value = '';
   });
 
-  async function openPhotoConfirm(dataUrl) {
-    const aiMatch = await analyzeWithRealVisionAI(dataUrl);
-    if (aiMatch) { runScan(aiMatch, dataUrl, false); return; }
-    state.pendingPhoto = dataUrl;
-    $('confirmPreviewImg').src = dataUrl;
+  function openPhotoConfirm(dataUrl) {
+    state.pendingPhoto = dataUrl || null;
+    $('confirmPreviewImg').hidden = !dataUrl;
+    if (dataUrl) $('confirmPreviewImg').src = dataUrl;
     $('confirmItemInput').value = '';
     const chipsWrap = $('confirmQuickChips');
     chipsWrap.innerHTML = window.SG_ITEMS.map((item) => `
@@ -710,12 +887,115 @@
       chip.addEventListener('click', () => {
         const found = window.SG_ITEMS.find((x) => x.id === chip.dataset.pickId);
         $('confirmModal').hidden = true;
-        if (found) runScan(found, state.pendingPhoto, false);
+        if (found) {
+          state.currentGeo = state.pendingPhoto && state.currentGeo ? state.currentGeo : syntheticGeoForItem(found);
+          runScan(found, state.pendingPhoto, false, state.currentGeo);
+        }
       });
     });
     $('confirmModal').hidden = false;
     setTimeout(() => $('confirmItemInput').focus(), 80);
   }
+
+  // Live Camera Guided Coach (AR-Style Step-by-Step Overlay!)
+  async function openGuideModal() {
+    if (!state.currentItem) return;
+    state.guideStepIdx = 0;
+    $('guideFeedbackText').textContent = '';
+    $('guideModal').hidden = false;
+    updateGuideStepUi();
+    stopGuideCamera();
+
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        state.guideStream = stream;
+        const vid = $('guideVideo');
+        vid.srcObject = stream;
+        state.guideLoop = setInterval(() => {
+          if (!vid.videoWidth || $('guideModal').hidden) return;
+          const geo = V.analyzeSource(vid, state.refScale);
+          V.drawGeometryOverlay($('guideCanvas'), vid, geo, effectiveGeniusLevel(), state.guideStepIdx);
+          updateGuidePills(geo);
+        }, 280);
+        return;
+      } catch (_) {}
+    }
+    // Fallback preview using snapped photo or schematic canvas
+    const geo = state.currentGeo || syntheticGeoForItem(state.currentItem);
+    updateGuidePills(geo);
+    renderGuideFallbackCanvas(geo);
+  }
+
+  function renderGuideFallbackCanvas(geo) {
+    const cv = $('guideCanvas');
+    if (state.currentPhoto) {
+      const img = new Image();
+      img.onload = () => V.drawGeometryOverlay(cv, img, geo, effectiveGeniusLevel(), state.guideStepIdx);
+      img.src = state.currentPhoto;
+    } else {
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#182A21';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.font = '96px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(state.currentItem.emoji, cv.width / 2, cv.height / 2 + 28);
+      ctx.textAlign = 'left';
+      V.drawGeometryOverlay(cv, null, geo, effectiveGeniusLevel(), state.guideStepIdx);
+    }
+  }
+
+  function updateGuidePills(geo) {
+    const lp = $('gpLight');
+    lp.textContent = geo.lightingStatus === 'dark' ? '💡 Light: Too dark' : geo.lightingStatus === 'bright' ? '💡 Light: Glare' : '💡 Light: Good ✅';
+    lp.className = `gp-pill ${geo.lightingStatus === 'good' ? 'ok' : 'warn'}`;
+
+    const cp = $('gpCenter');
+    cp.textContent = geo.alignmentStatus === 'centered' ? '🎯 Frame: Centered ✅' : '🎯 Frame: Recenter';
+    cp.className = `gp-pill ${geo.alignmentStatus === 'centered' ? 'ok' : 'warn'}`;
+
+    const tp = $('gpTilt');
+    tp.textContent = `📐 Tilt: ${geo.tiltDeg}° ${Math.abs(geo.tiltDeg) <= 5 ? '✅' : ''}`;
+    tp.className = `gp-pill ${Math.abs(geo.tiltDeg) <= 5 ? 'ok' : 'warn'}`;
+  }
+
+  function updateGuideStepUi() {
+    const tier = state.currentItem && state.currentItem.tiers[state.tierIdx];
+    if (!tier) return;
+    const steps = (tier.steps && tier.steps[state.lang]) || (tier.steps && tier.steps.english) || [];
+    state.guideStepIdx = Math.max(0, Math.min(steps.length - 1, state.guideStepIdx));
+    $('guideStepBadge').textContent = `Step ${state.guideStepIdx + 1} of ${steps.length}`;
+    $('guideStepText').textContent = steps[state.guideStepIdx] || '';
+    if (!state.guideStream) renderGuideFallbackCanvas(state.currentGeo || syntheticGeoForItem(state.currentItem));
+  }
+
+  function stopGuideCamera() {
+    if (state.guideLoop) { clearInterval(state.guideLoop); state.guideLoop = null; }
+    if (state.guideStream) { state.guideStream.getTracks().forEach((tr) => tr.stop()); state.guideStream = null; }
+    $('guideVideo').srcObject = null;
+  }
+
+  $('openGuideBtn').addEventListener('click', openGuideModal);
+  $('bpGuideBtn').addEventListener('click', openGuideModal);
+  $('closeGuideBtn').addEventListener('click', () => { stopGuideCamera(); $('guideModal').hidden = true; });
+  $('guidePrevBtn').addEventListener('click', () => { state.guideStepIdx--; updateGuideStepUi(); });
+  $('guideNextBtn').addEventListener('click', () => { state.guideStepIdx++; updateGuideStepUi(); });
+  $('guideVerifyBtn').addEventListener('click', () => {
+    const item = state.currentItem;
+    if (!item) return;
+    const tierKey = `${item.id}_${state.tierIdx}`;
+    if (!state.checkedSteps[tierKey]) state.checkedSteps[tierKey] = {};
+    state.checkedSteps[tierKey][state.guideStepIdx] = true;
+    G.playSfx('win');
+    triggerConfetti(22);
+    $('guideFeedbackText').textContent = '✅ Nice alignment! Step checked off & +20 Camera Guide XP earned!';
+    grantXp(20, G.skillForScale(item.scale), $('guideVerifyBtn'));
+    renderTier();
+    const steps = item.tiers[state.tierIdx].steps[state.lang] || item.tiers[state.tierIdx].steps.english || [];
+    if (state.guideStepIdx < steps.length - 1) {
+      setTimeout(() => { state.guideStepIdx++; updateGuideStepUi(); }, 850);
+    }
+  });
 
   $('closeConfirmBtn').addEventListener('click', () => { $('confirmModal').hidden = true; });
   $('cancelConfirmBtn').addEventListener('click', () => { $('confirmModal').hidden = true; });
