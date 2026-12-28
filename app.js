@@ -1232,16 +1232,21 @@
   }
 
   let currentCamZoom = 1;
+  let camZoomBadgeTimer = null;
 
-  function applyCameraZoom(zoomVal) {
-    const z = Math.max(1, Math.min(3, Math.round(Number(zoomVal || 1) * 10) / 10));
+  function applyCameraZoom(zoomVal, showBadge = false) {
+    const z = Math.max(1, Math.min(4, Math.round(Number(zoomVal || 1) * 10) / 10));
     currentCamZoom = z;
     const vid = $('cameraVideo');
-    const slider = $('camZoomSlider');
-    if (slider) slider.value = String(z);
-    document.querySelectorAll('.cam-zoom-pill').forEach((p) => {
-      p.classList.toggle('active', Math.abs(Number(p.dataset.camZoom) - z) < 0.08);
-    });
+    const badge = $('camZoomBadge');
+    if (badge && showBadge) {
+      badge.textContent = `${z.toFixed(1)}×`;
+      badge.hidden = false;
+      if (camZoomBadgeTimer) clearTimeout(camZoomBadgeTimer);
+      camZoomBadgeTimer = setTimeout(() => {
+        badge.hidden = true;
+      }, 1100);
+    }
 
     // Try native hardware optical/digital zoom on primary lens first; otherwise CSS scale VIDEO ONLY
     let appliedHardware = false;

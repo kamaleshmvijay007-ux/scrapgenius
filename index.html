@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=24" />
+  <link rel="stylesheet" href="./styles.css?v=25" />
 </head>
 <body class="auth-locked">
   <!-- Dynamic Anti-Leak Watermark Overlay (active on every page) -->
@@ -1117,14 +1117,8 @@
       <button id="camReconnectBtn" class="fs-reconnect-btn" type="button" hidden>🔄 Reconnect Camera Now</button>
     </div>
 
-    <!-- Video-Only Zoom Bar (keeps buttons & UI options strictly 1x) -->
-    <div id="camZoomBar" class="fs-zoom-bar" role="group" aria-label="Camera video zoom only">
-      <button class="cam-zoom-pill active" data-cam-zoom="1" type="button">1×</button>
-      <button class="cam-zoom-pill" data-cam-zoom="1.5" type="button">1.5×</button>
-      <button class="cam-zoom-pill" data-cam-zoom="2" type="button">2×</button>
-      <button class="cam-zoom-pill" data-cam-zoom="3" type="button">3×</button>
-      <input id="camZoomSlider" class="fs-zoom-slider" type="range" min="1" max="3" step="0.1" value="1" aria-label="Zoom camera feed" />
-    </div>
+    <!-- Subtle Zoom Indicator (shown briefly only during touch pinch zoom) -->
+    <div id="camZoomBadge" class="fs-zoom-badge" aria-live="polite" hidden>1.0×</div>
 
     <!-- Error / No Camera Fallback -->
     <div id="cameraErrorBox" class="fs-error-box" hidden>
@@ -1572,25 +1566,25 @@
   <div id="toast" class="toast" hidden role="status"></div>
   <button id="updateReadyBtn" class="update-banner" type="button" hidden>✨ New update ready — Tap to refresh</button>
 
-  <script src="./data.js?v=24"></script>
-  <script src="./data-scales.js?v=24"></script>
-  <script src="./vision-engine.js?v=24"></script>
-  <script src="./ai-vision.js?v=24"></script>
-  <script src="./anti-fraud.js?v=24"></script>
-  <script src="./photo-auditor.js?v=24"></script>
-  <script src="./step-auditor.js?v=24"></script>
-  <script src="./reconnect-manager.js?v=24"></script>
-  <script src="./auth-audit.js?v=24"></script>
-  <script src="./billing.js?v=24"></script>
-  <script src="./voice-coach.js?v=24"></script>
-  <script src="./marketplace.js?v=24"></script>
-  <script src="./fun-zone.js?v=24"></script>
-  <script src="./tree-garden.js?v=24"></script>
-  <script src="./login-showcase.js?v=24"></script>
-  <script src="./privacy-shield.js?v=24"></script>
-  <script src="./gamification.js?v=24"></script>
-  <script src="./social.js?v=24"></script>
-  <script src="./genius-coach.js?v=24"></script>
-  <script src="./app.js?v=24"></script>
+  <script src="./data.js?v=25"></script>
+  <script src="./data-scales.js?v=25"></script>
+  <script src="./vision-engine.js?v=25"></script>
+  <script src="./ai-vision.js?v=25"></script>
+  <script src="./anti-fraud.js?v=25"></script>
+  <script src="./photo-auditor.js?v=25"></script>
+  <script src="./step-auditor.js?v=25"></script>
+  <script src="./reconnect-manager.js?v=25"></script>
+  <script src="./auth-audit.js?v=25"></script>
+  <script src="./billing.js?v=25"></script>
+  <script src="./voice-coach.js?v=25"></script>
+  <script src="./marketplace.js?v=25"></script>
+  <script src="./fun-zone.js?v=25"></script>
+  <script src="./tree-garden.js?v=25"></script>
+  <script src="./login-showcase.js?v=25"></script>
+  <script src="./privacy-shield.js?v=25"></script>
+  <script src="./gamification.js?v=25"></script>
+  <script src="./social.js?v=25"></script>
+  <script src="./genius-coach.js?v=25"></script>
+  <script src="./app.js?v=25"></script>
 </body>
 </html>

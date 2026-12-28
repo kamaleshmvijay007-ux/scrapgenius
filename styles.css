@@ -4248,13 +4248,6 @@ body.visitor-mode .nav-tab:not([data-view="market"])::after {
   .topbar-inner {
     gap: 8px;
   }
-  .fs-zoom-bar {
-    bottom: calc(96px + env(safe-area-inset-bottom));
-    padding: 5px 8px;
-  }
-  .fs-zoom-slider {
-    width: 64px;
-  }
 }
 @media (max-width: 480px) {
   .mastery-roadmap {
