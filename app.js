@@ -1,7 +1,10 @@
-// ScrapGenius — Interactive App Logic (PWA Prototype)
+// ScrapGenius V2 — Jolly Interactive PWA Controller
+// Integrates camera/upload, 30 paper-to-building items, XP Score Levels, 4 Skill Levels,
+// Surprise Spin roulette, Scrapy mascot, emoji reactions, sounds & PNG share cards.
 (function () {
   const STORAGE_KEY = 'scrapgenius_saves_v1';
   const PREFS_KEY = 'scrapgenius_prefs_v1';
+  const G = window.SG_GAME;
 
   const state = {
     lang: 'tanglish',
@@ -20,10 +23,10 @@
     facingMode: 'environment',
     pendingPhoto: null,
     saved: [],
-    deferredPrompt: null
+    deferredPrompt: null,
+    completedTiers: {}
   };
 
-  // Load persisted prefs & saves
   try {
     const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
     if (prefs.lang && window.SG_I18N[prefs.lang]) state.lang = prefs.lang;
@@ -50,9 +53,7 @@
   }
 
   function persistSaved() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.saved));
-    } catch (_) {}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.saved)); } catch (_) {}
   }
 
   // Register Service Worker for offline PWA support
@@ -62,7 +63,6 @@
     });
   }
 
-  // PWA install prompt
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     state.deferredPrompt = e;
@@ -77,10 +77,9 @@
     $('installBtn').hidden = true;
   });
 
-  // Placeholder hook for Phase 2 Real AI Vision integration
+  // Phase 2 Real Vision AI integration hook
   async function analyzeWithRealVisionAI(_imageDataUrl) {
-    // Phase 2: POST { image: _imageDataUrl, lang: state.lang } to your secure backend
-    // which calls Gemini Vision API and returns structured { itemName, roast, tiers, safety }.
+    // Plug in your secure backend endpoint (Gemini Vision API) here.
     return null;
   }
 
@@ -89,22 +88,84 @@
     el.textContent = msg;
     el.hidden = false;
     clearTimeout(el._t);
-    el._t = setTimeout(() => { el.hidden = true; }, 2400);
+    el._t = setTimeout(() => { el.hidden = true; }, 2500);
   }
 
-  function triggerConfetti() {
+  function triggerConfetti(count = 34) {
     const layer = $('confettiLayer');
-    const colors = ['#1B6B4A', '#E89B2D', '#C85038', '#3DA678', '#F2C14E'];
-    for (let i = 0; i < 36; i++) {
+    const colors = ['#1F7A54', '#F5A623', '#D9533D', '#2B7BB9', '#39B07C'];
+    for (let i = 0; i < count; i++) {
       const p = document.createElement('span');
       p.className = 'confetti-piece';
       p.style.left = Math.random() * 100 + 'vw';
       p.style.background = colors[i % colors.length];
       p.style.animationDelay = Math.random() * 0.25 + 's';
-      p.style.transform = `rotate(${Math.random() * 360}deg)`;
       layer.appendChild(p);
       setTimeout(() => p.remove(), 1700);
     }
+  }
+
+  function grantXp(amount, skillKey, anchorEl, challengeType) {
+    const res = G.addXp(amount, skillKey, anchorEl);
+    if (challengeType) {
+      const ch = G.progressChallenge(challengeType);
+      if (ch && ch.completed) {
+        setTimeout(() => {
+          G.playSfx('win');
+          triggerConfetti(28);
+          showToast(`🎯 Challenge Complete! +${ch.challenge.reward} Bonus XP`);
+          const bonus = G.addXp(ch.challenge.reward, 'comedy', $('challengeChip'));
+          renderHud();
+          if (bonus.leveledUp) openLevelUp(bonus.newLevel);
+        }, 420);
+      }
+    }
+    renderHud();
+    if (res.leveledUp) {
+      setTimeout(() => openLevelUp(res.newLevel), 260);
+    }
+  }
+
+  function openLevelUp(lvObj) {
+    G.playSfx('levelup');
+    triggerConfetti(48);
+    $('levelUpMascot').innerHTML = G.getMascotSvg('cool');
+    $('levelUpHeading').textContent = `Lv.${lvObj.level} — ${pick(lvObj.title)}`;
+    $('levelUpSub').textContent = state.lang === 'tamil'
+      ? 'செம மாஸ்! தொடர்ந்து ஸ்கேன் செய்து புது சாதனை படைக்கலாம்!'
+      : 'Mass panra bro! Keep turning scrap & spaces into genius.';
+    $('levelUpModal').hidden = false;
+  }
+
+  function renderHud() {
+    const info = G.getScoreLevelInfo();
+    const d = G.getData();
+    $('hudLevelBadge').textContent = `Lv.${info.curr.level}`;
+    $('hudRankTitle').textContent = `${info.curr.badge} ${pick(info.curr.title)}`;
+    $('hudStreak').textContent = `🔥 ${d.streak}d`;
+    $('hudXpBar').style.width = `${info.pct}%`;
+    $('hudXpText').textContent = info.next ? `${info.xp} / ${info.next.minXp} XP` : `${info.xp} XP • MAX!`;
+    $('hudScore').textContent = Number(d.score || 0).toLocaleString('en-IN');
+
+    $('hudSkillsMini').innerHTML = G.getAllSkills().map((sk) => `
+      <span class="hud-sk-pill" title="${pick(sk.meta.name)}">${sk.meta.icon} Lv.${sk.level}</span>
+    `).join('');
+
+    const ch = G.getChallenge();
+    const chBtn = $('challengeChip');
+    chBtn.classList.toggle('done', ch.claimed);
+    $('challengeText').textContent = ch.claimed
+      ? 'Done! +XP ✅'
+      : `${pick(ch.label)} (${ch.progress}/${ch.target})`;
+
+    $('soundIcon').textContent = d.soundOn ? '🔊' : '🔇';
+  }
+
+  function renderMascot() {
+    $('homeMascotSlot').innerHTML = G.getMascotSvg('happy');
+    $('profileMascot').innerHTML = G.getMascotSvg('cool');
+    const mood = state.mode === 'comedy' ? 'wink' : 'cool';
+    $('resultMascotSlot').innerHTML = G.getMascotSvg(mood);
   }
 
   function formatMoney(n) {
@@ -141,6 +202,7 @@
     $('itemSearchInput').placeholder = d.orType;
     $('confirmItemInput').placeholder = d.customPlaceholder;
     $('headerTagline').textContent = state.lang === 'tamil' ? 'பேப்பர் முதல் பில்டிங் வரை' : 'Paper to Buildings';
+    $('surpriseLabel').textContent = state.lang === 'tamil' ? 'சர்ப்ரைஸ் ஸ்பின்' : 'Surprise Spin';
 
     document.querySelectorAll('.lang-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.lang === state.lang);
@@ -148,6 +210,8 @@
 
     $('themeIcon').textContent = document.body.classList.contains('dark') ? '☀️' : '🌙';
     updateSavedBadge();
+    renderHud();
+    renderMascot();
     renderCatalog();
     if (state.currentItem) renderResult();
     renderSavedView();
@@ -197,8 +261,9 @@
 
     grid.querySelectorAll('.item-card').forEach((card) => {
       card.addEventListener('click', () => {
+        G.playSfx('pop');
         const found = window.SG_ITEMS.find((x) => x.id === card.dataset.itemId);
-        if (found) runScan(found, null);
+        if (found) runScan(found, null, false);
       });
     });
 
@@ -210,8 +275,6 @@
   function matchItemFromQuery(query) {
     const q = (query || '').trim().toLowerCase();
     if (!q) return null;
-
-    // Exact or keyword substring match
     let best = null;
     let bestScore = 0;
     for (const item of window.SG_ITEMS) {
@@ -223,15 +286,36 @@
         if (q === k) score += 12;
         else if (q.includes(k) || k.includes(q)) score += Math.min(k.length, 6);
       }
-      if (score > bestScore) {
-        bestScore = score;
-        best = item;
-      }
+      if (score > bestScore) { bestScore = score; best = item; }
     }
     return bestScore >= 3 ? best : window.SG_buildCustomItem(query);
   }
 
-  function runScan(item, photoDataUrl) {
+  function runSurpriseSpin(anchorEl) {
+    stopTimer();
+    const pool = window.SG_ITEMS;
+    const overlay = $('scanOverlay');
+    const media = $('scanPreviewMedia');
+    const status = $('scanStatusText');
+    overlay.hidden = false;
+    let ticks = 0;
+    let chosen = pool[0];
+
+    const iv = setInterval(() => {
+      chosen = pool[Math.floor(Math.random() * pool.length)];
+      media.innerHTML = `<span aria-hidden="true">${chosen.emoji}</span>`;
+      status.textContent = `🎲 ${pick(chosen.name)}...`;
+      G.playSfx('spin');
+      ticks += 1;
+      if (ticks >= 10) {
+        clearInterval(iv);
+        overlay.hidden = true;
+        finishScan(chosen, null, anchorEl, true);
+      }
+    }, 105);
+  }
+
+  function runScan(item, photoDataUrl, fromSpin) {
     stopTimer();
     const overlay = $('scanOverlay');
     const media = $('scanPreviewMedia');
@@ -249,20 +333,28 @@
     const interval = setInterval(() => {
       lineIdx = (lineIdx + 1) % lines.length;
       status.textContent = lines[lineIdx];
-    }, 420);
+    }, 360);
 
     setTimeout(() => {
       clearInterval(interval);
       overlay.hidden = true;
-      state.currentItem = item;
-      state.currentPhoto = photoDataUrl;
-      state.roastIdx = 0;
-      state.tierIdx = 0;
-      state.checkedSteps = {};
-      resetTimerToTier();
-      renderResult();
-      switchView('result');
-    }, 1350);
+      finishScan(item, photoDataUrl, null, fromSpin);
+    }, 1150);
+  }
+
+  function finishScan(item, photoDataUrl, anchorEl, fromSpin) {
+    state.currentItem = item;
+    state.currentPhoto = photoDataUrl;
+    state.roastIdx = 0;
+    state.tierIdx = 0;
+    state.checkedSteps = {};
+    resetTimerToTier();
+    renderResult();
+    switchView('result');
+    G.playSfx('roast');
+    const skKey = G.skillForScale(item.scale);
+    grantXp(item.scale === 'macro' ? 25 : 15, skKey, anchorEl || $('resultSkillReward'), fromSpin ? 'spin' : (item.scale === 'macro' ? 'macro' : null));
+    if (fromSpin && item.scale === 'macro') G.progressChallenge('macro');
   }
 
   function renderResult() {
@@ -274,11 +366,16 @@
       ? `<img src="${state.currentPhoto}" alt="${pick(item.name)}" />`
       : `<span aria-hidden="true">${item.emoji}</span>`;
 
+    $('resultMascotSlot').innerHTML = G.getMascotSvg(state.mode === 'comedy' ? 'wink' : 'cool');
+
     const sc = $('resultScaleTag');
     sc.textContent = getScaleLabel(item.scale);
     sc.className = `scale-chip ${item.scale === 'macro' ? 'scale-macro' : item.scale === 'midi' ? 'scale-midi' : 'scale-micro'}`;
 
     $('resultCategoryTag').textContent = item.category;
+    const skKey = G.skillForScale(item.scale);
+    const skMeta = G.SKILL_META[skKey];
+    $('resultSkillReward').textContent = `${skMeta.icon} ${pick(skMeta.name)}`;
     $('resultName').textContent = pick(item.name);
 
     const quoteEl = $('resultQuote');
@@ -295,6 +392,11 @@
 
     document.querySelectorAll('.mode-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.mode === state.mode);
+    });
+
+    // Update reaction counts
+    $('reactionBar').querySelectorAll('[data-rcount]').forEach((b) => {
+      b.textContent = G.getReactionCount(item.id, b.dataset.rcount);
     });
 
     $('statKuppai').textContent = `${item.kuppaiScore}/10`;
@@ -350,9 +452,22 @@
         const cb = li.querySelector('input');
         if (e.target !== cb) cb.checked = !cb.checked;
         if (!state.checkedSteps[tierKey]) state.checkedSteps[tierKey] = {};
+        const wasDone = Boolean(state.checkedSteps[tierKey][idx]);
         state.checkedSteps[tierKey][idx] = cb.checked;
         li.classList.toggle('done', cb.checked);
-        updateChecklistProgress(steps.length, state.checkedSteps[tierKey]);
+        const allDone = updateChecklistProgress(steps.length, state.checkedSteps[tierKey]);
+
+        if (cb.checked && !wasDone) {
+          G.playSfx('check');
+          grantXp(10, G.skillForScale(item.scale), li);
+          if (allDone && !state.completedTiers[tierKey]) {
+            state.completedTiers[tierKey] = true;
+            G.playSfx('win');
+            triggerConfetti(30);
+            showToast('🎉 All steps complete! +35 Bonus XP!');
+            grantXp(35, G.skillForScale(item.scale), $('checklistProgressBar'));
+          }
+        }
       });
     });
 
@@ -365,14 +480,14 @@
     $('checklistProgressText').textContent = `${doneCount}/${total}`;
     const pct = total ? Math.round((doneCount / total) * 100) : 0;
     $('checklistProgressBar').style.width = `${pct}%`;
+    return total > 0 && doneCount === total;
   }
 
-  // Craft Timer
+  // Timer
   function resetTimerToTier() {
     stopTimer();
     const tier = state.currentItem && state.currentItem.tiers[state.tierIdx];
-    const mins = tier ? Math.max(1, tier.minutes || 5) : 5;
-    state.timerSec = mins * 60;
+    state.timerSec = (tier ? Math.max(1, tier.minutes || 5) : 5) * 60;
     updateTimerDisplay();
   }
 
@@ -385,28 +500,22 @@
 
   function stopTimer() {
     state.timerRunning = false;
-    if (state.timerHandle) {
-      clearInterval(state.timerHandle);
-      state.timerHandle = null;
-    }
+    if (state.timerHandle) { clearInterval(state.timerHandle); state.timerHandle = null; }
     updateTimerDisplay();
   }
 
   $('timerToggleBtn').addEventListener('click', () => {
-    if (state.timerRunning) {
-      stopTimer();
-      return;
-    }
+    if (state.timerRunning) { stopTimer(); return; }
+    G.playSfx('pop');
     state.timerRunning = true;
     updateTimerDisplay();
     state.timerHandle = setInterval(() => {
-      if (state.timerSec > 0) {
-        state.timerSec -= 1;
-        updateTimerDisplay();
-      } else {
+      if (state.timerSec > 0) { state.timerSec -= 1; updateTimerDisplay(); }
+      else {
         stopTimer();
+        G.playSfx('win');
         triggerConfetti();
-        showToast('⏰ Time up! Mass build check pannunga!');
+        showToast('⏰ Time up! Mass build ready!');
       }
     }, 1000);
   });
@@ -418,7 +527,7 @@
     const item = state.currentItem;
     if (!item) return;
     const tier = item.tiers[state.tierIdx];
-    const entry = {
+    state.saved.unshift({
       uid: Date.now().toString(36),
       itemId: item.id,
       emoji: item.emoji,
@@ -429,15 +538,44 @@
       weightKg: item.weightKg || 0,
       photo: state.currentPhoto ? state.currentPhoto.slice(0, 220000) : null,
       createdAt: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-    };
-    state.saved.unshift(entry);
+    });
     persistSaved();
     updateSavedBadge();
-    triggerConfetti();
+    G.playSfx('win');
+    triggerConfetti(38);
     showToast(t().builtDone);
+    const xpGain = item.scale === 'macro' ? 120 : item.scale === 'midi' ? 80 : 60;
+    grantXp(xpGain, G.skillForScale(item.scale), $('saveBuildBtn'), 'save');
   });
 
   function renderSavedView() {
+    const info = G.getScoreLevelInfo();
+    const d = G.getData();
+    $('profileMascot').innerHTML = G.getMascotSvg('cool');
+    $('profileLvBadge').textContent = `Lv.${info.curr.level}`;
+    $('profileStreakBadge').textContent = `🔥 ${d.streak} Day Streak`;
+    $('profileRankName').textContent = `${info.curr.badge} ${pick(info.curr.title)}`;
+    $('profileXpBar').style.width = `${info.pct}%`;
+    $('profileXpText').textContent = info.next ? `${info.xp} / ${info.next.minXp} XP` : `${info.xp} XP • MAX!`;
+    $('profileScoreVal').textContent = Number(d.score || 0).toLocaleString('en-IN');
+
+    $('skillsGrid').innerHTML = G.getAllSkills().map((sk) => `
+      <div class="skill-card">
+        <div class="skill-head">
+          <span class="skill-ico">${sk.meta.icon}</span>
+          <div>
+            <strong>${pick(sk.meta.name)}</strong>
+            <small>${pick(sk.meta.desc)}</small>
+          </div>
+          <span class="skill-lv">Lv.${sk.level}</span>
+        </div>
+        <div class="skill-track">
+          <div class="skill-bar" style="width:${sk.pct}%;background:${sk.meta.color}"></div>
+        </div>
+        <div class="skill-foot">${sk.xp} XP ${sk.nextMin ? `• Next at ${sk.nextMin} XP` : '• MAXED!'}</div>
+      </div>
+    `).join('');
+
     const totalRs = state.saved.reduce((sum, x) => sum + Number(x.savings || 0), 0);
     const totalKg = state.saved.reduce((sum, x) => sum + Number(x.weightKg || 0), 0);
     const stats = { count: state.saved.length, savedRs: totalRs, weightKg: totalKg };
@@ -526,11 +664,7 @@
   }
 
   $('openCameraBtn').addEventListener('click', startCamera);
-  $('closeCameraBtn').addEventListener('click', () => {
-    stopCamera();
-    $('cameraModal').hidden = true;
-  });
-
+  $('closeCameraBtn').addEventListener('click', () => { stopCamera(); $('cameraModal').hidden = true; });
   $('flipCameraBtn').addEventListener('click', () => {
     state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
     startCamera();
@@ -551,27 +685,20 @@
     openPhotoConfirm(dataUrl);
   });
 
-  // File Upload Handling
   $('photoUploadInput').addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     stopCamera();
     $('cameraModal').hidden = true;
     const reader = new FileReader();
-    reader.onload = () => {
-      openPhotoConfirm(reader.result);
-    };
+    reader.onload = () => openPhotoConfirm(reader.result);
     reader.readAsDataURL(file);
     e.target.value = '';
   });
 
   async function openPhotoConfirm(dataUrl) {
-    // Check if Phase 2 real AI Vision backend is configured
     const aiMatch = await analyzeWithRealVisionAI(dataUrl);
-    if (aiMatch) {
-      runScan(aiMatch, dataUrl);
-      return;
-    }
+    if (aiMatch) { runScan(aiMatch, dataUrl, false); return; }
     state.pendingPhoto = dataUrl;
     $('confirmPreviewImg').src = dataUrl;
     $('confirmItemInput').value = '';
@@ -583,7 +710,7 @@
       chip.addEventListener('click', () => {
         const found = window.SG_ITEMS.find((x) => x.id === chip.dataset.pickId);
         $('confirmModal').hidden = true;
-        if (found) runScan(found, state.pendingPhoto);
+        if (found) runScan(found, state.pendingPhoto, false);
       });
     });
     $('confirmModal').hidden = false;
@@ -596,10 +723,10 @@
     const val = $('confirmItemInput').value.trim();
     const matched = matchItemFromQuery(val || 'scrap paper');
     $('confirmModal').hidden = true;
-    runScan(matched, state.pendingPhoto);
+    runScan(matched, state.pendingPhoto, false);
   });
 
-  // Shareable Meme Card Canvas Generator
+  // Share Card Canvas Generator (with Score Level & Rank stamp!)
   function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
     const words = String(text || '').split(/\s+/);
     let line = '';
@@ -611,20 +738,14 @@
         line = words[i];
         lineCount++;
         if (maxLines && lineCount >= maxLines - 1) break;
-      } else {
-        line = test;
-      }
+      } else line = test;
     }
     if (line) ctx.fillText(line, x, y + lineCount * lineHeight);
     return y + (lineCount + 1) * lineHeight;
   }
 
   function drawRoundRect(ctx, x, y, w, h, r) {
-    if (typeof ctx.roundRect === 'function') {
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, r);
-      return;
-    }
+    if (typeof ctx.roundRect === 'function') { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); return; }
     const rr = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
     ctx.moveTo(x + rr, y);
@@ -642,95 +763,90 @@
     const ctx = canvas.getContext('2d');
     const W = canvas.width;
     const H = canvas.height;
+    const lv = G.getScoreLevelInfo();
 
-    // Background cream canvas
-    ctx.fillStyle = '#F7F4EC';
+    ctx.fillStyle = '#FBF7EE';
     ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#1F7A54';
+    ctx.fillRect(0, 0, W, 134);
 
-    // Top forest green header band
-    ctx.fillStyle = '#1B6B4A';
-    ctx.fillRect(0, 0, W, 130);
-
-    ctx.fillStyle = '#F7F4EC';
-    ctx.font = 'bold 42px Georgia, serif';
-    ctx.fillText('ScrapGenius', 44, 68);
+    ctx.fillStyle = '#FBF7EE';
+    ctx.font = 'bold 42px system-ui, sans-serif';
+    ctx.fillText('ScrapGenius', 42, 66);
     ctx.fillStyle = '#CBE7D8';
-    ctx.font = '600 22px system-ui, sans-serif';
-    ctx.fillText('Paper to Buildings • Reimagined', 44, 102);
+    ctx.font = '600 20px system-ui, sans-serif';
+    ctx.fillText('Paper to Buildings • Reimagined', 42, 100);
 
-    // Item Title Badge
+    // Player rank pill on header right
+    ctx.fillStyle = '#F5A623';
+    drawRoundRect(ctx, W - 245, 36, 205, 62, 16);
+    ctx.fill();
+    ctx.fillStyle = '#241A08';
+    ctx.font = '800 20px system-ui, sans-serif';
+    ctx.fillText(`Lv.${lv.curr.level} • ${G.getData().score} pts`, W - 224, 74);
+
     ctx.fillStyle = '#FFFFFF';
-    ctx.strokeStyle = '#E2DAC8';
+    ctx.strokeStyle = '#E5DAC4';
     ctx.lineWidth = 3;
-    drawRoundRect(ctx, 40, 165, W - 80, 180, 24);
+    drawRoundRect(ctx, 40, 166, W - 80, 178, 24);
     ctx.fill();
     ctx.stroke();
 
-    ctx.font = '86px system-ui, sans-serif';
+    ctx.font = '84px system-ui, sans-serif';
     ctx.fillText(item.emoji, 72, 282);
-
-    ctx.fillStyle = '#1B6B4A';
+    ctx.fillStyle = '#1F7A54';
     ctx.font = 'bold 20px system-ui, sans-serif';
     ctx.fillText(getScaleLabel(item.scale).toUpperCase(), 190, 222);
-
-    ctx.fillStyle = '#1F2421';
+    ctx.fillStyle = '#1E2521';
     ctx.font = 'bold 34px system-ui, sans-serif';
     wrapCanvasText(ctx, pick(item.name), 190, 268, 450, 40, 2);
 
-    // Roast Callout
     const roasts = (item.roasts && item.roasts[state.lang]) || ['Ready to reuse!'];
     const quote = state.mode === 'comedy' ? `“${roasts[state.roastIdx % roasts.length]}”` : t().seriousNote;
 
-    ctx.fillStyle = '#FDF2DF';
-    drawRoundRect(ctx, 40, 378, W - 80, 175, 22);
+    ctx.fillStyle = '#FFF1D6';
+    drawRoundRect(ctx, 40, 378, W - 80, 172, 22);
     ctx.fill();
-    ctx.fillStyle = '#E89B2D';
-    ctx.fillRect(40, 378, 10, 175);
+    ctx.fillStyle = '#F5A623';
+    ctx.fillRect(40, 378, 12, 172);
+    ctx.fillStyle = '#1E2521';
+    ctx.font = '600 25px system-ui, sans-serif';
+    wrapCanvasText(ctx, quote, 76, 434, W - 140, 36, 4);
 
-    ctx.fillStyle = '#1F2421';
-    ctx.font = '600 26px system-ui, sans-serif';
-    wrapCanvasText(ctx, quote, 74, 434, W - 140, 36, 4);
-
-    // Metrics Strip
     const tier = item.tiers[state.tierIdx];
     const metrics = [
       { k: 'POTENTIAL', v: `${item.potentialScore}%` },
-      { k: 'WASTE LEVEL', v: `${item.kuppaiScore}/10` },
+      { k: 'WASTE LVL', v: `${item.kuppaiScore}/10` },
       { k: 'EST. VALUE', v: item.savingsLabel || formatMoney(item.maxSavings) }
     ];
     metrics.forEach((m, i) => {
       const bx = 40 + i * 220;
       ctx.fillStyle = '#FFFFFF';
-      ctx.strokeStyle = '#E2DAC8';
-      drawRoundRect(ctx, bx, 585, 200, 110, 18);
+      ctx.strokeStyle = '#E5DAC4';
+      drawRoundRect(ctx, bx, 584, 200, 110, 18);
       ctx.fill();
       ctx.stroke();
-
-      ctx.fillStyle = '#5A625C';
+      ctx.fillStyle = '#58635C';
       ctx.font = 'bold 17px system-ui, sans-serif';
       ctx.fillText(m.k, bx + 20, 624);
-
-      ctx.fillStyle = i === 0 ? '#1B6B4A' : i === 2 ? '#C27B12' : '#1F2421';
-      ctx.font = '800 34px system-ui, sans-serif';
-      ctx.fillText(m.v, bx + 20, 672);
+      ctx.fillStyle = i === 0 ? '#1F7A54' : i === 2 ? '#C87F0B' : '#1E2521';
+      ctx.font = '800 33px system-ui, sans-serif';
+      ctx.fillText(m.v, bx + 20, 670);
     });
 
-    // Top Upgrade Box
-    ctx.fillStyle = '#1B6B4A';
-    drawRoundRect(ctx, 40, 725, W - 80, 115, 20);
+    ctx.fillStyle = '#1F7A54';
+    drawRoundRect(ctx, 40, 725, W - 80, 112, 20);
     ctx.fill();
-
     ctx.fillStyle = '#CBE7D8';
     ctx.font = 'bold 18px system-ui, sans-serif';
-    ctx.fillText('TOP REIMAGINATION BLUEPRINT', 68, 766);
-
+    ctx.fillText('TOP REIMAGINATION BLUEPRINT', 68, 764);
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 28px system-ui, sans-serif';
-    wrapCanvasText(ctx, pick(tier.title), 68, 808, W - 140, 34, 1);
+    wrapCanvasText(ctx, pick(tier.title), 68, 806, W - 140, 34, 1);
 
-    ctx.fillStyle = '#5A625C';
+    ctx.fillStyle = '#58635C';
     ctx.font = '600 18px system-ui, sans-serif';
-    ctx.fillText('Made with ScrapGenius • From tiny paper to abandoned buildings', 100, 876);
+    ctx.fillText(`Rank: ${pick(lv.curr.title)} • ScrapGenius`, 190, 876);
 
     $('nativeShareBtn').hidden = !navigator.share;
   }
@@ -738,10 +854,10 @@
   $('openShareBtn').addEventListener('click', () => {
     renderShareCard();
     $('shareModal').hidden = false;
+    G.playSfx('pop');
+    grantXp(20, 'comedy', $('openShareBtn'));
   });
-
   $('closeShareBtn').addEventListener('click', () => { $('shareModal').hidden = true; });
-
   $('downloadShareBtn').addEventListener('click', () => {
     const link = document.createElement('a');
     link.download = `scrapgenius-${state.currentItem ? state.currentItem.id : 'card'}.png`;
@@ -749,43 +865,79 @@
     link.click();
     showToast('PNG downloaded!');
   });
-
   $('copyShareBtn').addEventListener('click', async () => {
     const item = state.currentItem;
     if (!item) return;
     const tier = item.tiers[state.tierIdx];
     const roasts = (item.roasts && item.roasts[state.lang]) || [''];
     const txt = `ScrapGenius Verdict: ${pick(item.name)} (${getScaleLabel(item.scale)})\n${roasts[state.roastIdx % roasts.length]}\nTop Idea: ${pick(tier.title)} (${formatMoney(tier.savings)} value!)`;
-    try {
-      await navigator.clipboard.writeText(txt);
-      showToast(t().copied);
-    } catch (_) {
-      showToast(txt.slice(0, 60) + '...');
-    }
+    try { await navigator.clipboard.writeText(txt); showToast(t().copied); } catch (_) { showToast(txt.slice(0, 60) + '...'); }
   });
-
   $('nativeShareBtn').addEventListener('click', async () => {
     const item = state.currentItem;
     if (!item || !navigator.share) return;
     const tier = item.tiers[state.tierIdx];
-    try {
-      await navigator.share({
-        title: `ScrapGenius — ${pick(item.name)}`,
-        text: `${pick(item.name)} → ${pick(tier.title)} (${formatMoney(tier.savings)} value!)`
-      });
-    } catch (_) {}
+    try { await navigator.share({ title: `ScrapGenius — ${pick(item.name)}`, text: `${pick(item.name)} → ${pick(tier.title)}` }); } catch (_) {}
   });
 
-  // Event Wiring
-  $('brandBtn').addEventListener('click', () => switchView('home'));
-  $('backHomeBtn').addEventListener('click', () => switchView('home'));
+  // Wire UI Events
+  $('brandBtn').addEventListener('click', () => { G.playSfx('pop'); switchView('home'); });
+  $('backHomeBtn').addEventListener('click', () => { G.playSfx('pop'); switchView('home'); });
+  $('closeLevelUpBtn').addEventListener('click', () => { $('levelUpModal').hidden = true; });
+
+  $('mascotBtn').addEventListener('click', () => {
+    G.playSfx('roast');
+    const moods = ['wink', 'cool', 'wow', 'happy'];
+    $('homeMascotSlot').innerHTML = G.getMascotSvg(moods[Math.floor(Math.random() * moods.length)]);
+    $('mascotBubble').textContent = G.getMascotQuote(state.lang);
+    grantXp(5, 'comedy', $('mascotBtn'));
+  });
+
+  $('surpriseBtn').addEventListener('click', () => runSurpriseSpin($('surpriseBtn')));
+  $('surpriseResultBtn').addEventListener('click', () => runSurpriseSpin($('surpriseResultBtn')));
+
+  $('challengeChip').addEventListener('click', () => {
+    G.playSfx('pop');
+    const ch = G.getChallenge();
+    if (ch.id === 'macro') {
+      state.scaleFilter = 'macro';
+      switchView('home');
+      renderCatalog();
+      $('quickPickHeading').scrollIntoView({ behavior: 'smooth' });
+    } else if (ch.id === 'spin') {
+      runSurpriseSpin($('challengeChip'));
+    } else {
+      switchView('saved');
+    }
+  });
+
+  $('reactionBar').querySelectorAll('.react-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!state.currentItem) return;
+      const emoji = btn.dataset.emoji;
+      const count = G.addReaction(state.currentItem.id, emoji);
+      btn.querySelector('[data-rcount]').textContent = count;
+      G.playSfx('pop');
+      $('resultMascotSlot').innerHTML = G.getMascotSvg('wow');
+      setTimeout(() => { $('resultMascotSlot').innerHTML = G.getMascotSvg(state.mode === 'comedy' ? 'wink' : 'cool'); }, 900);
+      grantXp(5, 'comedy', btn, 'react');
+    });
+  });
+
+  $('soundBtn').addEventListener('click', () => {
+    const on = G.toggleSound();
+    $('soundIcon').textContent = on ? '🔊' : '🔇';
+    if (on) G.playSfx('pop');
+    showToast(on ? 'Sound ON 🔊' : 'Sound muted 🔇');
+  });
 
   document.querySelectorAll('.nav-tab, .bnav-btn').forEach((btn) => {
-    btn.addEventListener('click', () => switchView(btn.dataset.view));
+    btn.addEventListener('click', () => { G.playSfx('pop'); switchView(btn.dataset.view); });
   });
 
   document.querySelectorAll('.lang-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
+      G.playSfx('pop');
       state.lang = btn.dataset.lang;
       savePrefs();
       applyI18N();
@@ -800,6 +952,7 @@
 
   document.querySelectorAll('.filter-pill').forEach((pill) => {
     pill.addEventListener('click', () => {
+      G.playSfx('pop');
       state.scaleFilter = pill.dataset.scale;
       renderCatalog();
     });
@@ -807,6 +960,7 @@
 
   document.querySelectorAll('.spectrum-step').forEach((step) => {
     step.addEventListener('click', () => {
+      G.playSfx('pop');
       state.scaleFilter = step.dataset.scaleJump;
       renderCatalog();
       $('quickPickHeading').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -816,28 +970,29 @@
   $('searchForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const val = $('itemSearchInput').value.trim();
-    if (!val) {
-      $('itemSearchInput').focus();
-      return;
-    }
+    if (!val) { $('itemSearchInput').focus(); return; }
     const found = matchItemFromQuery(val);
-    if (found) runScan(found, null);
+    if (found) runScan(found, null, false);
   });
 
   document.querySelectorAll('.mode-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
+      G.playSfx('pop');
       state.mode = btn.dataset.mode;
       renderResult();
     });
   });
 
   $('roastAgainBtn').addEventListener('click', () => {
+    G.playSfx('roast');
     state.roastIdx += 1;
     renderResult();
+    grantXp(5, 'comedy', $('roastAgainBtn'));
   });
 
   document.querySelectorAll('.tier-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
+      G.playSfx('pop');
       state.tierIdx = Number(btn.dataset.tier);
       resetTimerToTier();
       renderResult();
