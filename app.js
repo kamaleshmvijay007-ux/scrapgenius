@@ -8,6 +8,8 @@
   const V = window.SG_VISION;
   const S = window.SG_SOCIAL;
   const GN = window.SG_GENIUS;
+  const AI = window.SG_AI;
+  const GD = window.SG_GUARD;
 
   const state = {
     lang: 'tanglish',
@@ -15,6 +17,8 @@
     scaleFilter: 'all',
     feedFilter: 'all',
     cleanupPhoto: null,
+    cleanupLoc: null,
+    cleanupDup: null,
     view: 'home',
     currentItem: null,
     currentPhoto: null,
@@ -24,10 +28,16 @@
     selectedCond: 'empty',
     selectedGoal: 'useful',
     pendingCandidateId: null,
+    pendingLoc: null,
+    lastAi: null,
+    lastAiBoxes: [],
+    lastDup: null,
+    isDupPreviewOnly: false,
     guideStepIdx: 0,
     guideStream: null,
     guideLoop: null,
     camHudLoop: null,
+    camAiLoop: null,
     roastIdx: 0,
     tierIdx: 0,
     checkedSteps: {},
@@ -406,6 +416,11 @@
     renderResult();
     switchView('result');
     G.playSfx('roast');
+    if (state.isDupPreviewOnly) {
+      showToast('ℹ️ Duplicate photo — Preview Only (0 XP added)');
+      state.isDupPreviewOnly = false;
+      return;
+    }
     const skKey = G.skillForScale(item.scale);
     grantXp(item.scale === 'macro' ? 25 : 15, skKey, anchorEl || $('resultSkillReward'), fromSpin ? 'spin' : (item.scale === 'macro' ? 'macro' : null));
     if (fromSpin && item.scale === 'macro') G.progressChallenge('macro');
@@ -935,6 +950,9 @@
     const drawWithBg = (imgEl) => {
       if (imgEl) {
         V.drawGeometryOverlay(cv, imgEl, geo, lv, 0);
+        if (AI && state.lastAiBoxes && state.lastAiBoxes.length) {
+          AI.drawAiBoxes(cv, state.lastAiBoxes);
+        }
       } else {
         const ctx = cv.getContext('2d');
         ctx.fillStyle = '#182A21';
@@ -1002,16 +1020,40 @@
     }).join('');
   }
 
-  // Accurate Photo/Snap Flow: Analyze shape & size FIRST, then show Photo + quick 1-tap Condition/Goal intake!
+  // Accurate Photo/Snap Flow: Run REAL AI Vision (COCO-SSD + MobileNet) + dHash duplicate guard + geometry!
   async function analyzeAndLaunchPhoto(dataUrl) {
-    const aiMatch = await analyzeWithRealVisionAI(dataUrl);
-    let geo = null;
-    try { geo = await V.analyzeDataUrl(dataUrl, state.refScale); } catch (_) {}
-    const matched = aiMatch || (geo && window.SG_ITEMS.find((x) => x.id === geo.candidateId)) || window.SG_ITEMS[0];
+    showToast('🤖 Analyzing photo with AI Vision & duplicate check...');
+    const [aiHook, geo, aiRes, dupRes] = await Promise.all([
+      analyzeWithRealVisionAI(dataUrl).catch(() => null),
+      V.analyzeDataUrl(dataUrl, state.refScale).catch(() => null),
+      AI ? AI.detectDataUrl(dataUrl).catch(() => null) : Promise.resolve(null),
+      GD ? GD.checkDuplicate(dataUrl, 'scan').catch(() => null) : Promise.resolve(null)
+    ]);
+
+    state.lastAi = aiRes;
+    state.lastAiBoxes = (aiRes && aiRes.boxes) || [];
+    state.lastDup = dupRes;
+    state.pendingLoc = null;
+
+    let matched = aiHook || null;
+    if (!matched && aiRes && aiRes.topLabel) {
+      if (aiRes.mappedItemId) {
+        matched = window.SG_ITEMS.find((x) => x.id === aiRes.mappedItemId) || null;
+      }
+      if (!matched) {
+        // Honest recognition: build custom blueprint using the EXACT detected AI object name!
+        matched = window.SG_buildCustomItem(aiRes.topLabel);
+      }
+    }
+    if (!matched && geo) {
+      matched = window.SG_ITEMS.find((x) => x.id === geo.candidateId) || null;
+    }
+    if (!matched) matched = window.SG_ITEMS[0];
+
     state.currentGeo = geo || syntheticGeoForItem(matched);
     state.pendingPhoto = dataUrl;
     state.pendingCandidateId = matched.id;
-    openPhotoConfirm(dataUrl, matched, state.currentGeo);
+    openPhotoConfirm(dataUrl, matched, state.currentGeo, aiRes, dupRes);
   }
 
   // Full-Screen helpers (safe across Chrome, Android WebView, and iOS Safari)
@@ -1074,14 +1116,7 @@
   async function requestCameraStream(facingMode) {
     const isPortrait = window.innerHeight >= window.innerWidth;
     const attempts = [
-      {
-        video: {
-          facingMode: { ideal: facingMode },
-          width: { ideal: isPortrait ? 1080 : 1920 },
-          height: { ideal: isPortrait ? 1920 : 1080 }
-        },
-        audio: false
-      },
+      { video: { facingMode: { ideal: facingMode }, width: { ideal: isPortrait ? 1080 : 1280 }, height: { ideal: isPortrait ? 1280 : 720 } }, audio: false },
       { video: { facingMode: { ideal: facingMode } }, audio: false },
       { video: true, audio: false }
     ];
@@ -1091,12 +1126,31 @@
         return await navigator.mediaDevices.getUserMedia(constraints);
       } catch (err) {
         lastErr = err;
+        // Don't keep retrying if user explicitly denied permission!
+        if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) break;
       }
     }
     throw lastErr || new Error('Camera unavailable');
   }
 
-  // Full-Screen Camera Handling (Orientation-aware full sensor + Real-Time Geometry HUD!)
+  function describeCameraError(err) {
+    if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+      return 'HTTPS required: open the live https:// link to use direct camera.';
+    }
+    const name = (err && err.name) || '';
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+      return 'Camera permission was denied. Tap the lock icon in browser bar → Allow Camera → Retry.';
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      return 'No camera detected on this device.';
+    }
+    if (name === 'NotReadableError' || name === 'TrackStartError') {
+      return 'Camera is currently busy in another app. Close other camera apps & tap Retry.';
+    }
+    return 'Live WebRTC camera is blocked in this browser view. Use Direct Phone Camera below!';
+  }
+
+  // Full-Screen Camera Handling: call getUserMedia FIRST (before fullscreen!) so browsers never block permission prompt.
   async function startCamera() {
     stopCamera(false);
     $('cameraErrorBox').hidden = true;
@@ -1104,14 +1158,15 @@
     $('cameraVideo').hidden = false;
     $('cameraHudCanvas').hidden = false;
     $('cameraModal').hidden = false;
+    $('cameraLiveStatus').textContent = 'Starting camera...';
     setCameraScrollLock(true);
-    enterElementFullscreen($('cameraModal'));
     syncHudCanvas($('cameraHudCanvas'));
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       $('cameraVideo').hidden = true;
       $('cameraHudCanvas').hidden = true;
       $('cameraActions').hidden = true;
+      if ($('cameraErrorReason')) $('cameraErrorReason').textContent = describeCameraError(null);
       $('cameraErrorBox').hidden = false;
       return;
     }
@@ -1121,7 +1176,20 @@
       state.cameraStream = stream;
       const vid = $('cameraVideo');
       vid.srcObject = stream;
+      await new Promise((res) => {
+        if (vid.readyState >= 1) { res(); return; }
+        vid.onloadedmetadata = () => res();
+        setTimeout(res, 1200);
+      });
       try { await vid.play(); } catch (_) {}
+
+      // Preload real AI model in background without slowing camera start!
+      let liveLabelText = 'Point at any item — AI loading...';
+      if (AI) {
+        AI.ensureModels((msg) => { liveLabelText = msg; }).then((ok) => {
+          liveLabelText = ok ? '🤖 Real AI Ready — aim at item' : '📐 Offline mode — aim & snap';
+        });
+      }
 
       state.camHudLoop = setInterval(() => {
         if (!vid.videoWidth || $('cameraModal').hidden) return;
@@ -1129,20 +1197,40 @@
         const hud = $('cameraHudCanvas');
         syncHudCanvas(hud);
         V.drawGeometryOverlay(hud, null, geo, effectiveGeniusLevel(), 0);
-        const alignMsg = geo.alignmentStatus === 'centered' ? 'Centered ✅' : 'Center item 🎯';
+        if (AI && state.lastAiBoxes && state.lastAiBoxes.length) {
+          AI.drawAiBoxes(hud, state.lastAiBoxes);
+        }
+        const alignMsg = geo.alignmentStatus === 'centered' ? 'Centered ✅' : 'Center 🎯';
         const lightMsg = geo.lightingStatus === 'dark' ? 'More light 💡' : 'Light OK';
-        $('cameraLiveStatus').textContent = `${geo.dims} • ${alignMsg} • ${lightMsg}`;
-      }, 340);
-    } catch (_) {
+        $('cameraLiveStatus').textContent = `${liveLabelText} • ${alignMsg} • ${lightMsg}`;
+      }, 360);
+
+      // Run real AI object recognition smoothly every ~1.2s on live frames
+      if (AI) {
+        state.camAiLoop = setInterval(async () => {
+          if (!vid.videoWidth || $('cameraModal').hidden || AI.getStatus() !== 'ready') return;
+          try {
+            const det = await AI.detectElement(vid);
+            state.lastAiBoxes = det.boxes || [];
+            if (det.topLabel) {
+              liveLabelText = `🤖 ${det.topLabel} (${det.confidence}%)`;
+            }
+          } catch (_) {}
+        }, 1250);
+      }
+    } catch (err) {
       $('cameraVideo').hidden = true;
       $('cameraHudCanvas').hidden = true;
       $('cameraActions').hidden = true;
+      if ($('cameraErrorReason')) $('cameraErrorReason').textContent = describeCameraError(err);
       $('cameraErrorBox').hidden = false;
     }
   }
 
   function stopCamera(unlockAndExit = true) {
     if (state.camHudLoop) { clearInterval(state.camHudLoop); state.camHudLoop = null; }
+    if (state.camAiLoop) { clearInterval(state.camAiLoop); state.camAiLoop = null; }
+    state.lastAiBoxes = [];
     if (state.cameraStream) {
       state.cameraStream.getTracks().forEach((tr) => tr.stop());
       state.cameraStream = null;
@@ -1155,6 +1243,7 @@
   }
 
   $('openCameraBtn').addEventListener('click', startCamera);
+  if ($('retryCameraBtn')) $('retryCameraBtn').addEventListener('click', startCamera);
   $('closeCameraBtn').addEventListener('click', () => { stopCamera(true); $('cameraModal').hidden = true; });
   $('flipCameraBtn').addEventListener('click', () => {
     state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
@@ -1230,22 +1319,33 @@
     analyzeAndLaunchPhoto(dataUrl);
   });
 
-  $('photoUploadInput').addEventListener('change', (e) => {
-    const file = e.target.files && e.target.files[0];
+  function handleIncomingPhotoFile(file) {
     if (!file) return;
-    stopCamera();
+    stopCamera(true);
     $('cameraModal').hidden = true;
     const reader = new FileReader();
     reader.onload = () => analyzeAndLaunchPhoto(reader.result);
     reader.readAsDataURL(file);
+  }
+
+  $('photoUploadInput').addEventListener('change', (e) => {
+    handleIncomingPhotoFile(e.target.files && e.target.files[0]);
     e.target.value = '';
   });
+  if ($('directCameraInput')) {
+    $('directCameraInput').addEventListener('change', (e) => {
+      handleIncomingPhotoFile(e.target.files && e.target.files[0]);
+      e.target.value = '';
+    });
+  }
 
-  function openPhotoConfirm(dataUrl, suggestedItem, geo) {
+  function openPhotoConfirm(dataUrl, suggestedItem, geo, aiRes, dupRes) {
     state.pendingPhoto = dataUrl || null;
     const item = suggestedItem || state.currentItem || window.SG_ITEMS[0];
     state.pendingCandidateId = item.id;
     const g = geo || state.currentGeo || syntheticGeoForItem(item);
+    const ai = aiRes !== undefined ? aiRes : state.lastAi;
+    const dup = dupRes !== undefined ? dupRes : state.lastDup;
 
     const hasPhoto = Boolean(dataUrl);
     $('confirmPreviewImg').hidden = !hasPhoto;
@@ -1253,9 +1353,82 @@
     if (hasPhoto) $('confirmPreviewImg').src = dataUrl;
     else $('intakeEmojiBox').textContent = item.emoji || '📦';
 
-    $('intakeShapeSummary').textContent = `${g.shapeClass.replace(/_/g, ' ')} • ${g.dims} (${g.confidence}% match)`;
+    // AI Engine badge (honest: shows real AI model vs offline geometry fallback!)
+    const badge = $('intakeAiBadge');
+    if (badge) {
+      if (ai && ai.engine && ai.engine !== 'offline' && ai.topLabel) {
+        badge.className = 'ai-engine-badge real';
+        badge.textContent = `🤖 AI: ${ai.engine} (${ai.confidence}%)`;
+      } else {
+        badge.className = 'ai-engine-badge';
+        badge.textContent = '📐 Offline Shape Mode (verify item below)';
+      }
+    }
+
+    $('intakeShapeSummary').textContent = (ai && ai.topLabel)
+      ? `${ai.topLabel} • ${g.dims} (${ai.confidence}% AI)`
+      : `${g.shapeClass.replace(/_/g, ' ')} • ${g.dims}`;
     $('intakeSwatches').innerHTML = (g.swatches || []).slice(0, 4).map((s) => `<span class="swatch-dot" style="background:${s.hex}" title="${s.hex}"></span>`).join('');
-    $('confirmItemInput').value = pick(item.name);
+    $('confirmItemInput').value = (ai && ai.topLabel && !ai.mappedItemId) ? ai.topLabel : pick(item.name);
+
+    // Top real AI guesses as 1-tap chips
+    const guessesWrap = $('intakeAiGuesses');
+    if (guessesWrap) {
+      if (ai && ai.predictions && ai.predictions.length) {
+        guessesWrap.hidden = false;
+        guessesWrap.innerHTML = ai.predictions.slice(0, 4).map((p) => `
+          <button type="button" class="ai-guess-chip" data-ai-label="${p.label}" data-ai-id="${p.mappedItemId || ''}">
+            ${p.label} • ${p.score}%
+          </button>
+        `).join('');
+        guessesWrap.querySelectorAll('.ai-guess-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            G.playSfx('pop');
+            $('confirmItemInput').value = btn.dataset.aiLabel;
+            state.pendingCandidateId = btn.dataset.aiId || null;
+          });
+        });
+      } else {
+        guessesWrap.hidden = true;
+        guessesWrap.innerHTML = '';
+      }
+    }
+
+    // Duplicate Photo Guard banner
+    const dupBanner = $('intakeDupBanner');
+    state.isDupPreviewOnly = false;
+    if (dupBanner) {
+      if (hasPhoto && dup && dup.isDuplicate) {
+        dupBanner.hidden = false;
+        state.isDupPreviewOnly = true;
+        if (GD) GD.recordBlocked(dup.sameDay);
+        if (dup.sameDay) {
+          dupBanner.className = 'dup-banner warn';
+          dupBanner.textContent = `⛔ Same-day duplicate photo blocked! Already submitted today at ${dup.match.timeStr} (${dup.match.label}). You can preview ideas (0 XP), or upload a new photo!`;
+          $('submitConfirmBtn').textContent = '👀 Preview Ideas Only (0 XP)';
+        } else {
+          dupBanner.className = 'dup-banner old';
+          dupBanner.textContent = `⚠️ Duplicate photo seen earlier on ${dup.match.dateStr} (${dup.match.label}). Preview Only (0 XP).`;
+          $('submitConfirmBtn').textContent = '👀 Preview Ideas Only (0 XP)';
+        }
+      } else if (hasPhoto && dup) {
+        dupBanner.hidden = false;
+        dupBanner.className = 'dup-banner';
+        dupBanner.textContent = `✅ Unique fresh photo verified! (hash: ${(dup.fp.dHash || dup.fp.sha256).slice(0, 8)})`;
+        $('submitConfirmBtn').textContent = '✨ Show What It Becomes!';
+      } else {
+        dupBanner.hidden = true;
+        $('submitConfirmBtn').textContent = '✨ Show What It Becomes!';
+      }
+    }
+
+    // Reset GPS display for each new photo
+    if ($('intakeGpsText')) {
+      $('intakeGpsText').className = state.pendingLoc ? 'gps-status ok' : 'gps-status';
+      $('intakeGpsText').textContent = state.pendingLoc
+        ? `📍 ${state.pendingLoc.lat}, ${state.pendingLoc.lng} (±${state.pendingLoc.accuracy}m)`
+        : 'Optional • stored locally for clean data & duplicate check';
+    }
 
     const chipsWrap = $('confirmQuickChips');
     chipsWrap.innerHTML = window.SG_ITEMS.map((it) => `
@@ -1282,6 +1455,24 @@
     });
 
     $('confirmModal').hidden = false;
+  }
+
+  if ($('intakeGpsBtn')) {
+    $('intakeGpsBtn').addEventListener('click', async () => {
+      if (!GD) return;
+      $('intakeGpsText').textContent = '📍 Getting GPS location...';
+      try {
+        const loc = await GD.requestLocation();
+        state.pendingLoc = loc;
+        $('intakeGpsText').className = 'gps-status ok';
+        const near = GD.checkNearbyRepeat(loc);
+        $('intakeGpsText').textContent = `📍 ${loc.lat}, ${loc.lng} (±${loc.accuracy}m)${near ? ` • Same spot (${near.meters}m)` : ' • Tagged ✅'}`;
+        G.playSfx('bonus');
+      } catch (err) {
+        $('intakeGpsText').className = 'gps-status';
+        $('intakeGpsText').textContent = '⚠️ GPS unavailable / denied (you can still continue)';
+      }
+    });
   }
 
   document.querySelectorAll('#intakeCondRow .intake-pill').forEach((btn) => {
@@ -1435,14 +1626,37 @@
       openCleanupModal();
       if (state.pendingPhoto) {
         state.cleanupPhoto = state.pendingPhoto;
+        state.cleanupDup = state.lastDup;
+        state.cleanupLoc = state.pendingLoc;
         $('cleanupPreviewImg').src = state.pendingPhoto;
         $('cleanupPreviewImg').hidden = false;
         $('cleanupPlaceholder').hidden = true;
+        updateCleanupDupUi(state.cleanupDup);
+        if (state.cleanupLoc && $('cleanupGpsText')) {
+          $('cleanupGpsText').className = 'gps-status ok';
+          $('cleanupGpsText').textContent = `📍 ${state.cleanupLoc.lat}, ${state.cleanupLoc.lng} (±${state.cleanupLoc.accuracy}m)`;
+        }
       }
       $('cleanupCaptionInput').value = `${pick(matched.name)} put into the dustbin!`;
       G.playSfx('bonus');
       return;
     }
+
+    // Record clean unique photo submission for analytics & future duplicate blocking
+    if (GD && state.pendingPhoto && !state.isDupPreviewOnly) {
+      GD.recordSubmission({
+        fp: state.lastDup && state.lastDup.fp,
+        label: val || pick(matched.name),
+        itemId: matched.id,
+        scale: matched.scale,
+        mode: 'scan',
+        engine: (state.lastAi && state.lastAi.engine) || 'offline',
+        confidence: (state.lastAi && state.lastAi.confidence) || (state.currentGeo && state.currentGeo.confidence) || 0,
+        loc: state.pendingLoc,
+        area: ''
+      });
+    }
+
     const targetTier = state.selectedGoal === 'big' ? 2 : state.selectedGoal === 'useful' ? 1 : 0;
     runScan(matched, state.pendingPhoto, false, state.currentGeo, targetTier);
   });
@@ -1872,13 +2086,125 @@
         <strong class="lb-score">${Number(r.score).toLocaleString('en-IN')}</strong>
       </div>
     `).join('');
+
+    renderAnalyticsCard();
+  }
+
+  function renderAnalyticsCard() {
+    if (!GD || !$('analyticsStatsGrid')) return;
+    const a = GD.getAnalytics();
+    $('analyticsStatsGrid').innerHTML = `
+      <div class="an-stat"><span>UNIQUE PHOTOS</span><strong>${a.totalVerified}</strong></div>
+      <div class="an-stat blocked"><span>DUP BLOCKED</span><strong>${a.duplicatesBlocked}</strong></div>
+      <div class="an-stat"><span>GPS TAGGED</span><strong>${a.locationsTracked}</strong></div>
+      <div class="an-stat"><span>CLEAN-UPS</span><strong>${a.cleanupCount}</strong></div>
+    `;
+
+    const maxCount = (a.topLabels[0] && a.topLabels[0].count) || 1;
+    $('analyticsTopLabels').innerHTML = a.topLabels.length
+      ? a.topLabels.map((t) => `
+          <div class="an-bar-row">
+            <span>${t.label}</span><span>${t.count}</span>
+            <div class="an-bar-track"><div class="an-bar-fill" style="width:${Math.round((t.count / maxCount) * 100)}%"></div></div>
+          </div>
+        `).join('')
+      : `<p class="an-log-meta">Scan or upload photos to start clean waste analytics!</p>`;
+
+    $('analyticsRecentLog').innerHTML = a.recent.length
+      ? a.recent.map((e) => `
+          <div class="an-log-item">
+            <div>
+              <strong>${e.mode === 'cleanup' ? '🗑️' : '♻️'} ${e.label}</strong>
+              <div class="an-log-meta">${e.dateStr} ${e.timeStr} • ${e.engine}${e.loc ? ` • 📍 ${e.loc.lat},${e.loc.lng}` : (e.area ? ` • 📍 ${e.area}` : '')}</div>
+            </div>
+            <span class="an-hash" title="Perceptual dHash fingerprint">#${(e.dHash || e.sha256 || 'n/a').slice(0, 6)}</span>
+          </div>
+        `).join('')
+      : `<p class="an-log-meta">No verified photo submissions yet.</p>`;
+  }
+
+  function downloadTextFile(content, filename, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  if ($('exportCsvBtn')) {
+    $('exportCsvBtn').addEventListener('click', () => {
+      if (!GD) return;
+      downloadTextFile(GD.exportCsv(), 'scrapgenius-analytics.csv', 'text/csv;charset=utf-8');
+      showToast('📊 CSV exported!');
+    });
+  }
+  if ($('exportJsonBtn')) {
+    $('exportJsonBtn').addEventListener('click', () => {
+      if (!GD) return;
+      downloadTextFile(GD.exportJson(), 'scrapgenius-analytics.json', 'application/json');
+      showToast('📊 JSON exported!');
+    });
+  }
+
+  function updateCleanupDupUi(dup) {
+    const banner = $('cleanupDupBanner');
+    const btn = $('submitCleanupBtn');
+    if (!banner) return;
+    if (!dup) { banner.hidden = true; if (btn) btn.disabled = false; return; }
+    if (dup.isDuplicate && dup.sameDay) {
+      banner.hidden = false;
+      banner.className = 'dup-banner warn';
+      banner.textContent = `⛔ Duplicate photo blocked! Same photo already uploaded today at ${dup.match.timeStr}. Please take a NEW photo to claim +80 XP!`;
+      if (btn) btn.disabled = true;
+    } else if (dup.isDuplicate) {
+      banner.hidden = false;
+      banner.className = 'dup-banner old';
+      banner.textContent = `⚠️ This photo was already uploaded on ${dup.match.dateStr}. Please snap a fresh clean-up photo for bonus points!`;
+      if (btn) btn.disabled = true;
+    } else {
+      banner.hidden = false;
+      banner.className = 'dup-banner';
+      banner.textContent = `✅ Unique proof photo verified! (hash: ${(dup.fp.dHash || dup.fp.sha256).slice(0, 8)})`;
+      if (btn) btn.disabled = false;
+    }
   }
 
   function openCleanupModal() {
     state.cleanupPhoto = null;
+    state.cleanupLoc = null;
+    state.cleanupDup = null;
     $('cleanupPreviewImg').hidden = true;
     $('cleanupPlaceholder').hidden = false;
+    updateCleanupDupUi(null);
+    if ($('cleanupGpsText')) {
+      $('cleanupGpsText').className = 'gps-status';
+      $('cleanupGpsText').textContent = 'Optional • verifies clean-up spot locally';
+    }
     $('cleanupModal').hidden = false;
+  }
+
+  function handleCleanupPhotoFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = reader.result;
+      state.cleanupPhoto = dataUrl;
+      $('cleanupPreviewImg').src = dataUrl;
+      $('cleanupPreviewImg').hidden = false;
+      $('cleanupPlaceholder').hidden = true;
+      if (GD) {
+        const dup = await GD.checkDuplicate(dataUrl, 'cleanup');
+        state.cleanupDup = dup;
+        if (dup.isDuplicate) {
+          GD.recordBlocked(dup.sameDay);
+          showToast('⛔ Duplicate photo detected! Please snap a new photo.');
+        }
+        updateCleanupDupUi(dup);
+      }
+    };
+    reader.readAsDataURL(file);
   }
 
   $('openCleanupBtn').addEventListener('click', openCleanupModal);
@@ -1887,18 +2213,36 @@
   $('cancelCleanupBtn').addEventListener('click', () => { $('cleanupModal').hidden = true; });
 
   $('cleanupFileInput').addEventListener('change', (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      state.cleanupPhoto = reader.result;
-      $('cleanupPreviewImg').src = reader.result;
-      $('cleanupPreviewImg').hidden = false;
-      $('cleanupPlaceholder').hidden = true;
-    };
-    reader.readAsDataURL(file);
+    handleCleanupPhotoFile(e.target.files && e.target.files[0]);
     e.target.value = '';
   });
+  if ($('cleanupCameraInput')) {
+    $('cleanupCameraInput').addEventListener('change', (e) => {
+      handleCleanupPhotoFile(e.target.files && e.target.files[0]);
+      e.target.value = '';
+    });
+  }
+
+  if ($('cleanupGpsBtn')) {
+    $('cleanupGpsBtn').addEventListener('click', async () => {
+      if (!GD) return;
+      $('cleanupGpsText').textContent = '📍 Getting GPS location...';
+      try {
+        const loc = await GD.requestLocation();
+        state.cleanupLoc = loc;
+        $('cleanupGpsText').className = 'gps-status ok';
+        const near = GD.checkNearbyRepeat(loc);
+        $('cleanupGpsText').textContent = `📍 ${loc.lat}, ${loc.lng} (±${loc.accuracy}m)${near ? ` • Near recent spot (${near.meters}m)` : ' • Tagged ✅'}`;
+        if (!$('cleanupAreaInput').value.trim()) {
+          $('cleanupAreaInput').value = `GPS ${loc.lat}, ${loc.lng}`;
+        }
+        G.playSfx('bonus');
+      } catch (_) {
+        $('cleanupGpsText').className = 'gps-status';
+        $('cleanupGpsText').textContent = '⚠️ GPS unavailable / denied (type area name above)';
+      }
+    });
+  }
 
   document.querySelectorAll('.cleanup-chip').forEach((chip) => {
     chip.addEventListener('click', () => {
@@ -1909,8 +2253,12 @@
   });
 
   $('submitCleanupBtn').addEventListener('click', () => {
+    if (state.cleanupDup && state.cleanupDup.isDuplicate) {
+      showToast('⛔ Duplicate photo blocked! Snap a NEW clean-up photo.');
+      return;
+    }
     const title = $('cleanupCaptionInput').value.trim() || 'Put street litter in the dustbin!';
-    const area = $('cleanupAreaInput').value.trim() || 'My Street';
+    const area = $('cleanupAreaInput').value.trim() || (state.cleanupLoc ? `GPS ${state.cleanupLoc.lat}, ${state.cleanupLoc.lng}` : 'My Street');
     const isLive = $('cleanupLiveCheck').checked;
     S.addPost({
       type: 'cleanup',
@@ -1922,8 +2270,21 @@
       photo: state.cleanupPhoto,
       xpEarned: 80,
       live: isLive,
-      tag: 'Street Hero • Verified'
+      tag: state.cleanupLoc ? 'Street Hero • GPS Verified' : 'Street Hero • Verified'
     });
+    if (GD && state.cleanupPhoto) {
+      GD.recordSubmission({
+        fp: state.cleanupDup && state.cleanupDup.fp,
+        label: title,
+        itemId: 'street_cleanup',
+        scale: 'micro',
+        mode: 'cleanup',
+        engine: 'cleanup-proof',
+        confidence: 100,
+        loc: state.cleanupLoc,
+        area
+      });
+    }
     $('cleanupModal').hidden = true;
     state.feedFilter = 'all';
     G.playSfx('win');

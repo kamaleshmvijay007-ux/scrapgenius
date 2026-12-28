@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=9" />
+  <link rel="stylesheet" href="./styles.css?v=10" />
 </head>
 <body>
   <div class="app-shell">
@@ -128,6 +128,7 @@
                 <span id="surpriseLabel">Surprise Spin</span>
               </button>
               <input id="photoUploadInput" type="file" accept="image/*" hidden />
+              <input id="directCameraInput" type="file" accept="image/*" capture="environment" hidden />
             </div>
 
             <form id="searchForm" class="search-bar">
@@ -476,6 +477,31 @@
             <div id="leaderboardList" class="leaderboard-list"></div>
           </aside>
         </div>
+
+        <!-- Geo & Anti-Duplicate Data Analytics Card -->
+        <div id="analyticsCard" class="analytics-card" aria-label="Photo Integrity and Location Analytics">
+          <div class="analytics-head">
+            <div>
+              <h3 class="geo-title">📊 Photo Integrity & Location Analytics</h3>
+              <p class="geo-sub">Perceptual <code>dHash</code> blocks same-day duplicate photos • Optional GPS tags stored locally for clean data (global sync needs Phase 3 backend).</p>
+            </div>
+            <div class="analytics-export-btns">
+              <button id="exportCsvBtn" class="btn btn-secondary btn-sm" type="button">⬇️ Export CSV</button>
+              <button id="exportJsonBtn" class="btn btn-ghost btn-sm" type="button">⬇️ JSON</button>
+            </div>
+          </div>
+          <div id="analyticsStatsGrid" class="analytics-stats"></div>
+          <div class="analytics-grid">
+            <div class="an-panel">
+              <h4>Top Detected Waste Types</h4>
+              <div id="analyticsTopLabels"></div>
+            </div>
+            <div class="an-panel">
+              <h4>Recent Verified Submissions (Duplicate-Free)</h4>
+              <div id="analyticsRecentLog"></div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- PHASE 2 AI ROADMAP VIEW -->
@@ -611,9 +637,14 @@
     <!-- Error / No Camera Fallback -->
     <div id="cameraErrorBox" class="fs-error-box" hidden>
       <span class="fs-err-ico">📷</span>
-      <h3>Camera is blocked on this device</h3>
-      <p data-i18n="cameraFallback">Live camera is unavailable — choose a photo from your gallery instead!</p>
-      <label class="btn btn-primary btn-lg" for="photoUploadInput" data-i18n="uploadInstead">Choose Photo</label>
+      <h3>Live camera didn't open</h3>
+      <p id="cameraErrorReason" class="fs-err-reason">Permission needed or camera is unavailable in this browser view.</p>
+      <p data-i18n="cameraFallback">Tap Direct Phone Camera below, retry live view, or pick from gallery!</p>
+      <div class="fs-err-actions">
+        <label class="btn btn-primary btn-lg" for="directCameraInput">📸 Open Phone Camera</label>
+        <button id="retryCameraBtn" class="btn btn-fun" type="button">🔄 Retry Live Camera</button>
+        <label class="btn btn-secondary" for="photoUploadInput" data-i18n="uploadInstead">🖼️ Choose from Gallery</label>
+      </div>
     </div>
 
     <!-- Floating Bottom Shutter Bar -->
@@ -680,15 +711,23 @@
           <img id="confirmPreviewImg" class="intake-img" alt="Your submitted photo" hidden />
           <div id="intakeEmojiBox" class="intake-emoji-box" hidden>📦</div>
           <div class="intake-detected">
-            <span class="mini-label">DETECTED SHAPE & SIZE</span>
-            <strong id="intakeShapeSummary">Checking shape...</strong>
+            <span id="intakeAiBadge" class="ai-engine-badge">🤖 Checking AI Vision...</span>
+            <strong id="intakeShapeSummary">Analyzing item...</strong>
             <div id="intakeSwatches" class="swatch-row"></div>
           </div>
         </div>
 
-        <label class="field-label">1. What is this item? (tap or type)</label>
+        <div id="intakeDupBanner" class="dup-banner" hidden></div>
+        <div id="intakeAiGuesses" class="ai-guess-row" hidden></div>
+
+        <label class="field-label">1. What is this item? (tap AI guess, chip, or type)</label>
         <input id="confirmItemInput" type="text" class="text-input" autocomplete="off" placeholder="e.g. plastic bottle, torn paper, old cycle, empty room..." />
         <div id="confirmQuickChips" class="confirm-chips"></div>
+
+        <div class="gps-row">
+          <button id="intakeGpsBtn" class="btn btn-secondary btn-sm" type="button">📍 Tag GPS Location</button>
+          <span id="intakeGpsText" class="gps-status">Optional • stored locally for clean data & duplicate check</span>
+        </div>
 
         <label class="field-label">2. Condition right now:</label>
         <div id="intakeCondRow" class="intake-pills" role="group" aria-label="Item condition">
@@ -750,10 +789,14 @@
             <p>Snap or upload proof of road/street waste going into the dustbin!</p>
           </div>
           <div class="cleanup-media-btns">
-            <label for="cleanupFileInput" class="btn btn-secondary btn-sm file-btn">📸 Snap / Upload Proof</label>
+            <label for="cleanupCameraInput" class="btn btn-primary btn-sm file-btn">📸 Direct Camera</label>
+            <input id="cleanupCameraInput" type="file" accept="image/*" capture="environment" hidden />
+            <label for="cleanupFileInput" class="btn btn-secondary btn-sm file-btn">🖼️ Upload Proof</label>
             <input id="cleanupFileInput" type="file" accept="image/*" hidden />
           </div>
         </div>
+
+        <div id="cleanupDupBanner" class="dup-banner" hidden></div>
 
         <label class="field-label" for="cleanupQuickChips">What did you clean?</label>
         <div id="cleanupQuickChips" class="confirm-chips">
@@ -765,6 +808,12 @@
 
         <input id="cleanupCaptionInput" type="text" class="text-input" placeholder="e.g. Put 4 stray plastic cups in the dustbin!" value="Plastic bottle / cups tossed in dustbin!" />
         <input id="cleanupAreaInput" type="text" class="text-input" placeholder="Area / Street (e.g. Anna Nagar, Chennai)" />
+
+        <div class="gps-row">
+          <button id="cleanupGpsBtn" class="btn btn-secondary btn-sm" type="button">📍 Tag GPS Location</button>
+          <span id="cleanupGpsText" class="gps-status">Optional • verifies clean-up spot locally</span>
+        </div>
+
         <label class="live-check-row">
           <input id="cleanupLiveCheck" type="checkbox" checked />
           <span>Mark as <strong>🔴 LIVE Street Drop</strong> on Community Feed</span>
@@ -780,12 +829,14 @@
   <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
   <div id="toast" class="toast" hidden role="status"></div>
 
-  <script src="./data.js?v=9"></script>
-  <script src="./data-scales.js?v=9"></script>
-  <script src="./vision-engine.js?v=9"></script>
-  <script src="./gamification.js?v=9"></script>
-  <script src="./social.js?v=9"></script>
-  <script src="./genius-coach.js?v=9"></script>
-  <script src="./app.js?v=9"></script>
+  <script src="./data.js?v=10"></script>
+  <script src="./data-scales.js?v=10"></script>
+  <script src="./vision-engine.js?v=10"></script>
+  <script src="./ai-vision.js?v=10"></script>
+  <script src="./anti-fraud.js?v=10"></script>
+  <script src="./gamification.js?v=10"></script>
+  <script src="./social.js?v=10"></script>
+  <script src="./genius-coach.js?v=10"></script>
+  <script src="./app.js?v=10"></script>
 </body>
 </html>
