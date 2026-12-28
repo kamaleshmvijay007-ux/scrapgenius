@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=14" />
+  <link rel="stylesheet" href="./styles.css?v=15" />
 </head>
 <body>
   <div class="app-shell">
@@ -726,6 +726,7 @@
         <span id="gpTilt" class="gp-pill">📐 0°</span>
       </div>
       <div class="fs-top-right">
+        <button id="guideVoiceBtn" class="voice-coach-btn" type="button" title="Real-Time 2-Way Voice Coach (Paid Plans)">🔒 Voice</button>
         <button id="guideFullscreenBtn" class="fs-icon-btn" type="button" aria-label="Toggle full screen" title="Full Screen">⛶</button>
       </div>
     </div>
@@ -744,6 +745,10 @@
           <div id="guideAuditBar" class="guide-audit-fill"></div>
         </div>
         <p id="guideFeedbackText" class="guide-feedback">Show this step to camera — auto-confirms when all 4 checks turn green!</p>
+        <div id="voiceHudStrip" class="voice-hud-strip" hidden>
+          <span id="voiceWaves" class="voice-waves"><span></span><span></span><span></span><span></span></span>
+          <span id="voiceHudText" class="voice-hud-text">Say "Next", "Repeat", "Audit", "Why?", or "Swap"!</span>
+        </div>
       </div>
       <div class="fs-guide-actions">
         <button id="guidePrevBtn" class="btn btn-secondary btn-sm" type="button">← Prev</button>
@@ -970,18 +975,19 @@
   <div id="toast" class="toast" hidden role="status"></div>
   <button id="updateReadyBtn" class="update-banner" type="button" hidden>✨ New update ready — Tap to refresh</button>
 
-  <script src="./data.js?v=14"></script>
-  <script src="./data-scales.js?v=14"></script>
-  <script src="./vision-engine.js?v=14"></script>
-  <script src="./ai-vision.js?v=14"></script>
-  <script src="./anti-fraud.js?v=14"></script>
-  <script src="./step-auditor.js?v=14"></script>
-  <script src="./reconnect-manager.js?v=14"></script>
-  <script src="./auth-audit.js?v=14"></script>
-  <script src="./billing.js?v=14"></script>
-  <script src="./gamification.js?v=14"></script>
-  <script src="./social.js?v=14"></script>
-  <script src="./genius-coach.js?v=14"></script>
-  <script src="./app.js?v=14"></script>
+  <script src="./data.js?v=15"></script>
+  <script src="./data-scales.js?v=15"></script>
+  <script src="./vision-engine.js?v=15"></script>
+  <script src="./ai-vision.js?v=15"></script>
+  <script src="./anti-fraud.js?v=15"></script>
+  <script src="./step-auditor.js?v=15"></script>
+  <script src="./reconnect-manager.js?v=15"></script>
+  <script src="./auth-audit.js?v=15"></script>
+  <script src="./billing.js?v=15"></script>
+  <script src="./voice-coach.js?v=15"></script>
+  <script src="./gamification.js?v=15"></script>
+  <script src="./social.js?v=15"></script>
+  <script src="./genius-coach.js?v=15"></script>
+  <script src="./app.js?v=15"></script>
 </body>
 </html>

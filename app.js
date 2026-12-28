@@ -1689,6 +1689,12 @@
     G.playSfx('step', doneCount);
     triggerConfetti(28);
     $('guideFeedbackText').textContent = `✅ LIVE AUDIT CONFIRMED (${diffNote})! ${hypeMsg}`;
+    if (VC && VC.isActive() && BL && BL.canUseVoiceCoach()) {
+      const nextMsg = doneCount >= steps.length
+        ? 'Congratulations! All steps finished! You are a true ScrapGenius!'
+        : `Step ${state.guideStepIdx + 1} confirmed! Step ${state.guideStepIdx + 2} is unlocked. Say next when ready!`;
+      VC.speak(nextMsg, state.lang);
+    }
     syncGuideGateUi();
 
     if (!alreadyDone) {
@@ -1737,6 +1743,7 @@
     setCameraScrollLock(true);
     syncHudCanvas($('guideCanvas'));
     updateGuideStepUi();
+    syncVoiceCoachBtn();
     stopGuideCamera(false);
 
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
@@ -2254,6 +2261,7 @@
     btn.addEventListener('click', () => {
       G.playSfx('pop');
       state.lang = btn.dataset.lang;
+      if (VC) VC.setLang(state.lang);
       savePrefs();
       applyI18N();
     });
@@ -2873,6 +2881,7 @@
     if (!BL || !$('plansNavLabel')) return;
     const sub = BL.getCurrentSub();
     $('plansNavLabel').textContent = sub.planId === 'master' ? '👑 Master' : sub.planId === 'pro' ? '⚡ Pro' : '💎 Plans';
+    syncVoiceCoachBtn();
   }
 
   function openPlansModal(source = 'header') {

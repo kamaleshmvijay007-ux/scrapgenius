@@ -18,6 +18,7 @@ window.SG_BILLING = (function () {
       maxTier: 0,
       maxLevelLabel: 'Lv.1 – Lv.2',
       canSell: false,
+      canVoiceCoach: false,
       canExport: true,
       features: [
         'Quick Flip reuse ideas (30+ items)',
@@ -37,13 +38,14 @@ window.SG_BILLING = (function () {
       maxTier: 1,
       maxLevelLabel: 'Lv.1 – Lv.5',
       canSell: false,
+      canVoiceCoach: true,
       canExport: true,
       features: [
         'Everything in Beginner Free',
+        '🎙️ Real-Time 2-Way Voice Coach (Hands-Free)',
         'Unlocks Tier 2: Smart Upgrade (±2 mm)',
         '1.5× XP & Skill Level multiplier',
-        'Smart Material Swaps + Wobble QA',
-        'Accountability Discount eligible (up to 60%)'
+        'Smart Material Swaps + Wobble QA'
       ]
     },
     {
@@ -56,13 +58,14 @@ window.SG_BILLING = (function () {
       maxTier: 2,
       maxLevelLabel: 'Lv.1 – Lv.8 (All)',
       canSell: true,
+      canVoiceCoach: true,
       canExport: true,
       features: [
         'Everything in Pro Maker',
+        '🎙️ Priority 2-Way Voice Coach + Q&A',
         'Unlocks Tier 3: Mega Vision & Master Lab',
         '2.2× XP + 30-day pilot & ROI briefs',
-        'Buy & Sell Marketplace Seller Access (Step 3)',
-        'Up to 60% Eco Hero Discount / 7d trial credit'
+        'Buy & Sell Marketplace Seller Access (Step 3)'
       ]
     }
   ];
@@ -121,6 +124,10 @@ window.SG_BILLING = (function () {
     return Boolean(getCurrentSub().plan.canSell);
   }
 
+  function canUseVoiceCoach() {
+    return Boolean(getCurrentSub().plan.canVoiceCoach);
+  }
+
   // Developer Payment Integration Hook (plug Razorpay Order + Server Webhook here in Backend Step 4!)
   async function startRealCheckout(_planId, _cycle, _pricing) {
     // Intentionally returns null in static GitHub Pages mode so UI stays honest in Demo Billing Mode.
@@ -158,6 +165,7 @@ window.SG_BILLING = (function () {
     computePrice,
     canAccessTier,
     canListForSale,
+    canUseVoiceCoach,
     startRealCheckout,
     activateDemoPlan
   };
