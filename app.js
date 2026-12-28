@@ -2723,7 +2723,9 @@
     updateCleanupDupUi(null);
     if ($('cleanupGpsText')) {
       $('cleanupGpsText').className = 'gps-status';
-      $('cleanupGpsText').textContent = 'Optional • verifies clean-up spot locally';
+      $('cleanupGpsText').style.color = '';
+      $('cleanupGpsText').style.fontWeight = '';
+      $('cleanupGpsText').textContent = 'Required for Live Clean-Up — tap to share location!';
     }
     $('cleanupModal').hidden = false;
   }
@@ -2774,6 +2776,8 @@
         const loc = await GD.requestLocation();
         state.cleanupLoc = loc;
         $('cleanupGpsText').className = 'gps-status ok';
+        $('cleanupGpsText').style.color = '';
+        $('cleanupGpsText').style.fontWeight = '';
         const near = GD.checkNearbyRepeat(loc);
         $('cleanupGpsText').textContent = `📍 ${loc.lat}, ${loc.lng} (±${loc.accuracy}m)${near ? ` • Near recent spot (${near.meters}m)` : ' • Tagged ✅'}`;
         if (!$('cleanupAreaInput').value.trim()) {
@@ -2782,8 +2786,17 @@
         G.playSfx('bonus');
       } catch (_) {
         $('cleanupGpsText').className = 'gps-status';
-        $('cleanupGpsText').textContent = '⚠️ GPS unavailable / denied (type area name above)';
+        $('cleanupGpsText').textContent = '⚠️ Location is required for Live Clean-Up! Allow location access & retry.';
       }
+    });
+  }
+
+  if ($('cleanupLiveCheck')) {
+    $('cleanupLiveCheck').addEventListener('change', (e) => {
+      if (state.cleanupLoc || !$('cleanupGpsText')) return;
+      $('cleanupGpsText').textContent = e.target.checked
+        ? 'Required for Live Clean-Up — tap to share location!'
+        : 'Optional when not posting as Live Clean-Up';
     });
   }
 
@@ -2800,12 +2813,26 @@
       showToast('⛔ Duplicate photo blocked! Snap a NEW clean-up photo.');
       return;
     }
+    const isLive = $('cleanupLiveCheck').checked;
+    // Mandatory location guard for every Live Clean-Up post!
+    if (isLive && (!state.cleanupLoc || typeof state.cleanupLoc.lat !== 'number' || typeof state.cleanupLoc.lng !== 'number')) {
+      G.playSfx('roast');
+      if ($('cleanupGpsText')) {
+        $('cleanupGpsText').className = 'gps-status';
+        $('cleanupGpsText').style.color = '#C0392B';
+        $('cleanupGpsText').style.fontWeight = '800';
+        $('cleanupGpsText').textContent = '📍 Location required! Tap "Share Location (Required)" before posting Live.';
+      }
+      if ($('cleanupGpsBtn')) $('cleanupGpsBtn').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showToast('📍 Live Clean-Up-ku location kattayam! Share location first.');
+      return;
+    }
     const title = $('cleanupCaptionInput').value.trim() || 'Put street litter in the dustbin!';
     const area = $('cleanupAreaInput').value.trim() || (state.cleanupLoc ? `GPS ${state.cleanupLoc.lat}, ${state.cleanupLoc.lng}` : 'My Street');
-    const isLive = $('cleanupLiveCheck').checked;
+    const curUser = AU ? AU.getCurrentUser() : null;
     S.addPost({
       type: 'cleanup',
-      user: 'You',
+      user: curUser ? curUser.name : 'You',
       area,
       title,
       caption: 'Small clean-up action, big street vibe! Keep our neighborhood clean.',
@@ -2813,7 +2840,7 @@
       photo: state.cleanupPhoto,
       xpEarned: 80,
       live: isLive,
-      tag: state.cleanupLoc ? 'Street Hero • GPS Verified' : 'Street Hero • Verified'
+      tag: state.cleanupLoc ? 'Street Hero • Location Verified' : 'Street Hero • Verified'
     });
     if (GD && state.cleanupPhoto) {
       GD.recordSubmission({
@@ -2835,8 +2862,8 @@
     switchView('social');
     grantXp(80, 'cleanup', $('openCleanupBtn'));
     triggerDailyTask('cleanup', $('dailyBonusBadge'));
-    if (AU) AU.logEvent('CLEANUP_POST', 'ECO', `${title} @ ${area}${state.cleanupLoc ? ' (GPS tagged)' : ''}`);
-    showToast('🌍 Live Street Clean-Up Posted! +80 XP!');
+    if (AU) AU.logEvent('CLEANUP_POST', 'ECO', `${title} @ ${area}${state.cleanupLoc ? ' (Location verified)' : ''}`);
+    showToast(isLive ? '🌍 Live Street Clean-Up Posted (Location Verified)! +80 XP!' : '🌍 Clean-Up Posted! +80 XP!');
   });
 
   document.querySelectorAll('.feed-pill').forEach((pill) => {
