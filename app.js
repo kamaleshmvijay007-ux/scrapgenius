@@ -1436,7 +1436,7 @@
     $('cameraVideo').srcObject = null;
     if ($('cameraVideo')) $('cameraVideo').style.transform = 'scale(1)';
     currentCamZoom = 1;
-    if ($('camZoomSlider')) $('camZoomSlider').value = '1';
+    if ($('camZoomBadge')) $('camZoomBadge').hidden = true;
     if (unlockAndExit) {
       setCameraScrollLock(false);
       exitElementFullscreen();
@@ -1454,34 +1454,32 @@
     G.playSfx('pop');
     showToast('📷 Primary Rear Camera locked for accurate scale & AI scans!');
   });
-  // Video-Only Zoom Controls (buttons & UI options NEVER zoom!)
-  document.querySelectorAll('.cam-zoom-pill').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      G.playSfx('pop');
-      applyCameraZoom(Number(btn.dataset.camZoom || 1));
-    });
-  });
-  if ($('camZoomSlider')) {
-    $('camZoomSlider').addEventListener('input', (e) => {
-      applyCameraZoom(Number(e.target.value || 1));
-    });
-  }
+  // Touch-Only Pinch Zoom In/Out + Double-Tap Quick Zoom (buttons & UI options NEVER zoom!)
   const camStage = document.querySelector('#cameraModal .fs-video-stage');
   if (camStage) {
     let pinchStartDist = 0;
     let pinchStartZoom = 1;
+    let lastTapAt = 0;
     const touchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
     camStage.addEventListener('touchstart', (e) => {
       if (e.touches.length === 2) {
         pinchStartDist = touchDist(e.touches[0], e.touches[1]);
         pinchStartZoom = currentCamZoom;
+      } else if (e.touches.length === 1) {
+        const now = Date.now();
+        if (now - lastTapAt < 280) {
+          applyCameraZoom(currentCamZoom > 1.2 ? 1 : 2, true);
+          lastTapAt = 0;
+        } else {
+          lastTapAt = now;
+        }
       }
     }, { passive: true });
     camStage.addEventListener('touchmove', (e) => {
       if (e.touches.length === 2 && pinchStartDist > 10) {
         e.preventDefault();
         const ratio = touchDist(e.touches[0], e.touches[1]) / pinchStartDist;
-        applyCameraZoom(pinchStartZoom * ratio);
+        applyCameraZoom(pinchStartZoom * ratio, true);
       }
     }, { passive: false });
     camStage.addEventListener('touchend', () => { pinchStartDist = 0; }, { passive: true });
