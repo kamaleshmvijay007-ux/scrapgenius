@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scrapgenius-v19';
+const CACHE_NAME = 'scrapgenius-v20';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,8 @@ const ASSETS = [
   './billing.js',
   './voice-coach.js',
   './marketplace.js',
+  './fun-zone.js',
+  './tree-garden.js',
   './login-showcase.js',
   './privacy-shield.js',
   './gamification.js',

@@ -582,6 +582,43 @@ window.SG_AUTH = (function () {
     }, null, 2);
   }
 
+  async function requestPasswordResetOtp(contact) {
+    const user = findUserByIdentifier(contact);
+    if (!user) return { ok: false, error: 'No account found for this Email, Phone, or User ID.' };
+    const rawDigits = normalizePhone(contact);
+    const usePhone = rawDigits.length >= 10 && !String(contact).includes('@') && Boolean(user.phone);
+    const channel = usePhone ? 'phone' : 'email';
+    const target = usePhone ? normalizePhone(user.phone) : user.email;
+    const res = await requestOtp({ target, channel, purpose: 'pw_reset' });
+    if (!res.ok) return res;
+    return { ...res, userId: user.id, userCode: user.userCode, target, channel };
+  }
+
+  async function resetPasswordWithOtp({ contact, code, newPassword }) {
+    const user = findUserByIdentifier(contact);
+    if (!user) return { ok: false, error: 'No account found for this Email, Phone, or User ID.' };
+    if (String(newPassword || '').length < 6) {
+      return { ok: false, error: 'New password must be at least 6 characters.' };
+    }
+    const rec = loadJson(OTP_KEY, null);
+    const channel = (rec && rec.channel) ? rec.channel : 'email';
+    const target = channel === 'phone' ? normalizePhone(user.phone || contact) : user.email;
+    const chk = await verifyOtp({ target, channel, code, purpose: 'pw_reset' });
+    if (!chk.ok) return { ok: false, error: chk.error };
+
+    const users = getUsers();
+    const idx = users.findIndex((u) => u.id === user.id);
+    if (idx < 0) return { ok: false, error: 'Account not found.' };
+    const salt = randomHex(16);
+    const pwHash = await derivePasswordHash(newPassword, salt);
+    users[idx].salt = salt;
+    users[idx].pwHash = pwHash;
+    saveJson(USERS_KEY, users);
+    saveJson(LOCK_KEY, { fails: 0, until: 0 });
+    await logEvent('PASSWORD_RESET', 'SECURITY', `Password reset completed via ${channel.toUpperCase()} OTP for ${user.userCode || user.email}`);
+    return { ok: true, userCode: user.userCode || user.email, email: user.email, name: user.name };
+  }
+
   return {
     MODE: 'local-demo',
     REVERIFY_DAYS,
@@ -595,6 +632,8 @@ window.SG_AUTH = (function () {
     completeReverifyLogin,
     requestForgotOtp,
     verifyForgotAndReveal,
+    requestPasswordResetOtp,
+    resetPasswordWithOtp,
     signOut,
     logEvent,
     getLogs,

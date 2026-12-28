@@ -164,11 +164,12 @@ window.SG_SOCIAL = (function () {
   const ALL_COMPLETE_BONUS = 100;
 
   const PEER_LEADERS = [
-    { name: 'Aravind R.', area: 'Madurai', score: 1120, cleanups: 9, avatar: '🏗️' },
-    { name: 'Priya S.', area: 'Coimbatore', score: 860, cleanups: 7, avatar: '🌱' },
-    { name: 'Karthik M.', area: 'Chennai', score: 690, cleanups: 11, avatar: '🧹' },
-    { name: 'Divya K.', area: 'Bengaluru', score: 540, cleanups: 8, avatar: '♻️' },
-    { name: 'Surya V.', area: 'Trichy', score: 310, cleanups: 4, avatar: '⚡' }
+    { name: 'Ramesh K.', area: 'Coimbatore', score: 14200, cleanups: 24, avatar: '🏆', treeBadge: '🌺 Red Sandalwood' },
+    { name: 'Divya P.', area: 'Chennai', score: 9400, cleanups: 18, avatar: '💎', treeBadge: '🌼 Golden Konnai' },
+    { name: 'Aravind R.', area: 'Madurai', score: 5600, cleanups: 14, avatar: '🏗️', treeBadge: '🌳 Peepal Hero' },
+    { name: 'Priya S.', area: 'Coimbatore', score: 2950, cleanups: 9, avatar: '🌱', treeBadge: '🌴 Coconut Palm' },
+    { name: 'Karthik M.', area: 'Chennai', score: 1180, cleanups: 11, avatar: '🧹', treeBadge: '🌴 Coconut Palm' },
+    { name: 'Surya V.', area: 'Trichy', score: 420, cleanups: 4, avatar: '⚡', treeBadge: '🌿 Neem Sapling' }
   ];
 
   const today = () => new Date().toISOString().slice(0, 10);
@@ -305,13 +306,20 @@ window.SG_SOCIAL = (function () {
     return userPosts.filter((p) => p.type === 'cleanup').length;
   }
 
-  function getLeaderboard(myScore, myName = 'You') {
+  function getLeaderboard(myScore, myName = 'You', myTreeBadge = '🌿 Neem Sapling') {
     const myCleanups = getUserCleanupCount();
     const rows = [
       ...PEER_LEADERS,
-      { name: myName, area: 'Local Hero', score: myScore || 0, cleanups: myCleanups, avatar: '😎', isMe: true }
+      { name: myName, area: 'Local Hero', score: myScore || 0, cleanups: myCleanups, avatar: '😎', treeBadge: myTreeBadge, isMe: true }
     ];
-    return rows.sort((a, b) => b.score - a.score).map((r, i) => ({ ...r, rank: i + 1 }));
+    const fn = window.SG_FUN;
+    return rows
+      .sort((a, b) => b.score - a.score)
+      .map((r, i) => ({
+        ...r,
+        rank: i + 1,
+        element: fn ? fn.getElementRank(r.score) : { icon: '🪨', name: 'Copper', color: '#A0522D', bg: '#F9ECE6' }
+      }));
   }
 
   return {

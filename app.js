@@ -18,6 +18,8 @@
   const MK = window.SG_MARKET;
   const SC = window.SG_SHOWCASE;
   const SH = window.SG_SHIELD;
+  const FN = window.SG_FUN;
+  const TR = window.SG_TREE;
 
   const state = {
     lang: 'tanglish',
@@ -334,6 +336,7 @@
       : name === 'result' ? 'viewResult'
       : name === 'social' ? 'viewSocial'
       : name === 'market' ? 'viewMarket'
+      : name === 'fun' ? 'viewFun'
       : name === 'saved' ? 'viewSaved'
       : 'viewRoadmap';
     $(targetId).classList.add('active');
@@ -346,6 +349,7 @@
     if (name === 'saved') renderSavedView();
     if (name === 'social') renderSocialView();
     if (name === 'market') renderMarketView();
+    if (name === 'fun' && typeof renderFunAndTree === 'function') renderFunAndTree();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -2610,15 +2614,17 @@
       });
     });
 
-    // Leaderboard
-    const leaders = S.getLeaderboard(G.getData().score);
+    // Leaderboard with Rare Earth Element Ranks & Rare Tree Credits
+    const myTree = TR ? TR.getStatus().credit : { icon: '🌿', name: 'Neem Sapling' };
+    const myLabel = (AU && AU.getCurrentUser()) ? AU.getCurrentUser().name : 'You';
+    const leaders = S.getLeaderboard(G.getData().score, myLabel, `${myTree.icon} ${myTree.name}`);
     $('leaderboardList').innerHTML = leaders.map((r) => `
       <div class="lb-row ${r.isMe ? 'me' : ''}">
         <span class="lb-rank">${r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : r.rank}</span>
         <span>${r.avatar}</span>
         <div class="lb-meta">
-          <strong>${r.name}${r.isMe ? ' (You)' : ''}</strong>
-          <span>${r.area} • ${r.cleanups} clean-ups</span>
+          <strong>${r.name}${r.isMe ? ' (You)' : ''} <span class="element-pill" style="background:${r.element.bg};color:${r.element.color}">${r.element.icon} ${r.element.name}</span></strong>
+          <span>${r.area} • ${r.cleanups} clean-ups • ${r.treeBadge || '🌿 Neem'}</span>
         </div>
         <strong class="lb-score">${Number(r.score).toLocaleString('en-IN')}</strong>
       </div>
@@ -3877,12 +3883,14 @@
     const isSignup = mode === 'signup';
     const isForgot = mode === 'forgot';
     const isReverify = mode === 'reverify';
+    const isResetPw = mode === 'resetpw';
     if ($('gateTabLogin')) $('gateTabLogin').classList.toggle('active', isLogin);
     if ($('gateTabSignup')) $('gateTabSignup').classList.toggle('active', isSignup);
     if ($('gateLoginForm')) $('gateLoginForm').hidden = !isLogin;
     if ($('gateSignupForm')) $('gateSignupForm').hidden = !isSignup;
     if ($('gateForgotForm')) $('gateForgotForm').hidden = !isForgot;
     if ($('gateReverifyForm')) $('gateReverifyForm').hidden = !isReverify;
+    if ($('gateResetPwForm')) $('gateResetPwForm').hidden = !isResetPw;
     if ($('gateAuthError')) $('gateAuthError').hidden = true;
   }
 
@@ -3894,6 +3902,68 @@
 
   if ($('gateTabLogin')) $('gateTabLogin').addEventListener('click', () => switchGateTab('login'));
   if ($('gateTabSignup')) $('gateTabSignup').addEventListener('click', () => switchGateTab('signup'));
+  if ($('gateResetPwOpenBtn')) $('gateResetPwOpenBtn').addEventListener('click', () => {
+    if ($('gateResetHint')) $('gateResetHint').hidden = true;
+    if ($('gateResetOtpInput')) $('gateResetOtpInput').value = '';
+    if ($('gateResetNewPass')) $('gateResetNewPass').value = '';
+    if ($('gateResetConfirmPass')) $('gateResetConfirmPass').value = '';
+    if ($('gateResetContact') && $('gateLoginEmail')) $('gateResetContact').value = $('gateLoginEmail').value || '';
+    switchGateTab('resetpw');
+  });
+  if ($('gateResetBackBtn')) $('gateResetBackBtn').addEventListener('click', () => switchGateTab('login'));
+  if ($('gateToggleResetPw')) {
+    $('gateToggleResetPw').addEventListener('click', () => {
+      const inp = $('gateResetNewPass');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
+  }
+  if ($('gateResetSendBtn')) {
+    $('gateResetSendBtn').addEventListener('click', async () => {
+      if (!AU) return;
+      const contact = ($('gateResetContact').value || '').trim();
+      const res = await AU.requestPasswordResetOtp(contact);
+      if (!res.ok) {
+        G.playSfx('roast');
+        showGateErr(res.error);
+        return;
+      }
+      if ($('gateAuthError')) $('gateAuthError').hidden = true;
+      if ($('gateResetHint')) {
+        $('gateResetHint').hidden = false;
+        $('gateResetHint').textContent = `📩 Reset OTP sent to ${res.maskedTarget} (Preview code: ${res.demoCode})`;
+      }
+      G.playSfx('cheer');
+      showToast(`📩 Password Reset OTP: ${res.demoCode}`);
+    });
+  }
+  if ($('gateResetPwForm')) {
+    $('gateResetPwForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!AU) return;
+      const contact = ($('gateResetContact').value || '').trim();
+      const code = ($('gateResetOtpInput').value || '').trim();
+      const newPassword = ($('gateResetNewPass').value || '');
+      const confirmPass = ($('gateResetConfirmPass').value || '');
+      if (newPassword !== confirmPass) {
+        G.playSfx('roast');
+        showGateErr('New password and Confirm password do not match!');
+        return;
+      }
+      const res = await AU.resetPasswordWithOtp({ contact, code, newPassword });
+      if (!res.ok) {
+        G.playSfx('roast');
+        showGateErr(res.error);
+        return;
+      }
+      if ($('gateLoginEmail')) $('gateLoginEmail').value = res.userCode || res.email;
+      if ($('gateLoginPass')) $('gateLoginPass').value = '';
+      switchGateTab('login');
+      G.playSfx('congrats');
+      triggerConfetti(24);
+      showToast(`✅ Password updated for ${res.name}! Sign in with your new password.`);
+    });
+  }
+
   if ($('gateForgotOpenBtn')) $('gateForgotOpenBtn').addEventListener('click', () => {
     if ($('gateForgotResult')) $('gateForgotResult').hidden = true;
     if ($('gateForgotHint')) $('gateForgotHint').hidden = true;
@@ -4137,6 +4207,298 @@
         }
       }
     });
+  }
+
+  // ========================================================
+  // v20: My Living Eco Tree + Fun Zone (Vidukathai, Kadi Jokes, Picture Guess & Timed Challenge)
+  // ========================================================
+  let activeFunTab = 'vidukathai';
+  let riddleIdx = 0;
+  let kadiIdx = 0;
+  let kadiRevealed = false;
+  let picIdx = 0;
+  let picRevealed = false;
+  let qcIdx = 0;
+  let qcTimer = null;
+  let qcSecsLeft = 45;
+
+  function stopQcTimer() {
+    if (qcTimer) { clearInterval(qcTimer); qcTimer = null; }
+  }
+
+  function renderTreeCard() {
+    if (!TR || !$('ecoTreeSvgSlot')) return;
+    const st = TR.getStatus();
+    $('ecoTreeSvgSlot').innerHTML = TR.getTreeSvg(st.growth);
+    if ($('ecoTreeName')) $('ecoTreeName').textContent = st.treeName;
+    if ($('treeNameInput') && document.activeElement !== $('treeNameInput')) $('treeNameInput').value = st.treeName;
+    if ($('ecoTreeCreditBadge')) {
+      $('ecoTreeCreditBadge').textContent = `${st.credit.icon} ${st.credit.name} • ${st.credit.rarity}`;
+    }
+    const nextGoal = st.nextTree ? st.nextTree.minGrowth : st.stage.next;
+    const pct = Math.min(100, Math.round((st.growth / Math.max(1, nextGoal)) * 100));
+    if ($('ecoTreeBar')) $('ecoTreeBar').style.width = `${pct}%`;
+    if ($('ecoTreeProgressTxt')) {
+      $('ecoTreeProgressTxt').textContent = st.nextTree
+        ? `${st.growth} / ${st.nextTree.minGrowth} growth (${st.nextTree.icon} next)`
+        : `${st.growth} growth • MAX LEGEND!`;
+    }
+    if ($('ecoTreeMeta')) {
+      $('ecoTreeMeta').textContent = `🔥 ${st.streak}-day routine streak • ${st.doneCount}/${st.totalTasks} daily tasks done • 🪙 ${st.credits} Tree Credits`;
+    }
+    if ($('ecoTreeTasksGrid')) {
+      $('ecoTreeTasksGrid').innerHTML = st.tasks.map((tk) => `
+        <button type="button" class="tree-task-btn ${tk.done ? 'done' : ''}" data-tree-task="${tk.id}" ${tk.done ? 'disabled' : ''}>
+          <span style="font-size:1.35rem">${tk.done ? '✅' : tk.icon}</span>
+          <div>
+            <strong>${tk.label} (+${tk.growth}🌱)</strong>
+            <small>${tk.done ? 'Done for today!' : `${tk.hint} (+${tk.xp} XP)`}</small>
+          </div>
+        </button>
+      `).join('');
+      $('ecoTreeTasksGrid').querySelectorAll('[data-tree-task]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const res = TR.completeTask(btn.dataset.treeTask);
+          if (!res.ok) return;
+          grantXp(res.xpReward, 'cleanup', btn);
+          G.playSfx(res.unlockedNewTree || res.allDone ? 'congrats' : 'cheer');
+          if (res.unlockedNewTree || res.allDone) triggerConfetti(36);
+          if (AU) AU.logEvent('TREE_TASK', 'ECO', `Completed "${res.task.label}" (+${res.gainedGrowth} growth)`);
+          showToast(res.unlockedNewTree
+            ? `🌺 Rare Tree Unlocked: ${res.unlockedNewTree.icon} ${res.unlockedNewTree.name}!`
+            : res.allDone
+              ? `🎉 All 4 Tree Tasks Complete! +${res.xpReward} XP Bonus!`
+              : `🌳 ${res.task.label} done! Tree grew +${res.gainedGrowth} (+${res.xpReward} XP)`);
+          renderTreeCard();
+        });
+      });
+    }
+  }
+
+  if ($('treeRenameBtn')) {
+    $('treeRenameBtn').addEventListener('click', () => {
+      if (!TR || !$('treeNameInput')) return;
+      if (TR.renameTree($('treeNameInput').value)) {
+        G.playSfx('pop');
+        renderTreeCard();
+        showToast('🌳 Tree name saved!');
+      }
+    });
+  }
+  if ($('shareTreeBtn')) {
+    $('shareTreeBtn').addEventListener('click', async () => {
+      if (!TR) return;
+      const st = TR.getStatus();
+      const txt = `🌳 My ScrapGenius Eco Tree "${st.treeName}" is a ${st.credit.icon} ${st.credit.name} (${st.growth} growth, ${st.streak}-day streak, ${st.credits} Tree Credits)! Grow yours daily!`;
+      try {
+        if (navigator.share) await navigator.share({ title: 'My ScrapGenius Eco Tree', text: txt });
+        else if (navigator.clipboard) await navigator.clipboard.writeText(txt);
+      } catch (_) {}
+      G.playSfx('cheer');
+      showToast('📤 Tree card shared!');
+    });
+  }
+
+  function renderFunStatsPill() {
+    if (!FN || !$('funStatsPill')) return;
+    const s = FN.getStats();
+    $('funStatsPill').textContent = `🧩 ${s.riddlesSolved} • 🤣 ${s.jokesLaughed} • 🖼️ ${s.picturesGuessed} • ⚡ ${s.quickWins}`;
+  }
+
+  function pickLangText(obj) {
+    if (!obj) return '';
+    return obj[state.lang] || obj.tanglish || obj.english || '';
+  }
+
+  function renderFunZone() {
+    if (!FN || !$('funStageBox')) return;
+    stopQcTimer();
+    renderFunStatsPill();
+    document.querySelectorAll('.fun-tab').forEach((b) => {
+      b.classList.toggle('active', b.dataset.funTab === activeFunTab);
+    });
+    const box = $('funStageBox');
+    const userLv = (G.getLevelInfo ? G.getLevelInfo().level : 1);
+
+    if (activeFunTab === 'vidukathai') {
+      const r = FN.VIDUKATHAI[riddleIdx % FN.VIDUKATHAI.length];
+      box.innerHTML = `
+        <span class="fun-timer-pill">🧩 Vidukathai #${(riddleIdx % FN.VIDUKATHAI.length) + 1}/${FN.VIDUKATHAI.length}</span>
+        <p class="fun-q-text">${pickLangText(r.q)}</p>
+        <div class="fun-opts-grid">
+          ${r.options.map((opt, idx) => `<button type="button" class="fun-opt-btn" data-rid-opt="${idx}">${opt}</button>`).join('')}
+        </div>
+        <div id="funFeedback" class="fun-result-box" hidden></div>
+        <button id="funNextBtn" class="btn btn-secondary btn-sm" type="button" style="align-self:flex-end">Next Vidukathai →</button>
+      `;
+      box.querySelectorAll('[data-rid-opt]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ok = Number(btn.dataset.ridOpt) === r.answer;
+          box.querySelectorAll('[data-rid-opt]').forEach((b) => {
+            b.disabled = true;
+            if (Number(b.dataset.ridOpt) === r.answer) b.classList.add('correct');
+          });
+          if (!ok) btn.classList.add('wrong');
+          const fb = $('funFeedback');
+          fb.hidden = false;
+          if (ok) {
+            FN.recordRiddleWin();
+            grantXp(25, 'comedy', btn);
+            G.playSfx('win');
+            renderFunStatsPill();
+            fb.innerHTML = `<strong>🎉 Semma Genius! Correct! (+25 XP)</strong><span>${pickLangText(r.tip)}</span>`;
+          } else {
+            G.playSfx('roast');
+            fb.innerHTML = `<strong>😄 Close try! Answer: ${r.options[r.answer]}</strong><span>${pickLangText(r.tip)}</span>`;
+          }
+        });
+      });
+      $('funNextBtn').addEventListener('click', () => { riddleIdx += 1; G.playSfx('pop'); renderFunZone(); });
+      return;
+    }
+
+    if (activeFunTab === 'kadi') {
+      const j = FN.KADI_JOKES[kadiIdx % FN.KADI_JOKES.length];
+      box.innerHTML = `
+        <span class="fun-timer-pill">🤣 Kadi Joke #${(kadiIdx % FN.KADI_JOKES.length) + 1}/${FN.KADI_JOKES.length}</span>
+        <p class="fun-q-text">${pickLangText(j.q)}</p>
+        ${kadiRevealed
+          ? `<div class="fun-result-box"><strong style="font-size:1rem">${pickLangText(j.a)}</strong></div>`
+          : `<button id="revealKadiBtn" class="btn btn-primary" type="button" style="align-self:flex-start">😂 Reveal Punchline!</button>`}
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="laughKadiBtn" class="btn btn-fun btn-sm" type="button">🤣 HaHa! (+5 Smile XP)</button>
+          <button id="nextKadiBtn" class="btn btn-secondary btn-sm" type="button">Next Joke →</button>
+        </div>
+      `;
+      if ($('revealKadiBtn')) $('revealKadiBtn').addEventListener('click', () => { kadiRevealed = true; G.playSfx('cheer'); renderFunZone(); });
+      $('laughKadiBtn').addEventListener('click', () => {
+        FN.recordJokeLaugh();
+        grantXp(5, 'comedy', $('laughKadiBtn'));
+        G.playSfx('cheer');
+        renderFunStatsPill();
+        showToast('🤣 +5 Smile Points!');
+      });
+      $('nextKadiBtn').addEventListener('click', () => { kadiIdx += 1; kadiRevealed = false; G.playSfx('pop'); renderFunZone(); });
+      return;
+    }
+
+    if (activeFunTab === 'picture') {
+      const p = FN.PICTURE_GUESSES[picIdx % FN.PICTURE_GUESSES.length];
+      box.innerHTML = `
+        <span class="fun-timer-pill">🖼️ Picture Guess #${(picIdx % FN.PICTURE_GUESSES.length) + 1}/${FN.PICTURE_GUESSES.length}</span>
+        <div class="pic-guess-wrap">
+          <img src="${p.img}" alt="Guess the upcycled scrap" class="pic-guess-img ${picRevealed ? '' : 'blurred'}" draggable="false" />
+        </div>
+        <p class="fun-q-text">${pickLangText(p.clue)}</p>
+        <div class="fun-opts-grid">
+          ${p.options.map((opt, idx) => `<button type="button" class="fun-opt-btn" data-pic-opt="${idx}">${opt}</button>`).join('')}
+        </div>
+        <div id="funFeedback" class="fun-result-box" hidden></div>
+        <button id="funNextBtn" class="btn btn-secondary btn-sm" type="button" style="align-self:flex-end">Next Picture →</button>
+      `;
+      box.querySelectorAll('[data-pic-opt]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          picRevealed = true;
+          const img = box.querySelector('.pic-guess-img');
+          if (img) img.classList.remove('blurred');
+          const ok = Number(btn.dataset.picOpt) === p.answer;
+          box.querySelectorAll('[data-pic-opt]').forEach((b) => {
+            b.disabled = true;
+            if (Number(b.dataset.picOpt) === p.answer) b.classList.add('correct');
+          });
+          if (!ok) btn.classList.add('wrong');
+          const fb = $('funFeedback');
+          fb.hidden = false;
+          const buyTxt = p.marketPrice > 0
+            ? `🛒 Want to own "${p.marketTitle}"? Only ₹${p.marketPrice} in Market!`
+            : `✨ Love "${p.marketTitle}"? See all sides in Market!`;
+          fb.innerHTML = `
+            <strong>${ok ? '🎯 Spot On! (+35 XP)' : `😄 Answer: ${p.options[p.answer]}`}</strong>
+            <span>${buyTxt}</span>
+            <button type="button" class="btn btn-primary btn-sm" id="picToMarketBtn" style="align-self:flex-start">🛒 Open in 360° Market →</button>
+          `;
+          if (ok) {
+            FN.recordPictureWin();
+            grantXp(35, 'craft', btn);
+            G.playSfx('win');
+            renderFunStatsPill();
+          } else {
+            G.playSfx('roast');
+          }
+          if ($('picToMarketBtn')) $('picToMarketBtn').addEventListener('click', () => switchView('market'));
+        });
+      });
+      $('funNextBtn').addEventListener('click', () => { picIdx += 1; picRevealed = false; G.playSfx('pop'); renderFunZone(); });
+      return;
+    }
+
+    // Timed Quick Skill Challenge (speed scales with Level 1–25!)
+    const qc = FN.QUICK_CHALLENGES[qcIdx % FN.QUICK_CHALLENGES.length];
+    qcSecsLeft = FN.getChallengeSeconds(userLv);
+    box.innerHTML = `
+      <span id="qcTimerPill" class="fun-timer-pill">⏱️ ${qcSecsLeft}s left • Lv.${userLv} Speed</span>
+      <p class="fun-q-text">${pickLangText(qc.q)}</p>
+      <div class="fun-opts-grid">
+        ${qc.options.map((opt, idx) => `<button type="button" class="fun-opt-btn" data-qc-opt="${idx}">${opt}</button>`).join('')}
+      </div>
+      <div id="funFeedback" class="fun-result-box" hidden></div>
+      <button id="funNextBtn" class="btn btn-secondary btn-sm" type="button" style="align-self:flex-end">Next Challenge →</button>
+    `;
+    qcTimer = setInterval(() => {
+      qcSecsLeft -= 1;
+      if ($('qcTimerPill')) $('qcTimerPill').textContent = `⏱️ ${Math.max(0, qcSecsLeft)}s left • Lv.${userLv} Speed`;
+      if (qcSecsLeft <= 0) {
+        stopQcTimer();
+        box.querySelectorAll('[data-qc-opt]').forEach((b) => { b.disabled = true; });
+        const fb = $('funFeedback');
+        if (fb) {
+          fb.hidden = false;
+          fb.innerHTML = `<strong>⏰ Time’s Up! Answer: ${qc.options[qc.answer]}</strong><span>Try the next challenge to beat the clock!</span>`;
+        }
+      }
+    }, 1000);
+    box.querySelectorAll('[data-qc-opt]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        stopQcTimer();
+        const ok = Number(btn.dataset.qcOpt) === qc.answer;
+        box.querySelectorAll('[data-qc-opt]').forEach((b) => {
+          b.disabled = true;
+          if (Number(b.dataset.qcOpt) === qc.answer) b.classList.add('correct');
+        });
+        if (!ok) btn.classList.add('wrong');
+        const fb = $('funFeedback');
+        fb.hidden = false;
+        if (ok) {
+          FN.recordQuickWin();
+          const speedBonus = Math.min(25, Math.max(5, Math.floor(qcSecsLeft / 2)));
+          grantXp(30 + speedBonus, qc.skill, btn);
+          G.playSfx('congrats');
+          triggerConfetti(18);
+          renderFunStatsPill();
+          const bonus = FN.getLevelBonusCard(userLv, state.lang);
+          fb.innerHTML = `<strong>⚡ Fast Win! +${30 + speedBonus} XP (includes +${speedBonus} speed bonus)</strong><span>🤣 Bonus Joke: ${bonus.jokeQ} — ${bonus.jokeA}</span>`;
+        } else {
+          G.playSfx('roast');
+          fb.innerHTML = `<strong>😄 Nice try! Answer: ${qc.options[qc.answer]}</strong>`;
+        }
+      });
+    });
+    $('funNextBtn').addEventListener('click', () => { qcIdx += 1; G.playSfx('pop'); renderFunZone(); });
+  }
+
+  document.querySelectorAll('.fun-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeFunTab = btn.dataset.funTab;
+      kadiRevealed = false;
+      picRevealed = false;
+      G.playSfx('pop');
+      renderFunZone();
+    });
+  });
+
+  function renderFunAndTree() {
+    renderTreeCard();
+    renderFunZone();
   }
 
   // Init

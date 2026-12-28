@@ -4613,3 +4613,245 @@ body.visitor-mode .nav-tab:not([data-view="market"])::after {
   font-size: 0.79rem;
   line-height: 1.45;
 }
+
+/* ========================================================
+   v20: Forgot Password, Rare Earth Leaderboard, Living Eco Tree & Fun Zone
+   ======================================================== */
+.gate-help-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.element-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.element-legend span,
+.tree-rare-strip span {
+  font-size: 0.67rem;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.element-pill {
+  display: inline-block;
+  font-size: 0.67rem;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  white-space: nowrap;
+}
+
+/* Living Eco Tree Card */
+.tree-card {
+  background: var(--surface);
+  border: 2px solid rgba(31, 122, 84, 0.25);
+  border-radius: 24px;
+  padding: clamp(14px, 2.5vw, 22px);
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  box-shadow: 0 18px 40px rgba(20, 74, 49, 0.1);
+  margin-bottom: 16px;
+}
+.eco-tree-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 18px;
+  border: 1.5px solid var(--border);
+}
+.tree-rename-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.tree-rename-row .text-input {
+  flex: 1;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+}
+.tree-info-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tree-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tree-tasks-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0;
+}
+.tree-task-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.tree-task-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--primary);
+}
+.tree-task-btn.done {
+  background: #E8F7EF;
+  border-color: #1F7A54;
+  color: #124C34;
+}
+.tree-task-btn strong {
+  display: block;
+  font-size: 0.8rem;
+}
+.tree-task-btn small {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+.tree-rare-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+/* Fun Zone Card */
+.fun-zone-card {
+  background: var(--surface);
+  border: 2px solid rgba(224, 145, 25, 0.35);
+  border-radius: 24px;
+  padding: clamp(14px, 2.5vw, 22px);
+  box-shadow: 0 18px 40px rgba(120, 74, 10, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.fun-zone-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.fun-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fun-tab {
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 7px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.fun-tab.active {
+  background: linear-gradient(135deg, #1F7A54, #2FA370);
+  color: #fff;
+  border-color: #1F7A54;
+}
+.fun-stage-box {
+  background: var(--bg);
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.fun-q-text {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.12rem;
+  line-height: 1.35;
+  color: var(--text);
+  margin: 0;
+}
+.fun-opts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.fun-opt-btn {
+  padding: 10px 12px;
+  border-radius: 13px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 800;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+.fun-opt-btn:hover { border-color: var(--primary); }
+.fun-opt-btn.correct { background: #D4F5E3; border-color: #1F7A54; color: #0F472F; }
+.fun-opt-btn.wrong { background: #FDEDEC; border-color: #C0392B; color: #7B241C; }
+.pic-guess-wrap {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  max-height: 290px;
+  background: #10251C;
+}
+.pic-guess-img {
+  width: 100%;
+  height: 250px;
+  object-fit: cover;
+  display: block;
+  transition: filter 0.35s ease, transform 0.35s ease;
+}
+.pic-guess-img.blurred {
+  filter: blur(7px) saturate(1.15);
+  transform: scale(1.08);
+}
+.fun-timer-pill {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 900;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #FFF3CD;
+  color: #7A4F01;
+  border: 1.5px solid #E09119;
+  align-self: flex-start;
+}
+.fun-result-box {
+  background: #E8F7EF;
+  border: 1.5px solid #1F7A54;
+  border-radius: 14px;
+  padding: 10px 12px;
+  font-size: 0.84rem;
+  color: #124C34;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (max-width: 780px) {
+  .tree-card {
+    grid-template-columns: 1fr;
+  }
+  .tree-tasks-grid {
+    grid-template-columns: 1fr;
+  }
+}
