@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scrapgenius-v16';
+const CACHE_NAME = 'scrapgenius-v18';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,8 @@ const ASSETS = [
   './billing.js',
   './voice-coach.js',
   './marketplace.js',
+  './login-showcase.js',
+  './privacy-shield.js',
   './gamification.js',
   './social.js',
   './genius-coach.js',
@@ -21,6 +23,12 @@ const ASSETS = [
   './manifest.json',
   './assets/hero-banner.jpg',
   './assets/genius-emblem.jpg',
+  './assets/showcase-bottle-planter.jpg',
+  './assets/showcase-cycle-shelf.jpg',
+  './assets/showcase-pallet-garden.jpg',
+  './assets/showcase-paper-caddy.jpg',
+  './assets/showcase-denim-tote.jpg',
+  './assets/showcase-bulb-terrarium.jpg',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png'

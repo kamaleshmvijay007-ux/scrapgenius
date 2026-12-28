@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>ScrapGenius — Jolly Paper-to-Buildings Reuse App</title>
   <meta name="description" content="Point your camera at any wasted item — from tiny paper to giant abandoned buildings. Get funny roasts, XP Score Levels, Skill Levels, and practical reuse blueprints!" />
   <meta name="theme-color" content="#1F7A54" />
@@ -15,9 +15,157 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=16" />
+  <link rel="stylesheet" href="./styles.css?v=18" />
 </head>
-<body>
+<body class="auth-locked">
+  <!-- Dynamic Anti-Leak Watermark Overlay (active on every page) -->
+  <div id="sgWatermarkLayer" class="sg-watermark-layer" aria-hidden="true"></div>
+
+  <!-- Full-Screen Privacy Shield (blocks capture previews, print, blur, mirroring cues) -->
+  <div id="sgPrivacyShield" class="sg-privacy-shield" hidden role="alertdialog" aria-modal="true" aria-labelledby="sgShieldTitle">
+    <div class="sg-shield-card">
+      <div class="sg-shield-icon" aria-hidden="true">🛡️</div>
+      <h2 id="sgShieldTitle">Screen Protected</h2>
+      <p id="sgShieldReason" class="sg-shield-reason">Screen capture, print, and mirroring are restricted to protect ScrapGenius creators &amp; buyers.</p>
+      <p class="sg-shield-note">
+        <strong>Web Security Honesty:</strong> This browser shield blocks right-click, save, drag, print, capture shortcuts, focus previews, PiP &amp; detects external displays + stamps a live watermark. OS hardware buttons (Power+Vol) &amp; AirPlay/Miracast need a native Android <code>FLAG_SECURE</code> / iOS app shell for 100% hard blocking.
+      </p>
+      <button id="sgShieldResumeBtn" class="btn btn-primary btn-lg" type="button">🔓 Tap to Resume Safely</button>
+    </div>
+  </div>
+
+  <!-- FULL-SCREEN FIRST PAGE: TRENDING SHOWCASE & LOGIN GATE (v17) -->
+  <section id="loginGateScreen" class="login-gate" aria-label="ScrapGenius Showcase and Sign In">
+    <div class="gate-topbar">
+      <div class="gate-brand">
+        <img src="./icons/icon-192.png" alt="ScrapGenius" class="gate-brand-icon" />
+        <div>
+          <strong class="gate-brand-name">ScrapGenius</strong>
+          <span class="gate-brand-sub">Create • Upcycle • Buy &amp; Sell</span>
+        </div>
+      </div>
+      <div class="gate-top-badges">
+        <span id="gateSchedulePill" class="gate-sched-pill">🌅 Loading Schedule...</span>
+        <span class="gate-shield-pill">🛡️ Capture Guard ON</span>
+      </div>
+    </div>
+
+    <div class="gate-grid">
+      <!-- Left: Most-Liked & Shared No-Repeat Rotating Showcase -->
+      <div class="gate-showcase-panel">
+        <div class="gate-showcase-head">
+          <div>
+            <span class="gate-fire-badge" id="gateRankBadge">🔥 #1 MOST LIKED &amp; SHARED</span>
+            <h1 class="gate-headline">Waste-ah Cash-ah Maathalam!</h1>
+            <p class="gate-subline">Top community builds that buyers love — every slide rotates on a <strong>zero-repeat schedule</strong>.</p>
+          </div>
+          <span id="gateCyclePill" class="gate-cycle-pill">Cycle #1 • 1/6</span>
+        </div>
+
+        <article id="gateHeroCard" class="gate-hero-card">
+          <div class="gate-photo-wrap">
+            <img id="gateHeroImg" class="gate-hero-img" src="./assets/showcase-pallet-garden.jpg" alt="Trending eco creation" draggable="false" />
+            <div class="gate-photo-scrim">
+              <div class="gate-photo-top-tags">
+                <span id="gateSaleTag" class="gate-sale-tag">🔨 LIVE AUCTION • ₹530</span>
+                <span id="gateGradeTag" class="gate-grade-tag">⭐ A+ (96/100)</span>
+              </div>
+              <div class="gate-photo-bottom">
+                <h2 id="gateItemTitle" class="gate-item-title">Handcrafted Rooftop Mini-Garden Pallet Kit</h2>
+                <p id="gateItemMeta" class="gate-item-meta">By Ramesh K. • 📍 Coimbatore • 4-Angle Verified</p>
+                <div class="gate-engagement-row">
+                  <span id="gateLikesChip" class="gate-eng-chip">❤️ 72 Likes</span>
+                  <span id="gateSharesChip" class="gate-eng-chip">📤 34 Shares</span>
+                  <span id="gateConditionChip" class="gate-eng-chip gate-eng-hot">⚡ Selling Fast</span>
+                </div>
+              </div>
+            </div>
+            <div class="gate-progress-track" aria-hidden="true">
+              <div id="gateProgressBar" class="gate-progress-bar"></div>
+            </div>
+          </div>
+
+          <div class="gate-controls-row">
+            <button id="gatePrevBtn" class="btn btn-secondary btn-sm" type="button">← Prev</button>
+            <button id="gatePauseBtn" class="btn btn-ghost btn-sm" type="button">⏸ Pause</button>
+            <button id="gateNextBtn" class="btn btn-primary btn-sm" type="button">Next Fresh Pick →</button>
+          </div>
+          <p id="gateItemDesc" class="gate-item-desc">Verified 4-angle weekly community auction masterpiece — Pro &amp; Master members can bid live every Sunday!</p>
+        </article>
+
+        <!-- Zero-Repeat Up Next Queue (Never duplicates currently visible photo) -->
+        <div class="gate-upnext-wrap">
+          <div class="gate-upnext-head">
+            <span>🗓️ Coming Up Next (No Repeat Queue)</span>
+            <small id="gateSlotTimer">Next slot in --</small>
+          </div>
+          <div id="gateUpNextRow" class="gate-upnext-row"></div>
+        </div>
+
+        <div class="gate-value-strip">
+          <span>🆓 Free Lv.1–Lv.5 (Login Req)</span>
+          <span>🏆 25 Levels → Grand Master</span>
+          <span>📸 4-Angle Verified Posts</span>
+          <span>🔨 Weekly Sunday Auction</span>
+        </div>
+      </div>
+
+      <!-- Right: Secure Sign In / Create Free Account Card -->
+      <aside class="gate-auth-panel">
+        <div class="gate-auth-card">
+          <div class="gate-auth-head">
+            <span class="gate-auth-kicker">🔐 SECURE ENTRY</span>
+            <h2>Sign In to Unlock ScrapGenius</h2>
+            <p>Free &amp; Paid users-ku login compulsory! Buy, Sell, Auction &amp; AI Scan unlock panna sign in pannunga.</p>
+          </div>
+
+          <div class="auth-tabs" role="tablist">
+            <button id="gateTabLogin" class="auth-tab active" type="button">Sign In</button>
+            <button id="gateTabSignup" class="auth-tab" type="button">Create Free Account</button>
+          </div>
+          <p id="gateAuthError" class="auth-error" hidden></p>
+
+          <form id="gateLoginForm" class="auth-form">
+            <label class="gate-label" for="gateLoginEmail">Email Address</label>
+            <input id="gateLoginEmail" type="email" class="text-input" placeholder="you@example.com" required autocomplete="email" />
+            <label class="gate-label" for="gateLoginPass">Password</label>
+            <div class="gate-pw-wrap">
+              <input id="gateLoginPass" type="password" class="text-input" placeholder="Enter password (min 6 chars)" required autocomplete="current-password" />
+              <button id="gateToggleLoginPw" class="gate-pw-btn" type="button" aria-label="Show or hide password">👁</button>
+            </div>
+            <button class="btn btn-primary btn-lg gate-submit-btn" type="submit">🚀 Sign In &amp; Open App</button>
+          </form>
+
+          <form id="gateSignupForm" class="auth-form" hidden>
+            <label class="gate-label" for="gateSignupName">Your Name</label>
+            <input id="gateSignupName" type="text" class="text-input" placeholder="e.g. Karthik / Anitha" required autocomplete="name" />
+            <label class="gate-label" for="gateSignupEmail">Email Address</label>
+            <input id="gateSignupEmail" type="email" class="text-input" placeholder="you@example.com" required autocomplete="email" />
+            <label class="gate-label" for="gateSignupPass">Create Password</label>
+            <div class="gate-pw-wrap">
+              <input id="gateSignupPass" type="password" class="text-input" placeholder="Min 6 characters" required minlength="6" autocomplete="new-password" />
+              <button id="gateToggleSignupPw" class="gate-pw-btn" type="button" aria-label="Show or hide password">👁</button>
+            </div>
+            <button class="btn btn-primary btn-lg gate-submit-btn" type="submit">🌱 Create Free Account &amp; Enter</button>
+          </form>
+
+          <button id="gateVisitorBtn" class="btn btn-secondary btn-lg gate-visitor-btn" type="button">
+            👀 Browse Marketplace as Visitor (Read-Only)
+          </button>
+
+          <div class="gate-tempt-box">
+            <strong>💰 Want to sell your own creations?</strong>
+            <p>Top makers here earn ₹240 – ₹850+ per build with 4-angle trust badges. Logout pannalum unga progress &amp; audit log safe-a irukkum!</p>
+          </div>
+
+          <p class="auth-demo-note">
+            <strong>Honest Security &amp; Screen Protection Note:</strong> Passwords use salted <code>PBKDF2-SHA-256</code> hashing with a SHA-256 hash-chained Audit Log (local Demo Mode until Backend Step 4). Web Shield blocks right-click, drag, save, print, capture shortcuts, focus previews &amp; stamps a live watermark — hardware screenshot buttons (Power+Vol) &amp; OS mirroring require a native <code>FLAG_SECURE</code> app shell.
+          </p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
   <div class="app-shell">
     <!-- Top Header -->
     <header class="topbar">
@@ -116,7 +264,7 @@
           <img src="./assets/hero-banner.jpg" alt="Paper, bottle, bicycle, and rooftop transforming into eco creations" class="hero-banner-img" />
           <div class="hero-banner-scrim">
             <span class="hero-banner-tag">✨ Paper → Bottle → Cycle → Rooftop</span>
-            <span class="hero-banner-cta">Lv.1 Beginner → Lv.8 Master</span>
+            <span class="hero-banner-cta">Lv.1 Beginner → Lv.25 Grand Master</span>
           </div>
         </div>
 
@@ -429,7 +577,7 @@
           </div>
         </div>
 
-        <h3 class="sub-heading badges-heading">🏆 Beginner → Master Roadmap (Lv.1–Lv.8)</h3>
+        <h3 class="sub-heading badges-heading">🏆 Beginner → Grand Master Roadmap (Lv.1–Lv.25)</h3>
         <div id="masteryRoadmap" class="mastery-roadmap"></div>
 
         <!-- Step 1: Eco Accountability & Hash-Chained Security Audit Log -->
@@ -461,7 +609,7 @@
           <div id="auditLogList" class="audit-log-list"></div>
         </section>
 
-        <h3 class="sub-heading badges-heading">Skill Levels (5 Tracks • Lv.1–Lv.8)</h3>
+        <h3 class="sub-heading badges-heading">Skill Levels (5 Tracks • Lv.1–Lv.25)</h3>
         <div id="skillsGrid" class="skills-grid"></div>
 
         <div class="summary-cards">
@@ -559,6 +707,10 @@
 
       <!-- 4-ANGLE MARKETPLACE COMMUNITY & WEEKLY AUCTION VIEW (Step 3) -->
       <section id="viewMarket" class="view">
+        <div id="visitorMarketBanner" class="visitor-banner" hidden>
+          <span>👀 <strong>Visitor Read-Only Mode:</strong> You can browse posts, 4-angle photos, scores &amp; live auction countdown. Sign in (Free or Paid) to Like, Comment, Buy, Sell or Bid!</span>
+          <button id="visitorSignInBtn" class="btn btn-primary btn-sm" type="button">🔐 Sign In / Join Free</button>
+        </div>
         <div class="market-hero">
           <div>
             <span class="live-dot-badge">🛒 4-ANGLE MARKETPLACE</span>
@@ -729,12 +881,14 @@
     </div>
   </div>
 
-  <!-- TRUE FULL-SCREEN Live Camera Modal -->
+  <!-- TRUE FULL-SCREEN Live Camera Modal (Primary Rear Camera + Video-Only Zoom) -->
   <div id="cameraModal" class="fs-camera-modal" hidden>
-    <video id="cameraVideo" class="fs-video" autoplay playsinline webkit-playsinline muted></video>
-    <canvas id="cameraHudCanvas" class="fs-hud-canvas"></canvas>
+    <div class="fs-video-stage">
+      <video id="cameraVideo" class="fs-video" autoplay playsinline webkit-playsinline muted></video>
+      <canvas id="cameraHudCanvas" class="fs-hud-canvas"></canvas>
+    </div>
 
-    <!-- Floating Top Controls -->
+    <!-- Floating Top Controls (NEVER zoom with camera feed) -->
     <div class="fs-topbar">
       <button id="closeCameraBtn" class="fs-icon-btn" type="button" aria-label="Close camera">✕</button>
       <div class="fs-ref-scroll" role="group" aria-label="Size reference">
@@ -751,8 +905,17 @@
 
     <!-- Floating Live Status Pill -->
     <div class="fs-status-wrap" style="flex-direction:column;align-items:center">
-      <p id="cameraLiveStatus" class="fs-status-pill">Point camera at any item, waste, or building</p>
+      <p id="cameraLiveStatus" class="fs-status-pill">Starting Primary Rear Camera...</p>
       <button id="camReconnectBtn" class="fs-reconnect-btn" type="button" hidden>🔄 Reconnect Camera Now</button>
+    </div>
+
+    <!-- Video-Only Zoom Bar (keeps buttons & UI options strictly 1x) -->
+    <div id="camZoomBar" class="fs-zoom-bar" role="group" aria-label="Camera video zoom only">
+      <button class="cam-zoom-pill active" data-cam-zoom="1" type="button">1×</button>
+      <button class="cam-zoom-pill" data-cam-zoom="1.5" type="button">1.5×</button>
+      <button class="cam-zoom-pill" data-cam-zoom="2" type="button">2×</button>
+      <button class="cam-zoom-pill" data-cam-zoom="3" type="button">3×</button>
+      <input id="camZoomSlider" class="fs-zoom-slider" type="range" min="1" max="3" step="0.1" value="1" aria-label="Zoom camera feed" />
     </div>
 
     <!-- Error / No Camera Fallback -->
@@ -777,9 +940,9 @@
       <button id="capturePhotoBtn" class="fs-shutter-btn" type="button" aria-label="Take photo and analyze">
         <span class="fs-shutter-inner"></span>
       </button>
-      <button id="flipCameraBtn" class="fs-side-btn" type="button" title="Switch camera">
-        <span aria-hidden="true">🔄</span>
-        <small data-i18n="flipCam">Flip</small>
+      <button id="flipCameraBtn" class="fs-side-btn fs-primary-cam-lock" type="button" title="Primary Rear Camera Locked">
+        <span aria-hidden="true">📷</span>
+        <small id="primaryCamLabel">Primary</small>
       </button>
     </div>
     <canvas id="captureCanvas" hidden></canvas>
@@ -787,8 +950,10 @@
 
   <!-- TRUE FULL-SCREEN Live Camera Guided Coach -->
   <div id="guideModal" class="fs-camera-modal" hidden>
-    <video id="guideVideo" class="fs-video" autoplay playsinline webkit-playsinline muted></video>
-    <canvas id="guideCanvas" class="fs-hud-canvas fs-guide-canvas"></canvas>
+    <div class="fs-video-stage">
+      <video id="guideVideo" class="fs-video" autoplay playsinline webkit-playsinline muted></video>
+      <canvas id="guideCanvas" class="fs-hud-canvas fs-guide-canvas"></canvas>
+    </div>
 
     <div class="fs-topbar">
       <button id="closeGuideBtn" class="fs-icon-btn" type="button" aria-label="Close guide">✕</button>
@@ -970,7 +1135,7 @@
       <div class="dialog-head">
         <div>
           <h3>🔐 ScrapGenius Account</h3>
-          <span class="guide-step-badge">Beginner Lv.1–Lv.2 Always Free</span>
+          <span class="guide-step-badge">Beginner Lv.1–Lv.5 Always Free</span>
         </div>
         <button id="closeAuthBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
       </div>
@@ -980,7 +1145,7 @@
         <div class="auth-session-box">
           <strong id="authUserName">User</strong>
           <span id="authUserEmail">email</span>
-          <span id="authUserPlan">Plan: Beginner Free (Lv.1–Lv.2)</span>
+          <span id="authUserPlan">Plan: Beginner Free (Lv.1–Lv.5)</span>
           <span id="authSessionExp">Session expires in 24h</span>
         </div>
         <div class="dialog-foot" style="justify-content:space-between;margin-top:12px">
@@ -1023,7 +1188,7 @@
       <div class="dialog-head">
         <div>
           <h3>💎 ScrapGenius Plans (Accountability Pricing)</h3>
-          <span class="guide-step-badge">Beginner Lv.1–Lv.2 Always Free • Up to 60% Eco Discount</span>
+          <span class="guide-step-badge">Beginner Lv.1–Lv.5 Always Free • Up to 60% Eco Discount</span>
         </div>
         <button id="closePlansBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
       </div>
@@ -1107,20 +1272,22 @@
   <div id="toast" class="toast" hidden role="status"></div>
   <button id="updateReadyBtn" class="update-banner" type="button" hidden>✨ New update ready — Tap to refresh</button>
 
-  <script src="./data.js?v=16"></script>
-  <script src="./data-scales.js?v=16"></script>
-  <script src="./vision-engine.js?v=16"></script>
-  <script src="./ai-vision.js?v=16"></script>
-  <script src="./anti-fraud.js?v=16"></script>
-  <script src="./step-auditor.js?v=16"></script>
-  <script src="./reconnect-manager.js?v=16"></script>
-  <script src="./auth-audit.js?v=16"></script>
-  <script src="./billing.js?v=16"></script>
-  <script src="./voice-coach.js?v=16"></script>
-  <script src="./marketplace.js?v=16"></script>
-  <script src="./gamification.js?v=16"></script>
-  <script src="./social.js?v=16"></script>
-  <script src="./genius-coach.js?v=16"></script>
-  <script src="./app.js?v=16"></script>
+  <script src="./data.js?v=18"></script>
+  <script src="./data-scales.js?v=18"></script>
+  <script src="./vision-engine.js?v=18"></script>
+  <script src="./ai-vision.js?v=18"></script>
+  <script src="./anti-fraud.js?v=18"></script>
+  <script src="./step-auditor.js?v=18"></script>
+  <script src="./reconnect-manager.js?v=18"></script>
+  <script src="./auth-audit.js?v=18"></script>
+  <script src="./billing.js?v=18"></script>
+  <script src="./voice-coach.js?v=18"></script>
+  <script src="./marketplace.js?v=18"></script>
+  <script src="./login-showcase.js?v=18"></script>
+  <script src="./privacy-shield.js?v=18"></script>
+  <script src="./gamification.js?v=18"></script>
+  <script src="./social.js?v=18"></script>
+  <script src="./genius-coach.js?v=18"></script>
+  <script src="./app.js?v=18"></script>
 </body>
 </html>

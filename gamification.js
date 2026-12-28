@@ -5,28 +5,52 @@ window.SG_GAME = (function () {
   const GAME_KEY = 'scrapgenius_game_v2';
 
   const SCORE_LEVELS = [
-    { level: 1, minXp: 0, badge: '🌱', band: 'BEGINNER', color: '#39B07C', unlock: { tanglish: 'Basic Quick Flip crafts', tamil: 'எளிய முதல் படைப்புகள்', english: 'Basic Quick Flip builds' }, title: { tanglish: 'Starter', tamil: 'ஆரம்ப வீரர்', english: 'Starter' } },
-    { level: 2, minXp: 150, badge: '✂️', band: 'BEGINNER+', color: '#2FA370', unlock: { tanglish: 'Cut-ratio guides & swaps', tamil: 'அளவு வழிகாட்டி & மாற்று பொருள்', english: 'Cut-ratio guides & swaps' }, title: { tanglish: 'Apprentice', tamil: 'கற்கும் ஹீரோ', english: 'Apprentice' } },
-    { level: 3, minXp: 400, badge: '🔧', band: 'EXPLORER', color: '#2B7BB9', unlock: { tanglish: 'Smart Upgrade (Tier 2)', tamil: 'ஸ்மார்ட் அப்கிரேட் (நிலை 2)', english: 'Smart Upgrade (Tier 2)' }, title: { tanglish: 'Builder', tamil: 'திறமை பில்டர்', english: 'Builder' } },
-    { level: 4, minXp: 850, badge: '📐', band: 'INTERMEDIATE', color: '#1E6CA8', unlock: { tanglish: '±2 mm precision & load tests', tamil: 'துல்லிய அளவு & எடை சோதனை', english: '±2 mm precision & load tests' }, title: { tanglish: 'Designer', tamil: 'வடிவமைப்பாளர்', english: 'Designer' } },
-    { level: 5, minXp: 1500, badge: '🧪', band: 'SKILLED', color: '#E09119', unlock: { tanglish: '2-in-1 modular hacks & ROI', tamil: 'இரட்டை பயன் & மதிப்பு கணக்கு', english: '2-in-1 modular hacks & ROI' }, title: { tanglish: 'Innovator', tamil: 'புதுமை சிந்தனையாளர்', english: 'Innovator' } },
-    { level: 6, minXp: 2500, badge: '🏗️', band: 'ADVANCED', color: '#D9533D', unlock: { tanglish: 'Mega Vision (Tier 3) + zoning', tamil: 'மெகா திட்டம் (நிலை 3) + மண்டலம்', english: 'Mega Vision (Tier 3) + zoning' }, title: { tanglish: 'Architect', tamil: 'கட்டிட திட்டமிடலாளர்', english: 'Architect' } },
-    { level: 7, minXp: 4000, badge: '🔬', band: 'EXPERT', color: '#9C4BC9', unlock: { tanglish: 'QA safety checks & earn plans', tamil: 'தர சோதனை & வருமான திட்டம்', english: 'QA safety checks & earn plans' }, title: { tanglish: 'Expert Maker', tamil: 'நிபுணர் கைவினைஞர்', english: 'Expert Maker' } },
-    { level: 8, minXp: 6500, badge: '👑', band: 'MASTER', color: '#C87F0B', unlock: { tanglish: 'Master Lab + Pilot Systems', tamil: 'மாஸ்டர் லேப் + முழு அமைப்பு', english: 'Master Lab + Pilot Systems' }, title: { tanglish: 'Grand Master', tamil: 'மாஸ்டர் ஜீனியஸ்', english: 'Grand Master' } }
+    // Band 1: FREE STARTER (Lv.1–Lv.5) — Sign In Compulsory
+    { level: 1, minXp: 0, badge: '🌱', band: 'FREE', planReq: 'beginner_free', color: '#39B07C', unlock: { tanglish: 'Quick Flip crafts + Camera scan', tamil: 'எளிய படைப்புகள் + கேமரா ஸ்கேன்', english: 'Quick Flip crafts + Camera scan' }, title: { tanglish: 'Beginner', tamil: 'ஆரம்ப வீரர்', english: 'Beginner' } },
+    { level: 2, minXp: 120, badge: '✂️', band: 'FREE', planReq: 'beginner_free', color: '#2FA370', unlock: { tanglish: 'Cut-ratio guides & swaps', tamil: 'அளவு வழிகாட்டி & மாற்று பொருள்', english: 'Cut-ratio guides & swaps' }, title: { tanglish: 'Explorer', tamil: 'ஆர்வலர்', english: 'Explorer' } },
+    { level: 3, minXp: 280, badge: '♻️', band: 'FREE', planReq: 'beginner_free', color: '#259666', unlock: { tanglish: 'Waste sorting streak bonus', tamil: 'கழிவு பிரிப்பு போனஸ்', english: 'Waste sorting streak bonus' }, title: { tanglish: 'Sorter', tamil: 'பிரிப்பாளர்', english: 'Sorter' } },
+    { level: 4, minXp: 480, badge: '🧩', band: 'FREE', planReq: 'beginner_free', color: '#1F855A', unlock: { tanglish: 'Street Clean-Up Live bonus', tamil: 'தெரு தூய்மை நேரடி போனஸ்', english: 'Street Clean-Up Live bonus' }, title: { tanglish: 'Mini Maker', tamil: 'சின்ன கலைஞர்', english: 'Mini Maker' } },
+    { level: 5, minXp: 720, badge: '⭐', band: 'FREE MAX', planReq: 'beginner_free', color: '#19754E', unlock: { tanglish: '4-Angle Showcase + Ready for Pro', tamil: '4-கோண பகிர்வு + ப்ரோ தகுதி', english: '4-Angle Showcase + Pro Ready' }, title: { tanglish: 'Eco Starter', tamil: 'பசுமை ஸ்டார்டர்', english: 'Eco Starter' } },
+
+    // Band 2: PRO MAKER (Lv.6–Lv.12) — ₹99/mo (up to 60% Eco Discount)
+    { level: 6, minXp: 1020, badge: '🔧', band: 'PRO', planReq: 'pro', color: '#2B7BB9', unlock: { tanglish: 'Tier 2 Smart Upgrade + Voice Coach', tamil: 'நிலை 2 + குரல் வழிகாட்டி', english: 'Tier 2 Smart Upgrade + Voice Coach' }, title: { tanglish: 'Upcycler', tamil: 'மறுபயன்பாட்டாளர்', english: 'Upcycler' } },
+    { level: 7, minXp: 1380, badge: '🎯', band: 'PRO', planReq: 'pro', color: '#2570AC', unlock: { tanglish: 'Weekly Auction Bidding unlocked', tamil: 'வார ஏலத்தில் பங்கேற்பு', english: 'Weekly Auction Bidding unlocked' }, title: { tanglish: 'Craft Scout', tamil: 'கைவினை ஸ்கவுட்', english: 'Craft Scout' } },
+    { level: 8, minXp: 1800, badge: '🛠️', band: 'PRO', planReq: 'pro', color: '#1F659E', unlock: { tanglish: '±2 mm precision checks', tamil: '±2 மிமீ துல்லிய சோதனை', english: '±2 mm precision checks' }, title: { tanglish: 'Fix-It Pro', tamil: 'பழுது நீக்கும் ப்ரோ', english: 'Fix-It Pro' } },
+    { level: 9, minXp: 2280, badge: '📐', band: 'PRO', planReq: 'pro', color: '#1A5A8F', unlock: { tanglish: 'Load & balance test tasks', tamil: 'எடை & சமநிலை சோதனை', english: 'Load & balance test tasks' }, title: { tanglish: 'Smart Builder', tamil: 'ஸ்மார்ட் பில்டர்', english: 'Smart Builder' } },
+    { level: 10, minXp: 2820, badge: '🌍', band: 'PRO', planReq: 'pro', color: '#155080', unlock: { tanglish: '1.5× XP Street Hero boost', tamil: '1.5× XP தெரு நாயகன் ஊக்கம்', english: '1.5× XP Street Hero boost' }, title: { tanglish: 'Street Hero', tamil: 'தெரு நாயகன்', english: 'Street Hero' } },
+    { level: 11, minXp: 3420, badge: '🧪', band: 'PRO', planReq: 'pro', color: '#1E88B5', unlock: { tanglish: '2-in-1 modular hacks & swaps', tamil: 'இரட்டை பயன் மாற்று யோசனை', english: '2-in-1 modular hacks & swaps' }, title: { tanglish: 'Design Hacker', tamil: 'டிசைன் ஹேக்கர்', english: 'Design Hacker' } },
+    { level: 12, minXp: 4080, badge: '⚡', band: 'PRO MAX', planReq: 'pro', color: '#0F6B94', unlock: { tanglish: 'Pro badge + Auction priority', tamil: 'ப்ரோ பேட்ஜ் + ஏல முன்னுரிமை', english: 'Pro badge + Auction priority' }, title: { tanglish: 'Pro Maker', tamil: 'ப்ரோ கைவினைஞர்', english: 'Pro Maker' } },
+
+    // Band 3: MASTER & SELLER (Lv.13–Lv.19) — ₹199/mo (up to 60% Eco Discount)
+    { level: 13, minXp: 4820, badge: '🏷️', band: 'MASTER', planReq: 'master', color: '#E09119', unlock: { tanglish: 'FOR SALE Selling Tag unlocked', tamil: 'விற்பனை டேக் திறந்தது', english: 'FOR SALE Selling Tag unlocked' }, title: { tanglish: 'Eco Artisan', tamil: 'பசுமை கலைஞர்', english: 'Eco Artisan' } },
+    { level: 14, minXp: 5640, badge: '🧰', band: 'MASTER', planReq: 'master', color: '#D48212', unlock: { tanglish: 'Tier 3 Mega Vision previews', tamil: 'நிலை 3 மெகா திட்டங்கள்', english: 'Tier 3 Mega Vision previews' }, title: { tanglish: 'Workshop Lead', tamil: 'பட்டறை தலைவர்', english: 'Workshop Lead' } },
+    { level: 15, minXp: 6540, badge: '⚙️', band: 'MASTER', planReq: 'master', color: '#C8730B', unlock: { tanglish: 'CO₂ & ₹ savings ROI calculator', tamil: 'பசுமை சேமிப்பு & ROI கணக்கு', english: 'CO₂ & ₹ savings ROI calculator' }, title: { tanglish: 'Green Engineer', tamil: 'பசுமை பொறியாளர்', english: 'Green Engineer' } },
+    { level: 16, minXp: 7520, badge: '🎓', band: 'MASTER', planReq: 'master', color: '#D9533D', unlock: { tanglish: 'Mentor tips in comments', tamil: 'வழிகாட்டுதல் குறிப்புகள்', english: 'Mentor tips in comments' }, title: { tanglish: 'Upcycle Mentor', tamil: 'மறுசுழற்சி வழிகாட்டி', english: 'Upcycle Mentor' } },
+    { level: 17, minXp: 8580, badge: '🏙️', band: 'MASTER', planReq: 'master', color: '#C9442F', unlock: { tanglish: 'Building & rooftop plans', tamil: 'கட்டிட & மாடி திட்டங்கள்', english: 'Building & rooftop plans' }, title: { tanglish: 'City Renovator', tamil: 'நகர புதுப்பிப்பாளர்', english: 'City Renovator' } },
+    { level: 18, minXp: 9720, badge: '🏗️', band: 'MASTER', planReq: 'master', color: '#B83724', unlock: { tanglish: '2.2× XP Architect multiplier', tamil: '2.2× XP திட்டமிடலாளர் ஊக்கம்', english: '2.2× XP Architect multiplier' }, title: { tanglish: 'Eco Architect', tamil: 'பசுமை கட்டிடக்கலைஞர்', english: 'Eco Architect' } },
+    { level: 19, minXp: 10940, badge: '🔬', band: 'MASTER', planReq: 'master', color: '#9C4BC9', unlock: { tanglish: 'QA safety certification tasks', tamil: 'தர பாதுகாப்பு சான்றிதழ் பணி', english: 'QA safety certification tasks' }, title: { tanglish: 'Master Maker', tamil: 'மாஸ்டர் கைவினைஞர்', english: 'Master Maker' } },
+
+    // Band 4: GRAND MASTER ELITE (Lv.20–Lv.25) — Included in Master & Seller
+    { level: 20, minXp: 12260, badge: '🧭', band: 'ELITE', planReq: 'master', color: '#8A3DB8', unlock: { tanglish: '30-day pilot blueprint kit', tamil: '30-நாள் சோதனை திட்ட கிட்', english: '30-day pilot blueprint kit' }, title: { tanglish: 'Eco Strategist', tamil: 'பசுமை திட்டமிடலாளர்', english: 'Eco Strategist' } },
+    { level: 21, minXp: 13680, badge: '🛡️', band: 'ELITE', planReq: 'master', color: '#7931A6', unlock: { tanglish: 'Featured Login Showcase priority', tamil: 'முகப்பு காட்சி முன்னுரிமை', english: 'Login Showcase priority' }, title: { tanglish: 'Zero-Waste Chief', tamil: 'ஜீரோ-வேஸ்ட் தலைவர்', english: 'Zero-Waste Chief' } },
+    { level: 22, minXp: 15200, badge: '🏅', band: 'ELITE', planReq: 'master', color: '#6A2794', unlock: { tanglish: 'Community clean-up lead tag', tamil: 'சமூக தூய்மை தலைவர் டேக்', english: 'Community clean-up lead tag' }, title: { tanglish: 'Clean-City Icon', tamil: 'தூய்மை நகர அடையாளம்', english: 'Clean-City Icon' } },
+    { level: 23, minXp: 16840, badge: '🌏', band: 'LEGEND', planReq: 'master', color: '#B87209', unlock: { tanglish: 'Macro space redesign suite', tamil: 'பெரிய இட மறுவடிவமைப்பு', english: 'Macro space redesign suite' }, title: { tanglish: 'Planet Builder', tamil: 'பூமி பில்டர்', english: 'Planet Builder' } },
+    { level: 24, minXp: 18600, badge: '💎', band: 'LEGEND', planReq: 'master', color: '#A66405', unlock: { tanglish: 'Verified Seller Trust Halo', tamil: 'நம்பகமான விற்பனையாளர் ஒளிவட்டம்', english: 'Verified Seller Trust Halo' }, title: { tanglish: 'Earth Legend', tamil: 'பூமி சாதனையாளர்', english: 'Earth Legend' } },
+    { level: 25, minXp: 20500, badge: '👑', band: 'GRAND MASTER', planReq: 'master', color: '#945602', unlock: { tanglish: 'All 25 Levels + Hall of Fame', tamil: 'அனைத்து 25 நிலை + புகழ் கூடம்', english: 'All 25 Levels + Hall of Fame' }, title: { tanglish: 'Grand Master', tamil: 'கிராண்ட் மாஸ்டர்', english: 'Grand Master' } }
   ];
 
-  // Blueprint tier challenge curve: Beginner -> Intermediate -> Master
+  // Blueprint tier challenge curve: Beginner (Lv.1–5 Free) -> Pro (Lv.6–12) -> Master (Lv.13–25)
   const TIER_PROGRESSION = [
     {
       tier: 0,
-      band: 'BEGINNER',
+      band: 'FREE • LV.1–5',
       stars: '⭐',
       minLevel: 1,
       xpMult: 1.0,
       stepXp: 15,
       completeXp: 50,
       color: '#1F7A54',
-      label: { tanglish: 'Beginner', tamil: 'ஆரம்பம்', english: 'Beginner' },
+      label: { tanglish: 'Beginner (Free Lv.1–5)', tamil: 'ஆரம்பம் (இலவசம் Lv.1–5)', english: 'Beginner (Free Lv.1–5)' },
       reqs: {
         tanglish: ['Clean cut & safe edges', 'Follow all steps neatly', '1 quick finish photo'],
         tamil: ['சுத்தமான வெட்டு & பாதுகாப்பான விளிம்பு', 'எல்லா படிகளையும் ஒழுங்கா செய்யுங்க', '1 முடிவு போட்டோ'],
@@ -35,14 +59,14 @@ window.SG_GAME = (function () {
     },
     {
       tier: 1,
-      band: 'INTERMEDIATE',
+      band: 'PRO • LV.6–12',
       stars: '⭐⭐⭐',
-      minLevel: 3,
+      minLevel: 6,
       xpMult: 1.5,
       stepXp: 25,
       completeXp: 90,
       color: '#2B7BB9',
-      label: { tanglish: 'Intermediate', tamil: 'இடைநிலை', english: 'Intermediate' },
+      label: { tanglish: 'Pro Maker (Lv.6–12)', tamil: 'ப்ரோ நிலை (Lv.6–12)', english: 'Pro Maker (Lv.6–12)' },
       reqs: {
         tanglish: ['Exact ±2 mm measure check', 'Use 1 smart material swap', 'Run Action Timer challenge', 'Wobble / balance test'],
         tamil: ['±2 மிமீ துல்லிய அளவு செக்', '1 மாற்று பொருள் பயன்பாடு', 'டைமர் சவாலில் முடி', 'ஆடாமல் இருக்கா என சோதனை'],
@@ -51,18 +75,18 @@ window.SG_GAME = (function () {
     },
     {
       tier: 2,
-      band: 'MASTER',
+      band: 'MASTER • LV.13–25',
       stars: '⭐⭐⭐⭐⭐',
-      minLevel: 6,
+      minLevel: 13,
       xpMult: 2.2,
       stepXp: 35,
       completeXp: 150,
       color: '#C87F0B',
-      label: { tanglish: 'Advanced / Master', tamil: 'மாஸ்டர் நிலை', english: 'Advanced / Master' },
+      label: { tanglish: 'Master & Seller (Lv.13–25)', tamil: 'மாஸ்டர் நிலை (Lv.13–25)', english: 'Master & Seller (Lv.13–25)' },
       reqs: {
-        tanglish: ['Compare all 3 tiers & justify pick', 'Verify load, safety & drainage', 'Estimate Cost + CO₂ payback', 'Design 30-day pilot / modular set', 'Share result with community'],
-        tamil: ['3 நிலைகளையும் ஒப்பிட்டு தேர்வு', 'பாதுகாப்பு & எடை உறுதி ஆய்வு', 'செலவு + பசுமை சேமிப்பு கணக்கு', '30 நாள் சோதனை திட்டம்', 'சமூகத்தில் பகிர்வு'],
-        english: ['Compare all 3 tiers & pick best', 'Pass load, safety & edge QA', 'Calculate Cost + CO₂ payback', 'Plan 30-day pilot / modular set', 'Share build to Community Feed']
+        tanglish: ['Compare all 3 tiers & justify pick', 'Verify load, safety & drainage', 'Estimate Cost + CO₂ payback', 'Design 30-day pilot / modular set', 'List 4-angle post on Marketplace'],
+        tamil: ['3 நிலைகளையும் ஒப்பிட்டு தேர்வு', 'பாதுகாப்பு & எடை உறுதி ஆய்வு', 'செலவு + பசுமை சேமிப்பு கணக்கு', '30 நாள் சோதனை திட்டம்', '4-கோண போஸ்ட் சந்தையில் பகிர்வு'],
+        english: ['Compare all 3 tiers & pick best', 'Pass load, safety & edge QA', 'Calculate Cost + CO₂ payback', 'Plan 30-day pilot / modular set', 'Publish 4-angle post on Market']
       }
     }
   ];
@@ -100,7 +124,12 @@ window.SG_GAME = (function () {
     }
   };
 
-  const SKILL_THRESHOLDS = [0, 80, 220, 450, 820, 1400, 2200, 3400];
+  const SKILL_THRESHOLDS = [
+    0, 60, 140, 240, 360,
+    520, 700, 910, 1150, 1420, 1720, 2050,
+    2420, 2830, 3280, 3770, 4300, 4870, 5480,
+    6140, 6850, 7610, 8430, 9310, 10250
+  ];
 
   const MASCOT_QUOTES = {
     tanglish: [

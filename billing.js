@@ -16,17 +16,17 @@ window.SG_BILLING = (function () {
       monthlyInr: 0,
       yearlyInr: 0,
       maxTier: 0,
-      maxLevelLabel: 'Lv.1 – Lv.2',
+      maxLevelLabel: 'Lv.1 – Lv.5 (Sign In Req)',
       canSell: false,
       canVoiceCoach: false,
       canBidAuction: false,
       canExport: true,
       features: [
-        'Quick Flip reuse ideas (30+ items)',
-        'Camera scan + real AI identification',
-        'Live Step Audit (Beginner level)',
-        'Street Clean-Up Live + Weekly Auction Viewer',
-        'Hash-chained Audit Log & Safety'
+        'Quick Flip crafts (30+ items) — Login required',
+        'Primary rear camera scan + real AI ID',
+        'Live Step Audit (Lv.1–Lv.5 tasks)',
+        'Browse 4-Angle Market, Like, Comment & Buy/Reserve',
+        'Street Clean-Up Live + Weekly Auction Viewer'
       ]
     },
     {
@@ -37,16 +37,16 @@ window.SG_BILLING = (function () {
       monthlyInr: 99,
       yearlyInr: 949,
       maxTier: 1,
-      maxLevelLabel: 'Lv.1 – Lv.5',
+      maxLevelLabel: 'Lv.1 – Lv.12',
       canSell: false,
       canVoiceCoach: true,
       canBidAuction: true,
       canExport: true,
       features: [
-        'Everything in Beginner Free',
+        'Everything in Beginner Free (Login required)',
         '🎙️ Real-Time 2-Way Voice Coach (Hands-Free)',
         '🔨 Weekly Auction Bidding Access',
-        'Unlocks Tier 2: Smart Upgrade (±2 mm)',
+        'Unlocks Tier 2: Pro Maker tasks (Lv.6–Lv.12)',
         '1.5× XP & Skill Level multiplier'
       ]
     },
@@ -58,16 +58,16 @@ window.SG_BILLING = (function () {
       monthlyInr: 199,
       yearlyInr: 1899,
       maxTier: 2,
-      maxLevelLabel: 'Lv.1 – Lv.8 (All)',
+      maxLevelLabel: 'Lv.1 – Lv.25 (All)',
       canSell: true,
       canVoiceCoach: true,
       canBidAuction: true,
       canExport: true,
       features: [
-        'Everything in Pro Maker',
+        'Everything in Pro Maker (Login required)',
         '🏷️ Sell Items in 4-Angle Marketplace',
         '🔨 Weekly Auction Bidding & Priority',
-        'Unlocks Tier 3: Mega Vision & Master Lab',
+        'Unlocks Tier 3: Master & Elite Lab (Lv.13–Lv.25)',
         '2.2× XP + 30-day pilot & ROI briefs'
       ]
     }

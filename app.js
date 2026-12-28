@@ -16,6 +16,8 @@
   const BL = window.SG_BILLING;
   const VC = window.SG_VOICE;
   const MK = window.SG_MARKET;
+  const SC = window.SG_SHOWCASE;
+  const SH = window.SG_SHIELD;
 
   const state = {
     lang: 'tanglish',
@@ -320,9 +322,20 @@
   }
 
   function switchView(name) {
+    const loggedIn = Boolean(AU && AU.isLoggedIn());
+    if (!loggedIn && name !== 'market') {
+      showToast('🔐 Please sign in (Free or Paid) to unlock Scan, Tasks & Live!');
+      if (typeof syncAuthGate === 'function') syncAuthGate(false);
+      return;
+    }
     state.view = name;
     document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
-    const targetId = name === 'home' ? 'viewHome' : name === 'result' ? 'viewResult' : name === 'social' ? 'viewSocial' : name === 'saved' ? 'viewSaved' : 'viewRoadmap';
+    const targetId = name === 'home' ? 'viewHome'
+      : name === 'result' ? 'viewResult'
+      : name === 'social' ? 'viewSocial'
+      : name === 'market' ? 'viewMarket'
+      : name === 'saved' ? 'viewSaved'
+      : 'viewRoadmap';
     $(targetId).classList.add('active');
 
     document.querySelectorAll('.nav-tab, .bnav-btn').forEach((btn) => {
@@ -1194,11 +1207,69 @@
     }
   }
 
-  async function requestCameraStream(facingMode) {
+  let currentCamZoom = 1;
+
+  function applyCameraZoom(zoomVal) {
+    const z = Math.max(1, Math.min(3, Math.round(Number(zoomVal || 1) * 10) / 10));
+    currentCamZoom = z;
+    const vid = $('cameraVideo');
+    const slider = $('camZoomSlider');
+    if (slider) slider.value = String(z);
+    document.querySelectorAll('.cam-zoom-pill').forEach((p) => {
+      p.classList.toggle('active', Math.abs(Number(p.dataset.camZoom) - z) < 0.08);
+    });
+
+    // Try native hardware optical/digital zoom on primary lens first; otherwise CSS scale VIDEO ONLY
+    let appliedHardware = false;
+    if (state.cameraStream) {
+      const track = state.cameraStream.getVideoTracks()[0];
+      if (track && typeof track.getCapabilities === 'function' && typeof track.applyConstraints === 'function') {
+        try {
+          const caps = track.getCapabilities();
+          if (caps && caps.zoom) {
+            const hw = Math.max(caps.zoom.min, Math.min(caps.zoom.max, z));
+            track.applyConstraints({ advanced: [{ zoom: hw }] }).catch(() => {});
+            appliedHardware = true;
+          }
+        } catch (_) {}
+      }
+    }
+    if (vid) {
+      vid.style.transform = appliedHardware ? 'scale(1)' : `scale(${z})`;
+    }
+  }
+
+  async function requestCameraStream() {
     const isPortrait = window.innerHeight >= window.innerWidth;
+    const resW = isPortrait ? 1080 : 1280;
+    const resH = isPortrait ? 1280 : 720;
+
+    // Step 1: Prefer explicit primary back/rear camera label when available (skip front/ultra-wide/macro)
+    try {
+      if (navigator.mediaDevices.enumerateDevices) {
+        const devs = await navigator.mediaDevices.enumerateDevices();
+        const vids = devs.filter((d) => d.kind === 'videoinput');
+        const rearCandidates = vids.filter((d) => {
+          const lbl = (d.label || '').toLowerCase();
+          return lbl && !/front|user|selfie/.test(lbl) && (/back|rear|environment|main|camera 0/.test(lbl));
+        });
+        const primaryRear = rearCandidates.find((d) => !/ultra|wide|macro|tele|depth/.test((d.label || '').toLowerCase()))
+          || rearCandidates[0];
+        if (primaryRear && primaryRear.deviceId) {
+          return await navigator.mediaDevices.getUserMedia({
+            video: { deviceId: { exact: primaryRear.deviceId }, width: { ideal: resW }, height: { ideal: resH } },
+            audio: false
+          });
+        }
+      }
+    } catch (_) {}
+
+    // Step 2: Strict rear environment lens first, then ideal fallback (never default to selfie if rear exists)
     const attempts = [
-      { video: { facingMode: { ideal: facingMode }, width: { ideal: isPortrait ? 1080 : 1280 }, height: { ideal: isPortrait ? 1280 : 720 } }, audio: false },
-      { video: { facingMode: { ideal: facingMode } }, audio: false },
+      { video: { facingMode: { exact: 'environment' }, width: { ideal: resW }, height: { ideal: resH } }, audio: false },
+      { video: { facingMode: { exact: 'environment' } }, audio: false },
+      { video: { facingMode: { ideal: 'environment' }, width: { ideal: resW }, height: { ideal: resH } }, audio: false },
+      { video: { facingMode: { ideal: 'environment' } }, audio: false },
       { video: true, audio: false }
     ];
     let lastErr = null;
@@ -1207,7 +1278,6 @@
         return await navigator.mediaDevices.getUserMedia(constraints);
       } catch (err) {
         lastErr = err;
-        // Don't keep retrying if user explicitly denied permission!
         if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) break;
       }
     }
@@ -1335,6 +1405,9 @@
       state.cameraStream = null;
     }
     $('cameraVideo').srcObject = null;
+    if ($('cameraVideo')) $('cameraVideo').style.transform = 'scale(1)';
+    currentCamZoom = 1;
+    if ($('camZoomSlider')) $('camZoomSlider').value = '1';
     if (unlockAndExit) {
       setCameraScrollLock(false);
       exitElementFullscreen();
@@ -1349,9 +1422,41 @@
   });
   $('closeCameraBtn').addEventListener('click', () => { stopCamera(true); $('cameraModal').hidden = true; });
   $('flipCameraBtn').addEventListener('click', () => {
-    state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
-    startCamera();
+    G.playSfx('pop');
+    showToast('📷 Primary Rear Camera locked for accurate scale & AI scans!');
   });
+  // Video-Only Zoom Controls (buttons & UI options NEVER zoom!)
+  document.querySelectorAll('.cam-zoom-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      G.playSfx('pop');
+      applyCameraZoom(Number(btn.dataset.camZoom || 1));
+    });
+  });
+  if ($('camZoomSlider')) {
+    $('camZoomSlider').addEventListener('input', (e) => {
+      applyCameraZoom(Number(e.target.value || 1));
+    });
+  }
+  const camStage = document.querySelector('#cameraModal .fs-video-stage');
+  if (camStage) {
+    let pinchStartDist = 0;
+    let pinchStartZoom = 1;
+    const touchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    camStage.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        pinchStartDist = touchDist(e.touches[0], e.touches[1]);
+        pinchStartZoom = currentCamZoom;
+      }
+    }, { passive: true });
+    camStage.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && pinchStartDist > 10) {
+        e.preventDefault();
+        const ratio = touchDist(e.touches[0], e.touches[1]) / pinchStartDist;
+        applyCameraZoom(pinchStartZoom * ratio);
+      }
+    }, { passive: false });
+    camStage.addEventListener('touchend', () => { pinchStartDist = 0; }, { passive: true });
+  }
   if ($('camFitToggleBtn')) {
     $('camFitToggleBtn').addEventListener('click', () => {
       const vid = $('cameraVideo');
@@ -1737,6 +1842,57 @@
         openCongratsModal(steps.length, tm.completeXp);
       }, 950);
     }
+  }
+
+  function syncVoiceCoachBtn() {
+    const btn = $('guideVoiceBtn');
+    const strip = $('voiceHudStrip');
+    if (!btn) return;
+    const allowed = Boolean(BL && BL.canUseVoiceCoach());
+    const active = Boolean(VC && VC.isActive());
+    btn.classList.toggle('active', active);
+    btn.classList.toggle('locked', !allowed);
+    btn.textContent = !allowed ? '🔒 Voice' : (active ? '🎙️ Listening' : '🎙️ Voice');
+    if (strip) strip.hidden = !(allowed && active);
+  }
+
+  if ($('guideVoiceBtn')) {
+    $('guideVoiceBtn').addEventListener('click', () => {
+      if (!BL || !BL.canUseVoiceCoach()) {
+        G.playSfx('roast');
+        if (AU) AU.logEvent('VOICE_PAYWALL', 'BILLING', 'Tapped Voice Coach on Free plan');
+        openPlansModal('voice_gate');
+        showToast('🎙️ Real-Time 2-Way Voice Coach is for Pro & Master subscribers!');
+        return;
+      }
+      if (!VC) return;
+      if (VC.isActive()) {
+        VC.stop();
+        syncVoiceCoachBtn();
+        showToast('🎙️ Voice Coach paused.');
+      } else {
+        VC.setLang(state.lang);
+        VC.start({
+          onState: (st) => {
+            if ($('voiceWaves')) $('voiceWaves').classList.toggle('speaking', st === 'speaking' || st === 'listening');
+          },
+          onTranscript: (txt) => {
+            if ($('voiceHudText')) $('voiceHudText').textContent = `Heard: "${txt}"`;
+          },
+          onCommand: (cmd) => {
+            if (AU) AU.logEvent('VOICE_CMD', 'VOICE', `Voice command: ${cmd}`);
+            if (cmd === 'next' && $('guideNextBtn') && !$('guideNextBtn').classList.contains('guide-next-locked')) $('guideNextBtn').click();
+            else if (cmd === 'prev' && $('guidePrevBtn')) $('guidePrevBtn').click();
+            else if (cmd === 'audit' && $('guideVerifyBtn')) $('guideVerifyBtn').click();
+            else if (cmd === 'stop') { VC.stop(); syncVoiceCoachBtn(); }
+            else if (cmd === 'repeat' && $('guideStepText')) VC.speak($('guideStepText').textContent, state.lang);
+          }
+        });
+        if (AU) AU.logEvent('VOICE_COACH_START', 'VOICE', 'Started paid 2-way voice guidance');
+        syncVoiceCoachBtn();
+        if ($('guideStepText')) VC.speak($('guideStepText').textContent, state.lang);
+      }
+    });
   }
 
   async function openGuideModal() {
@@ -2706,7 +2862,7 @@
     if (user && sess) {
       $('authUserName').textContent = `👤 ${user.name}`;
       $('authUserEmail').textContent = user.email;
-      $('authUserPlan').textContent = 'Plan: Beginner Free (Lv.1–Lv.2 Always Free)';
+      $('authUserPlan').textContent = 'Plan: Beginner Free (Lv.1–Lv.5 Always Free)';
       const hrsLeft = Math.max(1, Math.round((sess.expiresAt - Date.now()) / 3600000));
       $('authSessionExp').textContent = `Session active • expires in ~${hrsLeft}h`;
     }
@@ -2748,6 +2904,7 @@
       $('authModal').hidden = true;
       syncAuthHeader();
       renderAccountAuditPanel();
+      if (typeof syncAuthGate === 'function') syncAuthGate(false);
       showToast(`👋 Welcome back, ${res.user.name}!`);
     });
   }
@@ -2773,7 +2930,8 @@
       $('authModal').hidden = true;
       syncAuthHeader();
       renderAccountAuditPanel();
-      showToast(`🎉 Account ready, ${res.user.name}! Beginner Lv.1–Lv.2 is Free!`);
+      if (typeof syncAuthGate === 'function') syncAuthGate(false);
+      showToast(`🎉 Account ready, ${res.user.name}! Beginner Lv.1–Lv.5 is Free!`);
     });
   }
 
@@ -2784,6 +2942,7 @@
       $('authModal').hidden = true;
       syncAuthHeader();
       renderAccountAuditPanel();
+      if (typeof syncAuthGate === 'function') syncAuthGate(true);
       G.playSfx('pop');
       showToast('🚪 Signed out securely.');
     });
@@ -2988,10 +3147,13 @@
   function renderAngleVisual(angleObj) {
     if (!angleObj) return MK.makeAngleCardSvg('No Photo', 'Angle not uploaded', '#58635C');
     if (typeof angleObj === 'string' && angleObj.startsWith('data:image')) {
-      return `<img src="${angleObj}" alt="Creation angle" />`;
+      return `<img src="${angleObj}" alt="Creation angle" draggable="false" />`;
     }
     if (angleObj.dataUrl) {
-      return `<img src="${angleObj.dataUrl}" alt="${angleObj.label || 'Angle'}" />`;
+      return `<img src="${angleObj.dataUrl}" alt="${angleObj.label || 'Angle'}" draggable="false" />`;
+    }
+    if (angleObj.photoUrl) {
+      return `<img src="${angleObj.photoUrl}" alt="${angleObj.label || 'Angle'}" draggable="false" />`;
     }
     return MK.makeAngleCardSvg(angleObj.label || 'Angle', angleObj.note || '', angleObj.color || '#1F7A54');
   }
@@ -3118,8 +3280,17 @@
       });
     });
 
+    function requireLoginForMarket(actionLabel) {
+      if (AU && AU.isLoggedIn()) return true;
+      G.playSfx('roast');
+      showToast(`🔐 Sign in (Free or Paid) required to ${actionLabel}!`);
+      if (typeof syncAuthGate === 'function') syncAuthGate(false);
+      return false;
+    }
+
     $('marketGrid').querySelectorAll('[data-mkt-like]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (!requireLoginForMarket('like posts')) return;
         const res = MK.toggleLike(btn.dataset.mktLike);
         G.playSfx('pop');
         if (res.liked) grantXp(5, 'comedy', btn);
@@ -3129,6 +3300,7 @@
 
     $('marketGrid').querySelectorAll('[data-mkt-share]').forEach((btn) => {
       btn.addEventListener('click', async () => {
+        if (!requireLoginForMarket('share posts')) return;
         const pid = btn.dataset.mktShare;
         MK.recordShare(pid);
         const post = MK.getPosts('all').find((x) => x.id === pid);
@@ -3145,6 +3317,7 @@
 
     $('marketGrid').querySelectorAll('[data-mkt-buy]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (!requireLoginForMarket('buy / reserve items')) return;
         const user = AU ? AU.getCurrentUser() : null;
         const ord = MK.reserveItem(btn.dataset.mktBuy, user ? user.name : 'Guest');
         if (ord) {
@@ -3159,6 +3332,7 @@
     $('marketGrid').querySelectorAll('[data-mkt-comment]').forEach((form) => {
       form.addEventListener('submit', (e) => {
         e.preventDefault();
+        if (!requireLoginForMarket('comment on posts')) return;
         const inp = form.querySelector('input');
         const txt = inp.value.trim();
         if (!txt) return;
@@ -3183,6 +3357,12 @@
   if ($('auctionBidForm')) {
     $('auctionBidForm').addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!AU || !AU.isLoggedIn()) {
+        G.playSfx('roast');
+        showToast('🔐 Sign in required to bid in the Weekly Auction!');
+        if (typeof syncAuthGate === 'function') syncAuthGate(false);
+        return;
+      }
       if (!BL || !BL.canBidAuction()) {
         G.playSfx('roast');
         if (AU) AU.logEvent('PAYWALL_VIEW', 'BILLING', 'Tapped Weekly Auction Bid on Free plan');
@@ -3221,7 +3401,18 @@
     });
   }
 
-  if ($('openMarketPostBtn')) $('openMarketPostBtn').addEventListener('click', () => { resetMarketComposer(); $('marketPostModal').hidden = false; });
+  if ($('openMarketPostBtn')) {
+    $('openMarketPostBtn').addEventListener('click', () => {
+      if (!AU || !AU.isLoggedIn()) {
+        G.playSfx('roast');
+        showToast('🔐 Sign in required to sell or publish 4-angle posts!');
+        if (typeof syncAuthGate === 'function') syncAuthGate(false);
+        return;
+      }
+      resetMarketComposer();
+      $('marketPostModal').hidden = false;
+    });
+  }
   if ($('closeMarketPostBtn')) $('closeMarketPostBtn').addEventListener('click', () => { $('marketPostModal').hidden = true; });
   if ($('cancelMarketPostBtn')) $('cancelMarketPostBtn').addEventListener('click', () => { $('marketPostModal').hidden = true; });
 
@@ -3312,8 +3503,265 @@
     });
   }
 
+  // ========================================================
+  // v17: First-Page Trending Showcase Login Gate & Screen Protection Shield
+  // ========================================================
+  let gateTimer = null;
+  let gateTickElapsed = 0;
+  let gatePaused = false;
+  const GATE_TICK_MS = 250;
+
+  function renderLoginGate(payload) {
+    if (!SC || !$('loginGateScreen')) return;
+    const data = payload || SC.getCurrent();
+    const { item, meta } = data;
+    const sched = (meta && meta.schedule) || SC.getScheduleInfo();
+    if ($('gateSchedulePill')) $('gateSchedulePill').textContent = `${sched.badge} ${sched.label}`;
+    if ($('gateSlotTimer')) $('gateSlotTimer').textContent = `Next slot in ${sched.nextLabel}`;
+    if ($('gateCyclePill')) $('gateCyclePill').textContent = `Cycle #${meta.cycle} • ${meta.index}/${meta.total}`;
+
+    if (!item) return;
+    if ($('gateRankBadge')) {
+      $('gateRankBadge').textContent = meta.rank === 1
+        ? '🔥 #1 MOST LIKED & SHARED'
+        : `⭐ #${meta.rank} TRENDING • TOP PICK`;
+    }
+    if ($('gateHeroImg')) {
+      $('gateHeroImg').src = item.photoUrl;
+      $('gateHeroImg').alt = item.title;
+    }
+    if ($('gateSaleTag')) {
+      if (item.isAuction) {
+        $('gateSaleTag').textContent = `🔨 LIVE AUCTION • ₹${Number(item.priceInr).toLocaleString('en-IN')}`;
+      } else if (item.forSale) {
+        $('gateSaleTag').textContent = `🏷️ FOR SALE • ₹${Number(item.priceInr).toLocaleString('en-IN')}`;
+      } else {
+        $('gateSaleTag').textContent = '✨ COMMUNITY SHOWCASE';
+      }
+    }
+    if ($('gateGradeTag')) $('gateGradeTag').textContent = `⭐ ${item.grade} (${item.qualityScore}/100)`;
+    if ($('gateItemTitle')) $('gateItemTitle').textContent = `${item.emoji} ${item.title}`;
+    if ($('gateItemMeta')) $('gateItemMeta').textContent = `By ${item.seller} • 📍 ${item.area} • ${item.angleCount}-Angle Verified`;
+    if ($('gateLikesChip')) $('gateLikesChip').textContent = `❤️ ${item.likes} Likes`;
+    if ($('gateSharesChip')) $('gateSharesChip').textContent = `📤 ${item.shares} Shares`;
+    if ($('gateConditionChip')) {
+      $('gateConditionChip').textContent = item.isAuction ? '⏰ Sunday 8 PM IST' : (item.forSale ? '⚡ Selling Fast' : '💡 DIY Idea');
+    }
+    if ($('gateItemDesc')) $('gateItemDesc').textContent = item.desc;
+
+    if ($('gateUpNextRow')) {
+      const nextList = meta.upNext || [];
+      $('gateUpNextRow').innerHTML = nextList.length
+        ? nextList.map((n) => `
+          <div class="gate-mini-card" title="${n.title}">
+            <img src="${n.photoUrl}" alt="${n.title}" draggable="false" />
+            <div class="gate-mini-body">
+              <strong>${n.title}</strong>
+              <span>${n.isAuction ? `Bid ₹${n.priceInr}` : (n.forSale ? `₹${n.priceInr} • ❤️${n.likes}` : `❤️${n.likes} • 📤${n.shares}`)}</span>
+            </div>
+          </div>
+        `).join('')
+        : '<p style="font-size:0.74rem;color:var(--text-muted);margin:0">Cycle complete! Next tap reshuffles fresh picks.</p>';
+    }
+  }
+
+  function resetGateProgress() {
+    gateTickElapsed = 0;
+    if ($('gateProgressBar')) $('gateProgressBar').style.width = '0%';
+  }
+
+  function stopShowcaseTimer() {
+    if (gateTimer) {
+      clearInterval(gateTimer);
+      gateTimer = null;
+    }
+  }
+
+  function startShowcaseTimer() {
+    stopShowcaseTimer();
+    if (!SC || !document.body.classList.contains('auth-locked')) return;
+    resetGateProgress();
+    const rotateMs = SC.ROTATE_MS || 6000;
+    gateTimer = setInterval(() => {
+      if (gatePaused || document.hidden || !document.body.classList.contains('auth-locked')) return;
+      gateTickElapsed += GATE_TICK_MS;
+      const pct = Math.min(100, (gateTickElapsed / rotateMs) * 100);
+      if ($('gateProgressBar')) $('gateProgressBar').style.width = `${pct}%`;
+      if (gateTickElapsed >= rotateMs) {
+        resetGateProgress();
+        renderLoginGate(SC.next());
+      }
+    }, GATE_TICK_MS);
+  }
+
+  function enterVisitorMarket() {
+    state.visitorMode = true;
+    stopShowcaseTimer();
+    document.body.classList.remove('auth-locked');
+    document.body.classList.add('visitor-mode');
+    if ($('loginGateScreen')) $('loginGateScreen').hidden = true;
+    if ($('visitorMarketBanner')) $('visitorMarketBanner').hidden = false;
+    switchView('market');
+    if (SH) SH.updateWatermark();
+    G.playSfx('pop');
+    showToast('👀 Visitor Read-Only Mode — Sign in to Buy, Sell or Bid!');
+  }
+
+  function syncAuthGate(advanceFresh = false) {
+    const loggedIn = Boolean(AU && AU.isLoggedIn());
+    if (loggedIn) {
+      state.visitorMode = false;
+      document.body.classList.remove('auth-locked', 'visitor-mode');
+      if ($('loginGateScreen')) $('loginGateScreen').hidden = true;
+      if ($('visitorMarketBanner')) $('visitorMarketBanner').hidden = true;
+      stopShowcaseTimer();
+      if (SH) SH.updateWatermark();
+    } else {
+      state.visitorMode = false;
+      document.body.classList.remove('visitor-mode');
+      document.body.classList.add('auth-locked');
+      if ($('loginGateScreen')) $('loginGateScreen').hidden = false;
+      if ($('visitorMarketBanner')) $('visitorMarketBanner').hidden = true;
+      // Close any open in-app modals & halt live camera/voice on logout
+      document.querySelectorAll('.modal-backdrop, .fs-camera-modal').forEach((m) => { m.hidden = true; });
+      if (VC && typeof VC.stop === 'function') { try { VC.stop(); } catch (_) {} }
+      try { stopCamera(true); } catch (_) {}
+      try { stopGuideCamera(true); } catch (_) {}
+      if ($('gateLoginPass')) $('gateLoginPass').value = '';
+      if ($('gateSignupPass')) $('gateSignupPass').value = '';
+      if ($('gateAuthError')) $('gateAuthError').hidden = true;
+      // Reset view to home behind the gate so next login lands cleanly on Home
+      state.view = 'home';
+      document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+      if ($('viewHome')) $('viewHome').classList.add('active');
+      document.querySelectorAll('.nav-tab, .bnav-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.view === 'home');
+      });
+      if (SC) renderLoginGate(advanceFresh ? SC.next() : SC.getCurrent());
+      startShowcaseTimer();
+      if (SH) SH.updateWatermark();
+    }
+  }
+
+  if ($('gateVisitorBtn')) $('gateVisitorBtn').addEventListener('click', enterVisitorMarket);
+  if ($('visitorSignInBtn')) $('visitorSignInBtn').addEventListener('click', () => syncAuthGate(false));
+
+  function switchGateTab(mode) {
+    const isLogin = mode === 'login';
+    if ($('gateTabLogin')) $('gateTabLogin').classList.toggle('active', isLogin);
+    if ($('gateTabSignup')) $('gateTabSignup').classList.toggle('active', !isLogin);
+    if ($('gateLoginForm')) $('gateLoginForm').hidden = !isLogin;
+    if ($('gateSignupForm')) $('gateSignupForm').hidden = isLogin;
+    if ($('gateAuthError')) $('gateAuthError').hidden = true;
+  }
+
+  if ($('gateTabLogin')) $('gateTabLogin').addEventListener('click', () => switchGateTab('login'));
+  if ($('gateTabSignup')) $('gateTabSignup').addEventListener('click', () => switchGateTab('signup'));
+
+  if ($('gateToggleLoginPw')) {
+    $('gateToggleLoginPw').addEventListener('click', () => {
+      const inp = $('gateLoginPass');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
+  }
+  if ($('gateToggleSignupPw')) {
+    $('gateToggleSignupPw').addEventListener('click', () => {
+      const inp = $('gateSignupPass');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
+  }
+
+  if ($('gatePrevBtn')) {
+    $('gatePrevBtn').addEventListener('click', () => {
+      if (!SC) return;
+      G.playSfx('pop');
+      resetGateProgress();
+      renderLoginGate(SC.prev());
+    });
+  }
+  if ($('gateNextBtn')) {
+    $('gateNextBtn').addEventListener('click', () => {
+      if (!SC) return;
+      G.playSfx('pop');
+      resetGateProgress();
+      renderLoginGate(SC.next());
+    });
+  }
+  if ($('gatePauseBtn')) {
+    $('gatePauseBtn').addEventListener('click', () => {
+      gatePaused = !gatePaused;
+      $('gatePauseBtn').textContent = gatePaused ? '▶ Resume' : '⏸ Pause';
+    });
+  }
+
+  if ($('gateLoginForm')) {
+    $('gateLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!AU) return;
+      const res = await AU.signIn({
+        email: $('gateLoginEmail').value,
+        password: $('gateLoginPass').value
+      });
+      if (!res.ok) {
+        G.playSfx('roast');
+        $('gateAuthError').textContent = res.error;
+        $('gateAuthError').hidden = false;
+        return;
+      }
+      G.playSfx('win');
+      $('gateLoginPass').value = '';
+      syncAuthHeader();
+      syncPlansHeader();
+      renderAccountAuditPanel();
+      syncAuthGate(false);
+      showToast(`👋 Welcome back, ${res.user.name}!`);
+    });
+  }
+
+  if ($('gateSignupForm')) {
+    $('gateSignupForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!AU) return;
+      const res = await AU.signUp({
+        name: $('gateSignupName').value,
+        email: $('gateSignupEmail').value,
+        password: $('gateSignupPass').value
+      });
+      if (!res.ok) {
+        G.playSfx('roast');
+        $('gateAuthError').textContent = res.error;
+        $('gateAuthError').hidden = false;
+        return;
+      }
+      G.playSfx('congrats');
+      triggerConfetti(36);
+      $('gateSignupPass').value = '';
+      syncAuthHeader();
+      syncPlansHeader();
+      renderAccountAuditPanel();
+      syncAuthGate(false);
+      showToast(`🎉 Welcome, ${res.user.name}! Beginner Lv.1–Lv.5 is Free!`);
+    });
+  }
+
+  // Init Screen Protection Shield & Watermark on every page
+  if (SH) {
+    SH.init({
+      getWatermarkText: () => {
+        const u = AU ? AU.getCurrentUser() : null;
+        return u ? `SCRAPGENIUS • ${u.email}` : 'SCRAPGENIUS • PROTECTED';
+      },
+      onEvent: (action, detail) => {
+        if (AU && typeof AU.logEvent === 'function') {
+          AU.logEvent(action, 'SECURITY', detail);
+        }
+      }
+    });
+  }
+
   // Init
   syncAuthHeader();
   syncPlansHeader();
   applyI18N();
+  syncAuthGate(false);
 })();
