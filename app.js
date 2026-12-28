@@ -5,14 +5,25 @@
   const STORAGE_KEY = 'scrapgenius_saves_v1';
   const PREFS_KEY = 'scrapgenius_prefs_v1';
   const G = window.SG_GAME;
+  const V = window.SG_VISION;
+  const S = window.SG_SOCIAL;
 
   const state = {
     lang: 'tanglish',
     mode: 'comedy',
     scaleFilter: 'all',
+    feedFilter: 'all',
+    cleanupPhoto: null,
     view: 'home',
     currentItem: null,
     currentPhoto: null,
+    currentGeo: null,
+    refScale: 'auto',
+    peekMax: false,
+    guideStepIdx: 0,
+    guideStream: null,
+    guideLoop: null,
+    camHudLoop: null,
     roastIdx: 0,
     tierIdx: 0,
     checkedSteps: {},
@@ -216,12 +227,13 @@
     renderCatalog();
     if (state.currentItem) renderResult();
     renderSavedView();
+    renderSocialView();
   }
 
   function switchView(name) {
     state.view = name;
     document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
-    const targetId = name === 'home' ? 'viewHome' : name === 'result' ? 'viewResult' : name === 'saved' ? 'viewSaved' : 'viewRoadmap';
+    const targetId = name === 'home' ? 'viewHome' : name === 'result' ? 'viewResult' : name === 'social' ? 'viewSocial' : name === 'saved' ? 'viewSaved' : 'viewRoadmap';
     $(targetId).classList.add('active');
 
     document.querySelectorAll('.nav-tab, .bnav-btn').forEach((btn) => {
@@ -230,6 +242,7 @@
     });
 
     if (name === 'saved') renderSavedView();
+    if (name === 'social') renderSocialView();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -358,6 +371,7 @@
     const skKey = G.skillForScale(item.scale);
     grantXp(item.scale === 'macro' ? 25 : 15, skKey, anchorEl || $('resultSkillReward'), fromSpin ? 'spin' : (item.scale === 'macro' ? 'macro' : null));
     if (fromSpin && item.scale === 'macro') G.progressChallenge('macro');
+    triggerDailyTask('scan', $('resultSkillReward'));
   }
 
   function renderResult() {
@@ -1276,6 +1290,213 @@
       state.tierIdx = Number(btn.dataset.tier);
       resetTimerToTier();
       renderResult();
+    });
+  });
+
+  // Record Daily Task progress (cleanup | scan | cheer) with bonus popups
+  function triggerDailyTask(actionId, anchorEl) {
+    if (!S) return;
+    const res = S.recordDailyAction(actionId);
+    if (res.rewarded > 0) {
+      setTimeout(() => {
+        G.playSfx('win');
+        triggerConfetti(28);
+        showToast(`🎯 Daily Task Done! +${res.rewarded} Bonus XP!`);
+        grantXp(res.rewarded, res.mission.skill, anchorEl || $('dailyBonusBadge'));
+      }, 360);
+    }
+    if (res.grandReward > 0) {
+      setTimeout(() => {
+        G.playSfx('levelup');
+        triggerConfetti(54);
+        showToast(`👑 ALL 3 DAILY TASKS DONE! +${res.grandReward} Champion Bonus XP!`);
+        grantXp(res.grandReward, 'cleanup', $('dailyBonusBadge'));
+      }, 880);
+    }
+    if (state.view === 'social') renderSocialView();
+  }
+
+  function renderSocialView() {
+    if (!S || !$('socialFeedList')) return;
+    const daily = S.getDailyStatus();
+    const doneCount = daily.missions.filter((m) => m.done).length;
+    $('dailyBonusBadge').textContent = daily.allDone ? '👑 3/3 Champion!' : `${doneCount}/3 Done`;
+
+    $('dailyMissionsGrid').innerHTML = daily.missions.map((m) => `
+      <div class="daily-task ${m.done ? 'done' : ''}">
+        <div class="daily-task-top">
+          <span>${m.icon}</span>
+          <span class="daily-reward">${m.done ? '✅ Claimed' : `+${m.reward} XP`}</span>
+        </div>
+        <strong>${pick(m.title)}</strong>
+        <p>${pick(m.desc)}</p>
+        <div class="daily-task-foot">
+          <span>${m.progress}/${m.target}</span>
+          <button class="btn btn-secondary btn-sm" data-daily-go="${m.id}" type="button">${m.done ? 'Done' : (m.id === 'cleanup' ? 'Go Live' : m.id === 'scan' ? 'Scan' : 'Cheer ↓')}</button>
+        </div>
+      </div>
+    `).join('');
+
+    $('dailyMissionsGrid').querySelectorAll('[data-daily-go]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.dailyGo;
+        if (id === 'cleanup') openCleanupModal();
+        else if (id === 'scan') switchView('home');
+        else $('socialFeedList').scrollIntoView({ behavior: 'smooth' });
+      });
+    });
+
+    document.querySelectorAll('.feed-pill').forEach((p) => {
+      p.classList.toggle('active', p.dataset.feed === state.feedFilter);
+    });
+
+    const posts = S.getPosts(state.feedFilter);
+    $('socialFeedList').innerHTML = posts.map((post) => {
+      const postComments = S.getComments(post.id);
+      return `
+        <article class="post-card" data-post-id="${post.id}">
+          <div class="post-head">
+            <span class="post-avatar">${post.avatar || '🌍'}</span>
+            <div class="post-user">
+              <strong>${post.user}</strong>
+              <span>📍 ${post.area} • ${post.time}</span>
+            </div>
+            <span class="${post.live ? 'post-live-tag' : 'post-tag'}">${post.live ? '🔴 LIVE' : post.tag}</span>
+          </div>
+          <h4 class="post-title">${post.emoji || ''} ${pick(post.title)}</h4>
+          <p class="post-caption">${pick(post.caption)}</p>
+          ${post.photo ? `<img class="post-photo" src="${post.photo}" alt="Clean-up proof" />` : ''}
+          <div class="post-actions">
+            ${['👏', '🔥', '🌍'].map((em) => `
+              <button class="cheer-btn ${S.hasCheered(post.id, em) ? 'cheered' : ''}" data-cheer-post="${post.id}" data-cheer-em="${em}" type="button">
+                ${em} <span>${S.getCheerCount(post, em)}</span>
+              </button>
+            `).join('')}
+            <span class="post-xp">+${post.xpEarned || 60} XP</span>
+            ${post.isMine ? `<button class="btn btn-ghost btn-sm" data-del-post="${post.id}" type="button">Delete</button>` : ''}
+          </div>
+          ${postComments.length ? `<div class="post-comments">${postComments.map((c) => `<div class="comment-line"><strong>${c.author}:</strong> ${c.text}</div>`).join('')}</div>` : ''}
+          <form class="comment-form" data-comment-form="${post.id}">
+            <input type="text" placeholder="Say Mass / Respect bro!..." autocomplete="off" />
+            <button class="btn btn-secondary btn-sm" type="submit">Send</button>
+          </form>
+        </article>
+      `;
+    }).join('');
+
+    $('socialFeedList').querySelectorAll('[data-cheer-post]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const res = S.toggleCheer(btn.dataset.cheerPost, btn.dataset.cheerEm);
+        G.playSfx('pop');
+        if (res.added) {
+          grantXp(5, 'cleanup', btn);
+          triggerDailyTask('cheer', btn);
+        }
+        renderSocialView();
+      });
+    });
+
+    $('socialFeedList').querySelectorAll('[data-del-post]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        S.deletePost(btn.dataset.delPost);
+        renderSocialView();
+      });
+    });
+
+    $('socialFeedList').querySelectorAll('[data-comment-form]').forEach((form) => {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = form.querySelector('input');
+        const txt = inp.value.trim();
+        if (!txt) return;
+        S.addComment(form.dataset.commentForm, txt);
+        inp.value = '';
+        G.playSfx('pop');
+        grantXp(5, 'comedy', form);
+        renderSocialView();
+      });
+    });
+
+    // Leaderboard
+    const leaders = S.getLeaderboard(G.getData().score);
+    $('leaderboardList').innerHTML = leaders.map((r) => `
+      <div class="lb-row ${r.isMe ? 'me' : ''}">
+        <span class="lb-rank">${r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : r.rank}</span>
+        <span>${r.avatar}</span>
+        <div class="lb-meta">
+          <strong>${r.name}${r.isMe ? ' (You)' : ''}</strong>
+          <span>${r.area} • ${r.cleanups} clean-ups</span>
+        </div>
+        <strong class="lb-score">${Number(r.score).toLocaleString('en-IN')}</strong>
+      </div>
+    `).join('');
+  }
+
+  function openCleanupModal() {
+    state.cleanupPhoto = null;
+    $('cleanupPreviewImg').hidden = true;
+    $('cleanupPlaceholder').hidden = false;
+    $('cleanupModal').hidden = false;
+  }
+
+  $('openCleanupBtn').addEventListener('click', openCleanupModal);
+  $('openCleanupHeroBtn').addEventListener('click', openCleanupModal);
+  $('closeCleanupBtn').addEventListener('click', () => { $('cleanupModal').hidden = true; });
+  $('cancelCleanupBtn').addEventListener('click', () => { $('cleanupModal').hidden = true; });
+
+  $('cleanupFileInput').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      state.cleanupPhoto = reader.result;
+      $('cleanupPreviewImg').src = reader.result;
+      $('cleanupPreviewImg').hidden = false;
+      $('cleanupPlaceholder').hidden = true;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  });
+
+  document.querySelectorAll('.cleanup-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.cleanup-chip').forEach((c) => c.classList.remove('active'));
+      chip.classList.add('active');
+      $('cleanupCaptionInput').value = chip.dataset.cleanTxt;
+    });
+  });
+
+  $('submitCleanupBtn').addEventListener('click', () => {
+    const title = $('cleanupCaptionInput').value.trim() || 'Put street litter in the dustbin!';
+    const area = $('cleanupAreaInput').value.trim() || 'My Street';
+    const isLive = $('cleanupLiveCheck').checked;
+    S.addPost({
+      type: 'cleanup',
+      user: 'You',
+      area,
+      title,
+      caption: 'Small clean-up action, big street vibe! Keep our neighborhood clean.',
+      emoji: '🗑️',
+      photo: state.cleanupPhoto,
+      xpEarned: 80,
+      live: isLive,
+      tag: 'Street Hero • Verified'
+    });
+    $('cleanupModal').hidden = true;
+    state.feedFilter = 'all';
+    G.playSfx('win');
+    triggerConfetti(42);
+    switchView('social');
+    grantXp(80, 'cleanup', $('openCleanupBtn'));
+    triggerDailyTask('cleanup', $('dailyBonusBadge'));
+    showToast('🌍 Live Street Clean-Up Posted! +80 XP!');
+  });
+
+  document.querySelectorAll('.feed-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      G.playSfx('pop');
+      state.feedFilter = pill.dataset.feed;
+      renderSocialView();
     });
   });
 

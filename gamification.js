@@ -5,38 +5,44 @@ window.SG_GAME = (function () {
   const GAME_KEY = 'scrapgenius_game_v2';
 
   const SCORE_LEVELS = [
-    { level: 1, minXp: 0, badge: '📄', title: { tanglish: 'Paper Mappillai', tamil: 'பேப்பர் மாப்பிள்ளை', english: 'Rookie Picker' } },
-    { level: 2, minXp: 100, badge: '✂️', title: { tanglish: 'Tape & Scissor Bro', tamil: 'டேப் & கத்திரி புரோ', english: 'Jugaad Junior' } },
-    { level: 3, minXp: 240, badge: '📦', title: { tanglish: 'Dabba Architect', tamil: 'டப்பா ஆர்க்கிடெக்ட்', english: 'Balcony Engineer' } },
-    { level: 4, minXp: 450, badge: '🧪', title: { tanglish: 'Kuppai Scientist', tamil: 'குப்பை விஞ்ஞானி', english: 'Waste Wizard' } },
-    { level: 5, minXp: 780, badge: '🏗️', title: { tanglish: 'Building Boss', tamil: 'பில்டிங் பாஸ்', english: 'Urban Reviver' } },
-    { level: 6, minXp: 1250, badge: '👑', title: { tanglish: 'Thalaivar of Reuse', tamil: 'ரீயூஸ் தலைவர்', english: 'Eco Legend' } }
+    { level: 1, minXp: 0, badge: '🌱', title: { tanglish: 'Good Starter', tamil: 'ஆரம்ப ஹீரோ', english: 'Good Starter' } },
+    { level: 2, minXp: 100, badge: '✂️', title: { tanglish: 'Smart Helper', tamil: 'சின்ன உதவியாளர்', english: 'Smart Helper' } },
+    { level: 3, minXp: 240, badge: '📦', title: { tanglish: 'Home Maker', tamil: 'வீட்டு கைவினைஞர்', english: 'Home Maker' } },
+    { level: 4, minXp: 450, badge: '🧪', title: { tanglish: 'Green Scientist', tamil: 'பசுமை விஞ்ஞானி', english: 'Green Scientist' } },
+    { level: 5, minXp: 780, badge: '🏗️', title: { tanglish: 'City Builder', tamil: 'நகர சிற்பி', english: 'City Builder' } },
+    { level: 6, minXp: 1250, badge: '👑', title: { tanglish: 'Clean Hero Star', tamil: 'தூய்மை நாயகன்', english: 'Clean Hero Star' } }
   ];
 
   const SKILL_META = {
     craft: {
       icon: '✂️',
       color: '#1F7A54',
-      name: { tanglish: 'Craft Skill', tamil: 'கைவினை திறன்', english: 'Tiny Craft' },
-      desc: { tanglish: 'Paper, bottle & daily hacks', tamil: 'பேப்பர் & தினசரி பொருட்கள்', english: 'Paper & daily hacks' }
+      name: { tanglish: 'Easy Crafts', tamil: 'எளிய கைவினை', english: 'Easy Crafts' },
+      desc: { tanglish: 'Paper, bottle & daily items', tamil: 'பேப்பர் & தினசரி பொருட்கள்', english: 'Paper & daily items' }
     },
     fixer: {
       icon: '🛠️',
       color: '#E09119',
-      name: { tanglish: 'Fixer Skill', tamil: 'பழுது திறன்', english: 'Home Fixer' },
-      desc: { tanglish: 'Cycle, chair, jeans & gear', tamil: 'சைக்கிள், நாற்காலி & ஜீன்ஸ்', english: 'Bulky home items' }
+      name: { tanglish: 'Fix & Reuse', tamil: 'பழுது பார்த்து பயன்பாடு', english: 'Fix & Reuse' },
+      desc: { tanglish: 'Cycle, chair & home items', tamil: 'சைக்கிள், நாற்காலி & வீட்டு பொருள்', english: 'Cycle, chair & home items' }
     },
     architect: {
       icon: '🏗️',
       color: '#D9533D',
-      name: { tanglish: 'Architect Skill', tamil: 'கட்டிட திறன்', english: 'Space Architect' },
-      desc: { tanglish: 'Rooftops, houses & factories', tamil: 'மாடி, வீடு & தொழிற்சாலை', english: 'Buildings & plots' }
+      name: { tanglish: 'Space Ideas', tamil: 'இடம் & கட்டிட யோசனை', english: 'Space Ideas' },
+      desc: { tanglish: 'Rooftop, house & empty land', tamil: 'மாடி, வீடு & காலி இடம்', english: 'Rooftop, house & empty land' }
     },
     comedy: {
-      icon: '😂',
+      icon: '😊',
       color: '#2B7BB9',
-      name: { tanglish: 'Vibe Skill', tamil: 'காமெடி வைப்', english: 'Roast & Vibe' },
-      desc: { tanglish: 'Roasts, reactions & shares', tamil: 'ரோஸ்ட், ரியாக்ஷன் & ஷேர்', english: 'Roasts, spins & shares' }
+      name: { tanglish: 'Smile Points', tamil: 'சிரிப்பு & பகிர்வு', english: 'Smile Points' },
+      desc: { tanglish: 'Jokes, reactions & sharing', tamil: 'நகைச்சுவை, வாழ்த்து & பகிர்வு', english: 'Jokes, likes & sharing' }
+    },
+    cleanup: {
+      icon: '🌍',
+      color: '#1E8A6E',
+      name: { tanglish: 'Clean Hero', tamil: 'தூய்மை நாயகன்', english: 'Clean Hero' },
+      desc: { tanglish: 'Put street waste in dustbin', tamil: 'தெரு குப்பையை தொட்டியில் போடுங்க', english: 'Put street waste in bins' }
     }
   };
 
@@ -44,26 +50,26 @@ window.SG_GAME = (function () {
 
   const MASCOT_QUOTES = {
     tanglish: [
-      'Vanakkam bro! Innaiki edha mass-ah maathalaam? 😎',
-      'Kuppai-nu nenaikkadha — adhu un next ₹500 hack!',
-      'Bore adicha 🎲 Surprise Spin azhuthu!',
-      'Pei irukkura building-a kooda café aakidalam!',
-      'Click me again… free +5 Vibe XP tharren! 😂',
-      'Amma-va impress panna ready-ah?'
+      'Vanakkam! Innaiki enna pudhusa try pannalaam? 😊',
+      'Veetla irukkura chinna waste-um nalla use aagum!',
+      'Fun venuma? 🎲 Surprise button azhuthunga!',
+      'Road-la waste paartha dustbin-la pottu share pannunga! 🌍',
+      'Enna thotta +5 Smile Points kidaikkum! 😄',
+      'Kudumbathoda serndhu clean & happy-ah irukkalaam!'
     ],
     tamil: [
-      'வணக்கம்! இன்னைக்கு எதை மாஸா மாத்தலாம்? 😎',
-      'சின்ன பேப்பரோ பெரிய பில்டிங்கோ — எல்லாம் நம்ம கையில!',
-      'போர் அடிச்சா 🎲 சர்ப்ரைஸ் ஸ்பின் அழுத்துங்க!',
-      'என்னைத் தொட்டா சின்னதா +5 வைப் XP கிடைக்கும்! 😂',
-      'அம்மாவை அசத்த ரெடியா?'
+      'வணக்கம்! இன்னைக்கு என்ன புதுசா செய்யலாம்? 😊',
+      'வீட்டுல இருக்கிற சின்ன பொருளும் நல்லா பயன்படும்!',
+      '🎲 சர்ப்ரைஸ் பட்டன் அழுத்தி புது ஐடியா பாருங்க!',
+      'தெருவுல குப்பை பார்த்தா தொட்டியில் போட்டு பகிருங்க! 🌍',
+      'என்னைத் தொட்டா +5 சிரிப்பு புள்ளிகள் கிடைக்கும்! 😄'
     ],
     english: [
-      'Hey maker! What forgotten gem are we rescuing today? 😎',
-      'Nothing is trash — just an upgrade in disguise!',
-      'Bored? Hit 🎲 Surprise Spin for instant laughs!',
-      'Tap me anytime for a cheeky vibe boost (+5 XP)! 😂',
-      'From torn paper to abandoned factories — bring it on!'
+      'Hello friend! What shall we reuse today? 😊',
+      'Even a tiny scrap of paper can become useful!',
+      'Tap 🎲 Surprise Spin for a fun new idea!',
+      'Put street waste in a dustbin and share it live! 🌍',
+      'Tap me anytime for +5 Smile Points! 😄'
     ]
   };
 
@@ -80,7 +86,7 @@ window.SG_GAME = (function () {
     streak: 1,
     lastDay: new Date().toISOString().slice(0, 10),
     soundOn: true,
-    skills: { craft: 0, fixer: 0, architect: 0, comedy: 0 },
+    skills: { craft: 0, fixer: 0, architect: 0, comedy: 0, cleanup: 0 },
     reactions: {},
     challengeIdx: 0,
     challengeProg: 0,
@@ -93,7 +99,7 @@ window.SG_GAME = (function () {
     const raw = JSON.parse(localStorage.getItem(GAME_KEY) || 'null');
     if (raw && typeof raw === 'object') {
       data = Object.assign(defaultData(), raw);
-      data.skills = Object.assign({ craft: 0, fixer: 0, architect: 0, comedy: 0 }, raw.skills || {});
+      data.skills = Object.assign({ craft: 0, fixer: 0, architect: 0, comedy: 0, cleanup: 0 }, raw.skills || {});
       data.reactions = raw.reactions || {};
     }
   } catch (_) {}

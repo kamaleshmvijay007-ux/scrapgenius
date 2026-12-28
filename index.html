@@ -115,6 +115,10 @@
                 <span aria-hidden="true">📸</span>
                 <span data-i18n="scanCamera">Live Camera Scan</span>
               </button>
+              <button id="openCleanupHeroBtn" class="btn btn-danger-live btn-lg" type="button">
+                <span aria-hidden="true">🔴</span>
+                <span>Street Clean-Up Live</span>
+              </button>
               <label class="btn btn-secondary btn-lg file-btn" for="photoUploadInput">
                 <span aria-hidden="true">🖼️</span>
                 <span data-i18n="uploadPhoto">Photo Upload</span>
@@ -236,16 +240,16 @@
             </div>
           </div>
 
-          <!-- Geometric Camera Analysis + Progressive Genius Depth Panel -->
+          <!-- Simple Size & Shape + Level Tips Panel -->
           <div class="geo-panel">
             <div class="geo-head">
               <div>
-                <h3 class="geo-title">📐 Camera Geometry & Genius Specs</h3>
-                <p id="geoSubtitle" class="geo-sub">Zero-text geometric bounding box, cut lines & depth specs that grow with your Genius Level.</p>
+                <h3 class="geo-title">📐 Size & Shape Guide</h3>
+                <p id="geoSubtitle" class="geo-sub">No typing needed — shows shape, cut lines & extra tips as your Level grows.</p>
               </div>
               <div class="geo-actions">
-                <button id="peekMaxBtn" class="btn btn-secondary btn-sm" type="button">👀 Peek Lv.6 Details</button>
-                <button id="swapItemBtn" class="btn btn-ghost btn-sm" type="button">🔄 Wrong guess?</button>
+                <button id="peekMaxBtn" class="btn btn-secondary btn-sm" type="button">👀 See All Level Tips</button>
+                <button id="swapItemBtn" class="btn btn-ghost btn-sm" type="button">🔄 Change Item</button>
               </div>
             </div>
 
@@ -388,6 +392,53 @@
         <div id="savedList" class="saved-list"></div>
       </section>
 
+      <!-- SOCIAL LIVE FEED & DAILY CLEAN-UP VIEW -->
+      <section id="viewSocial" class="view">
+        <div class="social-hero">
+          <div class="social-hero-copy">
+            <span class="live-dot-badge">● LIVE COMMUNITY</span>
+            <h2 class="section-title">Clean Street & Eco Sharing</h2>
+            <p class="geo-sub">Road-la irukkura kuppai-ya dustbin-la pottu live-ah share pannunga — <strong>+80 Bonus Points</strong> & Daily Star bonus!</p>
+          </div>
+          <button id="openCleanupBtn" class="btn btn-danger-live btn-lg" type="button">
+            <span aria-hidden="true">🔴</span> Share Clean-Up Live
+          </button>
+        </div>
+
+        <!-- Daily Bonus Missions -->
+        <div class="daily-card">
+          <div class="daily-head">
+            <div>
+              <h3 class="geo-title">🎯 Today’s 3 Simple Tasks</h3>
+              <p class="geo-sub">Finish all 3 tasks today to win <strong>+100 Extra Points</strong>!</p>
+            </div>
+            <span id="dailyBonusBadge" class="scale-chip scale-micro">0/3 Done</span>
+          </div>
+          <div id="dailyMissionsGrid" class="daily-grid"></div>
+        </div>
+
+        <div class="social-layout">
+          <div class="social-feed-col">
+            <div class="feed-header">
+              <div class="scale-filters" role="tablist" aria-label="Feed filters">
+                <button class="feed-pill active" data-feed="all" type="button">All Live</button>
+                <button class="feed-pill" data-feed="cleanup" type="button">🗑️ Dustbin Drops</button>
+                <button class="feed-pill" data-feed="reuse" type="button">♻️ Reuse Builds</button>
+                <button class="feed-pill" data-feed="macro" type="button">🏗️ Buildings</button>
+              </div>
+              <span class="demo-chip">Demo feed • Phase 2 syncs live users</span>
+            </div>
+            <div id="socialFeedList" class="social-feed-list"></div>
+          </div>
+
+          <aside class="leaderboard-card" aria-label="Local Clean Heroes Leaderboard">
+            <h3 class="geo-title">🏆 Local Eco Heroes</h3>
+            <p class="geo-sub">Climb the board with clean-ups, daily tasks & blueprints!</p>
+            <div id="leaderboardList" class="leaderboard-list"></div>
+          </aside>
+        </div>
+      </section>
+
       <!-- PHASE 2 AI ROADMAP VIEW -->
       <section id="viewRoadmap" class="view">
         <div class="roadmap-card">
@@ -398,8 +449,8 @@
             <div class="rm-step done">
               <div class="rm-dot">1</div>
               <div>
-                <strong>Phase 1 — Jolly Gamified PWA (Active Now!)</strong>
-                <p>Works offline on Android, iPhone, tablet & desktop with Scrapy mascot, Score Levels, 4 Skill Levels, Surprise Spin, emoji reactions, sounds, camera/upload, 30 paper-to-building items, checklists, timers & PNG share cards.</p>
+                <strong>Phase 1 — Jolly Social PWA (Active Now!)</strong>
+                <p>Works offline on Android, iPhone, tablet & desktop with Live Street Clean-Up Feed, Daily Bonus Tasks, Leaderboard, 5 Skill Levels, Camera Geometry & Live Guided Builder, 30 paper-to-building items, Scrapy mascot & PNG share cards.</p>
               </div>
             </div>
             <div class="rm-step">
@@ -412,8 +463,8 @@
             <div class="rm-step">
               <div class="rm-dot">3</div>
               <div>
-                <strong>Phase 3 — Community Feed & Leaderboards</strong>
-                <p>Global XP Score & Skill Leaderboards, “Before → After” showcase, upvotes, and architect collabs for abandoned buildings.</p>
+                <strong>Phase 3 — Global Multi-User Sync & Verified Badges</strong>
+                <p>Connect real cloud auth + database so every street clean-up, photo, cheer, comment & leaderboard score syncs live across every user worldwide.</p>
               </div>
             </div>
             <div class="rm-step">
@@ -438,13 +489,17 @@
         <span class="bnav-ico" aria-hidden="true">📷</span>
         <span data-i18n="navScan">Scan</span>
       </button>
+      <button class="bnav-btn" data-view="social" type="button">
+        <span class="bnav-ico" aria-hidden="true">🌍</span>
+        <span>Live</span>
+      </button>
       <button class="bnav-btn" data-view="saved" type="button">
         <span class="bnav-ico" aria-hidden="true">🏅</span>
-        <span data-i18n="navSaved">My Saves</span>
+        <span data-i18n="navSaved">Saves</span>
       </button>
       <button class="bnav-btn" data-view="roadmap" type="button">
         <span class="bnav-ico" aria-hidden="true">✨</span>
-        <span data-i18n="navGuide">AI Ready</span>
+        <span data-i18n="navGuide">AI</span>
       </button>
     </nav>
   </div>
@@ -575,6 +630,51 @@
     </div>
   </div>
 
+  <!-- Live Street Litter -> Dustbin Modal -->
+  <div id="cleanupModal" class="modal-backdrop" hidden>
+    <div class="dialog-card cleanup-dialog">
+      <div class="dialog-head">
+        <div>
+          <h3>🔴 Live Street Clean-Up Drop</h3>
+          <span class="guide-step-badge">+80 Bonus XP • Daily Task</span>
+        </div>
+        <button id="closeCleanupBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="cleanup-body">
+        <div class="cleanup-photo-box">
+          <img id="cleanupPreviewImg" class="cleanup-preview" alt="Clean-up proof preview" hidden />
+          <div id="cleanupPlaceholder" class="cleanup-placeholder">
+            <span>🗑️</span>
+            <p>Snap or upload proof of road/street waste going into the dustbin!</p>
+          </div>
+          <div class="cleanup-media-btns">
+            <label for="cleanupFileInput" class="btn btn-secondary btn-sm file-btn">📸 Snap / Upload Proof</label>
+            <input id="cleanupFileInput" type="file" accept="image/*" hidden />
+          </div>
+        </div>
+
+        <label class="field-label" for="cleanupQuickChips">What did you clean?</label>
+        <div id="cleanupQuickChips" class="confirm-chips">
+          <button class="quick-chip cleanup-chip active" data-clean-txt="Plastic bottle / cups tossed in dustbin!" type="button">🧴 Bottles / Cups</button>
+          <button class="quick-chip cleanup-chip" data-clean-txt="Snack wrappers cleared into dry-waste bin!" type="button">🛍️ Wrappers</button>
+          <button class="quick-chip cleanup-chip" data-clean-txt="Roadside paper waste cleaned into bin!" type="button">📄 Paper Litter</button>
+          <button class="quick-chip cleanup-chip" data-clean-txt="Bus stop / street corner cleaned up!" type="button">🚌 Street Corner</button>
+        </div>
+
+        <input id="cleanupCaptionInput" type="text" class="text-input" placeholder="e.g. Put 4 stray plastic cups in the dustbin!" value="Plastic bottle / cups tossed in dustbin!" />
+        <input id="cleanupAreaInput" type="text" class="text-input" placeholder="Area / Street (e.g. Anna Nagar, Chennai)" />
+        <label class="live-check-row">
+          <input id="cleanupLiveCheck" type="checkbox" checked />
+          <span>Mark as <strong>🔴 LIVE Street Drop</strong> on Community Feed</span>
+        </label>
+      </div>
+      <div class="dialog-foot">
+        <button id="cancelCleanupBtn" class="btn btn-ghost" type="button">Cancel</button>
+        <button id="submitCleanupBtn" class="btn btn-danger-live" type="button">🌍 Post Live (+80 XP)</button>
+      </div>
+    </div>
+  </div>
+
   <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
   <div id="toast" class="toast" hidden role="status"></div>
 
@@ -582,6 +682,7 @@
   <script src="./data-scales.js"></script>
   <script src="./vision-engine.js"></script>
   <script src="./gamification.js"></script>
+  <script src="./social.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
