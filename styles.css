@@ -2635,3 +2635,196 @@ body.dark .genius-brain-card {
   border-color: #155A3D !important;
   animation: sgPulseGlow 1.6s ease-in-out infinite;
 }
+
+/* ========================================================
+   v12: PREMIUM VISUAL GRAPHICS & AUTO-RECONNECT UI
+   ======================================================== */
+body {
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(57, 176, 124, 0.11), transparent 34%),
+    radial-gradient(circle at 88% 18%, rgba(245, 166, 35, 0.12), transparent 36%),
+    radial-gradient(circle at 50% 95%, rgba(43, 123, 185, 0.08), transparent 40%);
+  background-attachment: fixed;
+}
+body.dark {
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(57, 176, 124, 0.14), transparent 36%),
+    radial-gradient(circle at 88% 18%, rgba(245, 166, 35, 0.10), transparent 36%),
+    radial-gradient(circle at 50% 95%, rgba(84, 165, 229, 0.09), transparent 40%);
+}
+
+/* Live Network & Reconnect Status Pill */
+.net-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1.5px solid var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.net-pill .net-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+  animation: sgRayPulse 1.8s ease-in-out infinite;
+}
+.net-pill.offline {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.net-pill.reconnecting {
+  border-color: var(--accent-dark);
+  background: var(--accent-soft);
+  color: #8A5404;
+}
+
+.update-banner {
+  position: fixed;
+  bottom: calc(74px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9990;
+  background: #1F7A54;
+  color: #fff;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  border: 2px solid #FFE082;
+  box-shadow: var(--shadow-lg);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  animation: sgPopIn 0.3s ease;
+}
+.update-banner[hidden] { display: none !important; }
+
+/* Stunning Illustrated Hero Transformation Banner */
+.hero-visual-banner {
+  position: relative;
+  width: 100%;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 3px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  margin-bottom: 18px;
+  aspect-ratio: 16 / 7;
+  max-height: 310px;
+  background: var(--primary-soft);
+}
+.hero-banner-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hero-visual-banner:hover .hero-banner-img {
+  transform: scale(1.03);
+}
+.hero-banner-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(16, 36, 26, 0.72) 0%, rgba(16, 36, 26, 0.12) 48%, transparent 100%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 14px 18px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.hero-banner-tag {
+  background: rgba(255, 253, 248, 0.94);
+  color: #155A3D;
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 5px 12px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  border: 1.5px solid #39B07C;
+}
+.hero-banner-cta {
+  background: linear-gradient(90deg, #F5A623, #FFD166);
+  color: #241A08;
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 5px 12px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+}
+
+/* Illustrated 3D Genius Emblem inside Profile & Congrats */
+.emblem-img {
+  width: 82px;
+  height: 82px;
+  border-radius: 22px;
+  object-fit: cover;
+  border: 3px solid var(--accent);
+  box-shadow: 0 8px 22px rgba(31, 122, 84, 0.28);
+  display: block;
+}
+.congrats-emblem-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.congrats-emblem-row .emblem-img {
+  width: 96px;
+  height: 96px;
+  animation: sgTrophyFloat 2.4s ease-in-out infinite;
+}
+
+/* Elevated glossy polish on interactive cards */
+.hero-card,
+.transform-card,
+.blueprint-card,
+.daily-card,
+.profile-hero {
+  box-shadow: 0 12px 32px rgba(24, 52, 38, 0.09);
+}
+.item-card {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.item-card:hover {
+  transform: translateY(-4px) scale(1.015);
+  box-shadow: 0 14px 28px rgba(31, 122, 84, 0.14);
+}
+.spectrum-step {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+}
+.spectrum-step:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 22px rgba(31, 122, 84, 0.15);
+}
+
+.fs-reconnect-btn {
+  border: 1.5px solid rgba(255, 224, 130, 0.7);
+  background: rgba(245, 166, 35, 0.25);
+  color: #FFE082;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  margin-top: 6px;
+  pointer-events: auto;
+  backdrop-filter: blur(6px);
+}
+.fs-reconnect-btn[hidden] { display: none !important; }
+
+@media (max-width: 680px) {
+  .hero-visual-banner { aspect-ratio: 16 / 9; }
+  .hero-banner-scrim { padding: 10px 12px; }
+  .net-pill .net-label { display: none; }
+}

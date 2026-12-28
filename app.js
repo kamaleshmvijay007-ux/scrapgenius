@@ -11,6 +11,7 @@
   const AI = window.SG_AI;
   const GD = window.SG_GUARD;
   const SA = window.SG_AUDIT;
+  const NET = window.SG_NET;
 
   const state = {
     lang: 'tanglish',
@@ -87,19 +88,68 @@
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.saved)); } catch (_) {}
   }
 
-  // Register Service Worker for offline PWA support & auto-refresh on updates
+  // Register Service Worker safely — NEVER force-reload while camera/guide session is active!
+  let swRegRef = null;
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+        swRegRef = reg;
         if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
       }).catch(() => {});
     });
     let swRefreshing = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
+      const busyInCamera = ($('cameraModal') && !$('cameraModal').hidden) || ($('guideModal') && !$('guideModal').hidden);
+      if (busyInCamera) {
+        if (NET) NET.setPendingSwReload(true);
+        if ($('updateReadyBtn')) $('updateReadyBtn').hidden = false;
+        showToast('✨ Update ready — finish camera step then tap Refresh');
+        return;
+      }
       if (swRefreshing) return;
       swRefreshing = true;
       window.location.reload();
     });
+  }
+
+  if ($('updateReadyBtn')) {
+    $('updateReadyBtn').addEventListener('click', () => window.location.reload());
+  }
+
+  if (NET) {
+    NET.onStatus(({ status, retryCount, pendingSwReload }) => {
+      const pill = $('netStatusPill');
+      const lbl = $('netStatusText');
+      if (!pill || !lbl) return;
+      pill.classList.remove('offline', 'reconnecting');
+      if (status === 'offline') {
+        pill.classList.add('offline');
+        lbl.textContent = 'Offline';
+      } else if (status === 'reconnecting') {
+        pill.classList.add('reconnecting');
+        lbl.textContent = retryCount > 0 ? `Retry ${retryCount}/5` : 'Syncing...';
+      } else {
+        lbl.textContent = 'Online';
+      }
+      if ($('updateReadyBtn') && pendingSwReload) $('updateReadyBtn').hidden = false;
+    });
+
+    NET.onReconnect(() => {
+      if (swRegRef && typeof swRegRef.update === 'function') swRegRef.update().catch(() => {});
+      if (AI && AI.getStatus && AI.getStatus() === 'offline') {
+        AI.resetAndRetry().then((ok) => {
+          if (ok) showToast('🤖 Real AI Vision reconnected!');
+        }).catch(() => {});
+      }
+    });
+
+    if ($('netStatusPill')) {
+      $('netStatusPill').addEventListener('click', async () => {
+        showToast('🔄 Checking connection & reconnecting...');
+        const ok = await NET.checkNow();
+        showToast(ok ? '✅ Back online & synced!' : '⚠️ Still offline — offline mode active');
+      });
+    }
   }
 
   window.addEventListener('beforeinstallprompt', (e) => {
@@ -638,7 +688,7 @@
     const savedTxt = formatMoney(tier.savings);
     const copy = GN.getCongratsCopy(state.lang, pick(item.name), pick(tier.title), reward, savedTxt);
 
-    $('congratsTrophySlot').innerHTML = GN.getTrophySvg();
+    $('congratsTrophySlot').innerHTML = `<div class="congrats-emblem-row"><img src="./assets/genius-emblem.jpg" alt="ScrapGenius Champion" class="emblem-img" />${GN.getTrophySvg()}</div>`;
     $('congratsKicker').textContent = `${tm.stars} ${tm.band} • ${copy.kicker}`;
     $('congratsTitle').textContent = copy.title;
     $('congratsSub').textContent = copy.sub;
@@ -805,7 +855,7 @@
   function renderSavedView() {
     const info = G.getScoreLevelInfo();
     const d = G.getData();
-    $('profileMascot').innerHTML = G.getMascotSvg('cool');
+    $('profileMascot').innerHTML = `<img src="./assets/genius-emblem.jpg" alt="ScrapGenius mascot" class="emblem-img" />`;
     $('profileLvBadge').textContent = `Lv.${info.curr.level}`;
     $('profileStreakBadge').textContent = `🔥 ${d.streak} Day Streak`;
     $('profileRankName').textContent = `${info.curr.badge} ${pick(info.curr.title)}`;
@@ -1188,6 +1238,8 @@
         setTimeout(res, 1200);
       });
       try { await vid.play(); } catch (_) {}
+      if ($('camReconnectBtn')) $('camReconnectBtn').hidden = true;
+      if (camWatchdog) camWatchdog.attach(stream);
 
       // Preload real AI model in background without slowing camera start!
       let liveLabelText = 'Point at any item — AI loading...';
@@ -1233,7 +1285,22 @@
     }
   }
 
+  const camWatchdog = NET ? NET.createCameraWatchdog({
+    getVideo: () => $('cameraVideo'),
+    isActive: () => $('cameraModal') && !$('cameraModal').hidden,
+    onReconnectStart: (attempt, max) => {
+      $('cameraLiveStatus').textContent = `🔄 Camera dropped — reconnecting (${attempt}/${max})...`;
+      if ($('camReconnectBtn')) $('camReconnectBtn').hidden = false;
+    },
+    onReconnectFail: () => {
+      $('cameraLiveStatus').textContent = '⚠️ Camera paused — tap Reconnect Camera Now';
+      if ($('camReconnectBtn')) $('camReconnectBtn').hidden = false;
+    },
+    restartFn: () => startCamera()
+  }) : null;
+
   function stopCamera(unlockAndExit = true) {
+    if (camWatchdog) camWatchdog.stop();
     if (state.camHudLoop) { clearInterval(state.camHudLoop); state.camHudLoop = null; }
     if (state.camAiLoop) { clearInterval(state.camAiLoop); state.camAiLoop = null; }
     state.lastAiBoxes = [];
@@ -1250,6 +1317,10 @@
 
   $('openCameraBtn').addEventListener('click', startCamera);
   if ($('retryCameraBtn')) $('retryCameraBtn').addEventListener('click', startCamera);
+  if ($('camReconnectBtn')) $('camReconnectBtn').addEventListener('click', () => {
+    if (camWatchdog) camWatchdog.triggerNow();
+    else startCamera();
+  });
   $('closeCameraBtn').addEventListener('click', () => { stopCamera(true); $('cameraModal').hidden = true; });
   $('flipCameraBtn').addEventListener('click', () => {
     state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
@@ -1761,7 +1832,38 @@
     if (!state.guideStream) renderGuideFallbackCanvas(state.currentGeo || syntheticGeoForItem(state.currentItem));
   }
 
+  async function reconnectGuideStreamOnly() {
+    const stream = await requestCameraStream('environment');
+    if (state.guideStream) {
+      state.guideStream.getTracks().forEach((tr) => tr.stop());
+    }
+    state.guideStream = stream;
+    const vid = $('guideVideo');
+    vid.srcObject = stream;
+    await new Promise((res) => {
+      if (vid.readyState >= 1) { res(); return; }
+      vid.onloadedmetadata = () => res();
+      setTimeout(res, 1200);
+    });
+    try { await vid.play(); } catch (_) {}
+    if (guideWatchdog) guideWatchdog.attach(stream);
+    $('guideFeedbackText').textContent = `✅ Camera reconnected! Continue Step ${state.guideStepIdx + 1} audit.`;
+  }
+
+  const guideWatchdog = NET ? NET.createCameraWatchdog({
+    getVideo: () => $('guideVideo'),
+    isActive: () => $('guideModal') && !$('guideModal').hidden,
+    onReconnectStart: (attempt, max) => {
+      $('guideFeedbackText').textContent = `🔄 Live camera dropped — reconnecting (${attempt}/${max})...`;
+    },
+    onReconnectFail: () => {
+      $('guideFeedbackText').textContent = '⚠️ Camera paused — tap 📸 Proof Photo or reopen Guide.';
+    },
+    restartFn: reconnectGuideStreamOnly
+  }) : null;
+
   function stopGuideCamera(unlockScroll = true) {
+    if (guideWatchdog) guideWatchdog.stop();
     if (state.guideLoop) { clearInterval(state.guideLoop); state.guideLoop = null; }
     if (state.guideStream) { state.guideStream.getTracks().forEach((tr) => tr.stop()); state.guideStream = null; }
     $('guideVideo').srcObject = null;

@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=11" />
+  <link rel="stylesheet" href="./styles.css?v=12" />
 </head>
 <body>
   <div class="app-shell">
@@ -56,6 +56,10 @@
             <span aria-hidden="true">⬇️</span>
             <span class="install-label" data-i18n="installApp">Install</span>
           </button>
+          <button id="netStatusPill" class="net-pill" type="button" title="Connection status — tap to reconnect">
+            <span class="net-dot" aria-hidden="true"></span>
+            <span id="netStatusText" class="net-label">Online</span>
+          </button>
           <button id="themeBtn" class="icon-btn" type="button" aria-label="Toggle dark mode" title="Toggle theme">
             <span id="themeIcon" aria-hidden="true">🌙</span>
           </button>
@@ -71,12 +75,12 @@
           <div id="hudLevelBadge" class="lv-circle" title="Current Rank">Lv.1</div>
           <div class="player-meta">
             <div class="player-title-row">
-              <strong id="hudRankTitle" class="rank-name">Paper Mappillai</strong>
+              <strong id="hudRankTitle" class="rank-name">Starter</strong>
               <span id="hudStreak" class="streak-pill">🔥 1d</span>
             </div>
             <div class="xp-row">
               <div class="xp-track"><div id="hudXpBar" class="xp-fill"></div></div>
-              <span id="hudXpText" class="xp-text">0 / 100 XP</span>
+              <span id="hudXpText" class="xp-text">0 / 150 XP</span>
             </div>
           </div>
         </div>
@@ -96,6 +100,14 @@
 
       <!-- HOME / SCAN VIEW -->
       <section id="viewHome" class="view active" aria-labelledby="heroTitle">
+        <div class="hero-visual-banner" aria-hidden="true">
+          <img src="./assets/hero-banner.jpg" alt="Paper, bottle, bicycle, and rooftop transforming into eco creations" class="hero-banner-img" />
+          <div class="hero-banner-scrim">
+            <span class="hero-banner-tag">✨ Paper → Bottle → Cycle → Rooftop</span>
+            <span class="hero-banner-cta">Lv.1 Beginner → Lv.8 Master</span>
+          </div>
+        </div>
+
         <div class="hero-card">
           <div class="hero-copy">
             <div class="mascot-row">
@@ -630,8 +642,9 @@
     </div>
 
     <!-- Floating Live Status Pill -->
-    <div class="fs-status-wrap">
+    <div class="fs-status-wrap" style="flex-direction:column;align-items:center">
       <p id="cameraLiveStatus" class="fs-status-pill">Point camera at any item, waste, or building</p>
+      <button id="camReconnectBtn" class="fs-reconnect-btn" type="button" hidden>🔄 Reconnect Camera Now</button>
     </div>
 
     <!-- Error / No Camera Fallback -->
@@ -840,16 +853,18 @@
 
   <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
   <div id="toast" class="toast" hidden role="status"></div>
+  <button id="updateReadyBtn" class="update-banner" type="button" hidden>✨ New update ready — Tap to refresh</button>
 
-  <script src="./data.js?v=11"></script>
-  <script src="./data-scales.js?v=11"></script>
-  <script src="./vision-engine.js?v=11"></script>
-  <script src="./ai-vision.js?v=11"></script>
-  <script src="./anti-fraud.js?v=11"></script>
-  <script src="./step-auditor.js?v=11"></script>
-  <script src="./gamification.js?v=11"></script>
-  <script src="./social.js?v=11"></script>
-  <script src="./genius-coach.js?v=11"></script>
-  <script src="./app.js?v=11"></script>
+  <script src="./data.js?v=12"></script>
+  <script src="./data-scales.js?v=12"></script>
+  <script src="./vision-engine.js?v=12"></script>
+  <script src="./ai-vision.js?v=12"></script>
+  <script src="./anti-fraud.js?v=12"></script>
+  <script src="./step-auditor.js?v=12"></script>
+  <script src="./reconnect-manager.js?v=12"></script>
+  <script src="./gamification.js?v=12"></script>
+  <script src="./social.js?v=12"></script>
+  <script src="./genius-coach.js?v=12"></script>
+  <script src="./app.js?v=12"></script>
 </body>
 </html>

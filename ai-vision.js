@@ -50,15 +50,30 @@ window.SG_AI = (function () {
 
   function loadScript(url) {
     return new Promise((resolve, reject) => {
-      if (document.querySelector(`script[data-sg-cdn="${url}"]`)) { resolve(); return; }
+      const existing = document.querySelector(`script[data-sg-cdn="${url}"]`);
+      if (existing) {
+        if (existing.dataset.loaded === '1') { resolve(); return; }
+        existing.remove();
+      }
       const s = document.createElement('script');
       s.src = url;
       s.async = true;
       s.crossOrigin = 'anonymous';
       s.dataset.sgCdn = url;
-      const timer = setTimeout(() => reject(new Error('CDN timeout')), 12000);
-      s.onload = () => { clearTimeout(timer); resolve(); };
-      s.onerror = () => { clearTimeout(timer); reject(new Error('CDN load failed')); };
+      const timer = setTimeout(() => {
+        s.remove();
+        reject(new Error('CDN timeout'));
+      }, 12000);
+      s.onload = () => {
+        clearTimeout(timer);
+        s.dataset.loaded = '1';
+        resolve();
+      };
+      s.onerror = () => {
+        clearTimeout(timer);
+        s.remove();
+        reject(new Error('CDN load failed'));
+      };
       document.head.appendChild(s);
     });
   }
@@ -107,6 +122,13 @@ window.SG_AI = (function () {
     })();
 
     return state.loadPromise;
+  }
+
+  function resetAndRetry(onStatus) {
+    if (state.status === 'ready' || state.status === 'loading') return ensureModels(onStatus);
+    state.status = 'idle';
+    state.loadPromise = null;
+    return ensureModels(onStatus);
   }
 
   function mapLabelToItemId(label) {
@@ -255,6 +277,7 @@ window.SG_AI = (function () {
   return {
     getStatus: () => state.status,
     ensureModels,
+    resetAndRetry,
     detectElement,
     detectDataUrl,
     mapLabelToItemId,
