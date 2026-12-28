@@ -1,0 +1,33 @@
+{
+  "name": "ScrapGenius — Waste to Useful DIY",
+  "short_name": "ScrapGenius",
+  "description": "Show any household waste to the camera, get a hilarious roast and practical DIY upcycling ideas in Tanglish, Tamil, or English.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F7F4EC",
+  "theme_color": "#1B6B4A",
+  "lang": "en",
+  "categories": ["utilities", "lifestyle", "education"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

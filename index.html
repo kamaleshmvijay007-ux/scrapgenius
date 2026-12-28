@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ScrapGenius — Paper to Buildings, Reimagined</title>
+  <meta name="description" content="Show any wasted object or unused space to your camera — from scrap paper to abandoned buildings. Get a funny roast and practical reuse blueprints in Tanglish, Tamil, or English." />
+  <meta name="theme-color" content="#1B6B4A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="ScrapGenius" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <button id="brandBtn" class="brand" type="button" aria-label="ScrapGenius Home">
+          <img src="./icons/icon-192.png" alt="ScrapGenius" class="brand-icon" />
+          <div class="brand-text">
+            <span class="brand-name">ScrapGenius</span>
+            <span id="headerTagline" class="brand-sub">Paper to Buildings</span>
+          </div>
+        </button>
+
+        <nav class="desktop-nav" aria-label="Main navigation">
+          <button class="nav-tab active" data-view="home" type="button">
+            <span aria-hidden="true">📷</span> <span data-i18n="navScan">Scan</span>
+          </button>
+          <button class="nav-tab" data-view="saved" type="button">
+            <span aria-hidden="true">🏆</span> <span data-i18n="navSaved">My Saves</span>
+            <span id="savedBadgeCount" class="nav-count" hidden>0</span>
+          </button>
+          <button class="nav-tab" data-view="roadmap" type="button">
+            <span aria-hidden="true">✨</span> <span data-i18n="navGuide">AI Ready</span>
+          </button>
+        </nav>
+
+        <div class="topbar-actions">
+          <div class="lang-switch" role="group" aria-label="Language switcher">
+            <button class="lang-btn active" data-lang="tanglish" type="button">Tanglish</button>
+            <button class="lang-btn" data-lang="tamil" type="button">தமிழ்</button>
+            <button class="lang-btn" data-lang="english" type="button">EN</button>
+          </div>
+          <button id="installBtn" class="icon-btn install-btn" type="button" hidden title="Install App">
+            <span aria-hidden="true">⬇️</span>
+            <span class="install-label" data-i18n="installApp">Install</span>
+          </button>
+          <button id="themeBtn" class="icon-btn" type="button" aria-label="Toggle dark mode" title="Toggle theme">
+            <span id="themeIcon" aria-hidden="true">🌙</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- HOME / SCAN VIEW -->
+      <section id="viewHome" class="view active" aria-labelledby="heroTitle">
+        <div class="hero-card">
+          <div class="hero-copy">
+            <p class="hero-kicker" data-i18n="tagline">Paper mudhal periya building varai — yellame Mass-ah maathu!</p>
+            <h1 id="heroTitle" class="hero-title" data-i18n="heroTitle">Paper-ah irundhaalum, periya building-ah irundhaalum — zero waste.</h1>
+            <p class="hero-sub" data-i18n="heroSub">Camera-la kaattu illa photo upload pannu — roast panni useful blueprint kuduppom!</p>
+
+            <div class="hero-actions">
+              <button id="openCameraBtn" class="btn btn-primary btn-lg" type="button">
+                <span aria-hidden="true">📸</span>
+                <span data-i18n="scanCamera">Live Camera Scan</span>
+              </button>
+              <label class="btn btn-secondary btn-lg file-btn" for="photoUploadInput">
+                <span aria-hidden="true">🖼️</span>
+                <span data-i18n="uploadPhoto">Photo Upload</span>
+              </label>
+              <input id="photoUploadInput" type="file" accept="image/*" hidden />
+            </div>
+
+            <form id="searchForm" class="search-bar">
+              <input id="itemSearchInput" type="text" autocomplete="off" placeholder="Paper, bottle, cycle, old house, factory, empty plot..." />
+              <button class="btn btn-accent" type="submit" data-i18n="searchBtn">Genius Idea Kudu</button>
+            </form>
+          </div>
+
+          <div class="scale-spectrum" aria-label="Supported scales">
+            <button class="spectrum-step" data-scale-jump="micro" type="button">
+              <span class="spectrum-emoji">📄</span>
+              <span class="spectrum-label" data-i18n="scaleMicro">Tiny / Daily</span>
+              <span class="spectrum-ex">Paper • Bottle • Bulb</span>
+            </button>
+            <div class="spectrum-arrow" aria-hidden="true">→</div>
+            <button class="spectrum-step" data-scale-jump="midi" type="button">
+              <span class="spectrum-emoji">🚲</span>
+              <span class="spectrum-label" data-i18n="scaleMidi">Home & Big Items</span>
+              <span class="spectrum-ex">Cycle • Chair • Jeans</span>
+            </button>
+            <div class="spectrum-arrow" aria-hidden="true">→</div>
+            <button class="spectrum-step" data-scale-jump="macro" type="button">
+              <span class="spectrum-emoji">🏭</span>
+              <span class="spectrum-label" data-i18n="scaleMacro">Buildings & Spaces</span>
+              <span class="spectrum-ex">Roof • House • Factory</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="catalog-header">
+          <h2 id="quickPickHeading" class="section-title" data-i18n="quickPickTitle">Paper to Buildings — One Tap Try</h2>
+          <div class="scale-filters" role="tablist" aria-label="Filter by scale">
+            <button class="filter-pill active" data-scale="all" type="button" data-i18n="scaleAll">All Scales</button>
+            <button class="filter-pill" data-scale="micro" type="button" data-i18n="scaleMicro">Tiny / Daily</button>
+            <button class="filter-pill" data-scale="midi" type="button" data-i18n="scaleMidi">Home & Big Items</button>
+            <button class="filter-pill" data-scale="macro" type="button" data-i18n="scaleMacro">Buildings & Spaces</button>
+          </div>
+        </div>
+
+        <div id="itemGrid" class="item-grid"></div>
+      </section>
+
+      <!-- RESULT VIEW -->
+      <section id="viewResult" class="view" aria-live="polite">
+        <div class="result-toolbar">
+          <button id="backHomeBtn" class="btn btn-ghost" type="button">
+            <span aria-hidden="true">←</span> <span data-i18n="rescan">Vera Item Scan</span>
+          </button>
+          <div class="mode-toggle" role="group" aria-label="Tone mode">
+            <button class="mode-btn active" data-mode="comedy" type="button">😂 <span data-i18n="modeComedy">Roast Mode</span></button>
+            <button class="mode-btn" data-mode="serious" type="button">🛠️ <span data-i18n="modeSerious">Serious Plan</span></button>
+          </div>
+        </div>
+
+        <article class="verdict-card">
+          <div class="verdict-top">
+            <div id="resultMedia" class="result-media"></div>
+            <div class="verdict-info">
+              <div class="tag-row">
+                <span id="resultScaleTag" class="scale-chip">Tiny</span>
+                <span id="resultCategoryTag" class="cat-chip">Plastic</span>
+                <span class="demo-chip" data-i18n="matchNote">Demo Smart Match</span>
+              </div>
+              <h2 id="resultName" class="result-name">Plastic Bottle</h2>
+
+              <blockquote id="resultQuote" class="roast-box"></blockquote>
+
+              <div class="verdict-btns">
+                <button id="roastAgainBtn" class="btn btn-secondary btn-sm" type="button">
+                  <span aria-hidden="true">🔄</span> <span data-i18n="roastAgain">Innoru Roast</span>
+                </button>
+                <button id="openShareBtn" class="btn btn-accent btn-sm" type="button">
+                  <span aria-hidden="true">📤</span> <span data-i18n="shareCard">Share Meme Card</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="stats-strip">
+            <div class="stat-box">
+              <span class="stat-label" data-i18n="kuppaiRating">Waste Level</span>
+              <strong id="statKuppai" class="stat-value">8/10</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label" data-i18n="potential">Potential</span>
+              <strong id="statPotential" class="stat-value stat-emerald">95%</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label" data-i18n="estSavings">Est. Value / Saved</span>
+              <strong id="statSavings" class="stat-value stat-amber">₹240</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label" data-i18n="ecoSaved">Impact Scale</span>
+              <strong id="statImpact" class="stat-value">0.08 kg</strong>
+            </div>
+          </div>
+
+          <div id="safetyBanner" class="safety-banner" hidden>
+            <span aria-hidden="true">⚠️</span>
+            <div>
+              <strong data-i18n="safetyLabel">Safety First</strong>
+              <p id="safetyText"></p>
+            </div>
+          </div>
+        </article>
+
+        <!-- 3 Blueprint Tiers -->
+        <div class="tier-tabs" role="tablist" aria-label="Blueprint levels">
+          <button class="tier-tab active" data-tier="0" type="button">
+            <span aria-hidden="true">⚡</span>
+            <span data-i18n="tierQuick">Quick Flip</span>
+          </button>
+          <button class="tier-tab" data-tier="1" type="button">
+            <span aria-hidden="true">🛠️</span>
+            <span data-i18n="tierSmart">Smart Upgrade</span>
+          </button>
+          <button class="tier-tab" data-tier="2" type="button">
+            <span aria-hidden="true">🏆</span>
+            <span data-i18n="tierMass">Mega Vision</span>
+          </button>
+        </div>
+
+        <article class="blueprint-card">
+          <div class="blueprint-head">
+            <div>
+              <h3 id="tierTitle" class="tier-title"></h3>
+              <div class="meta-pills">
+                <span id="tierTimePill" class="meta-pill"></span>
+                <span id="tierDiffPill" class="meta-pill"></span>
+                <span id="tierSavePill" class="meta-pill pill-emerald"></span>
+              </div>
+            </div>
+            <button id="saveBuildBtn" class="btn btn-primary" type="button">
+              <span aria-hidden="true">✅</span> <span data-i18n="markBuilt">Idha Save Pannu!</span>
+            </button>
+          </div>
+
+          <div class="blueprint-grid">
+            <div class="blueprint-col">
+              <h4 class="sub-heading" data-i18n="materials">Resources / Materials</h4>
+              <ul id="materialsList" class="materials-chips"></ul>
+
+              <div id="timerWidget" class="timer-widget">
+                <div class="timer-top">
+                  <span class="sub-heading" data-i18n="timerTitle">Action Timer</span>
+                  <span id="timerDisplay" class="timer-clock">02:00</span>
+                </div>
+                <div class="timer-controls">
+                  <button id="timerToggleBtn" class="btn btn-secondary btn-sm" type="button" data-i18n="startTimer">Start</button>
+                  <button id="timerResetBtn" class="btn btn-ghost btn-sm" type="button" data-i18n="resetTimer">Reset</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="blueprint-col checklist-col">
+              <div class="checklist-header">
+                <h4 class="sub-heading" data-i18n="steps">Step-by-Step Blueprint</h4>
+                <span id="checklistProgressText" class="progress-text">0/3</span>
+              </div>
+              <div class="progress-track">
+                <div id="checklistProgressBar" class="progress-fill"></div>
+              </div>
+              <ol id="stepsList" class="steps-list"></ol>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- MY SAVES VIEW -->
+      <section id="viewSaved" class="view">
+        <div class="section-head">
+          <h2 class="section-title" data-i18n="savedTitle">Ennoda Reimaginations</h2>
+        </div>
+
+        <div class="summary-cards">
+          <div class="summary-card">
+            <span class="stat-label" data-i18n="itemsRescued">Items & Spaces</span>
+            <strong id="sumCount" class="summary-num">0</strong>
+          </div>
+          <div class="summary-card">
+            <span class="stat-label" data-i18n="totalSaved">Est. Value / Saved</span>
+            <strong id="sumSavings" class="summary-num stat-emerald">₹0</strong>
+          </div>
+          <div class="summary-card">
+            <span class="stat-label" data-i18n="wasteDiverted">Waste Diverted</span>
+            <strong id="sumWeight" class="summary-num stat-amber">0 kg</strong>
+          </div>
+        </div>
+
+        <h3 class="sub-heading badges-heading" data-i18n="badgesTitle">Scrap Badges</h3>
+        <div id="badgesGrid" class="badges-grid"></div>
+
+        <div id="savedList" class="saved-list"></div>
+      </section>
+
+      <!-- PHASE 2 AI ROADMAP VIEW -->
+      <section id="viewRoadmap" class="view">
+        <div class="roadmap-card">
+          <h2 class="section-title" data-i18n="aiRoadmapTitle">Phase 2: Real AI Vision Roadmap</h2>
+          <p class="roadmap-sub" data-i18n="aiRoadmapSub"></p>
+
+          <div class="roadmap-steps">
+            <div class="rm-step done">
+              <div class="rm-dot">1</div>
+              <div>
+                <strong>Phase 1 — Live PWA Prototype (Active Now!)</strong>
+                <p>Works offline on Android, iPhone, tablet & desktop with camera scan, photo upload, Tanglish/Tamil/English switch, 30 curated paper-to-building items, custom scale-aware fallback, timers, badges & PNG share cards.</p>
+              </div>
+            </div>
+            <div class="rm-step">
+              <div class="rm-dot">2</div>
+              <div>
+                <strong>Phase 2 — Real Multimodal Vision AI (Gemini API)</strong>
+                <p>Send snapped photos to a lightweight backend endpoint (keeping API keys secret!) that detects exact materials, scale (paper vs building), cracks/damage, and generates bespoke Tanglish/Tamil/English roasts + blueprints.</p>
+              </div>
+            </div>
+            <div class="rm-step">
+              <div class="rm-dot">3</div>
+              <div>
+                <strong>Phase 3 — Community “Before → After” Feed</strong>
+                <p>Add user accounts, cloud photo storage, upvotes, local scrap/reuse marketplace & architect collaboration boards for abandoned buildings.</p>
+              </div>
+            </div>
+            <div class="rm-step">
+              <div class="rm-dot">4</div>
+              <div>
+                <strong>Phase 4 — Global Deploy & Installable App</strong>
+                <p>Host on a live HTTPS domain so camera access & one-tap home screen install work seamlessly on every phone worldwide.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="api-note">
+            <strong>Tip for Developers:</strong> In <code>app.js</code>, look for <code>analyzeWithRealVisionAI(imageDataUrl)</code> — plug in your backend endpoint URL to upgrade from Smart Demo Mode to live AI recognition without changing the UI!
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="Mobile navigation">
+      <button class="bnav-btn active" data-view="home" type="button">
+        <span class="bnav-ico" aria-hidden="true">📷</span>
+        <span data-i18n="navScan">Scan</span>
+      </button>
+      <button class="bnav-btn" data-view="saved" type="button">
+        <span class="bnav-ico" aria-hidden="true">🏆</span>
+        <span data-i18n="navSaved">My Saves</span>
+      </button>
+      <button class="bnav-btn" data-view="roadmap" type="button">
+        <span class="bnav-ico" aria-hidden="true">✨</span>
+        <span data-i18n="navGuide">AI Ready</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Scanning Animation Overlay -->
+  <div id="scanOverlay" class="modal-backdrop" hidden>
+    <div class="scan-modal">
+      <div class="scan-frame">
+        <div id="scanPreviewMedia" class="scan-preview-media"></div>
+        <div class="scan-laser"></div>
+        <span class="corner tl"></span><span class="corner tr"></span>
+        <span class="corner bl"></span><span class="corner br"></span>
+      </div>
+      <p id="scanStatusText" class="scan-status">Scanning...</p>
+    </div>
+  </div>
+
+  <!-- Live Camera Modal -->
+  <div id="cameraModal" class="modal-backdrop" hidden>
+    <div class="dialog-card camera-dialog">
+      <div class="dialog-head">
+        <h3 data-i18n="cameraTitle">Camera Scanner</h3>
+        <button id="closeCameraBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div id="cameraWrap" class="camera-wrap">
+        <video id="cameraVideo" autoplay playsinline muted></video>
+        <div class="camera-reticle">
+          <span class="corner tl"></span><span class="corner tr"></span>
+          <span class="corner bl"></span><span class="corner br"></span>
+        </div>
+        <p class="camera-hint" data-i18n="cameraHint">Frame the scrap item, furniture, or building</p>
+      </div>
+      <div id="cameraErrorBox" class="camera-error" hidden>
+        <p data-i18n="cameraFallback">Live camera is unavailable or blocked.</p>
+        <label class="btn btn-primary" for="photoUploadInput" data-i18n="uploadInstead">Upload a Photo</label>
+      </div>
+      <div id="cameraActions" class="camera-actions">
+        <button id="flipCameraBtn" class="btn btn-secondary" type="button">🔄 <span data-i18n="flipCam">Flip</span></button>
+        <button id="capturePhotoBtn" class="btn btn-primary btn-lg" type="button">📸 <span data-i18n="captureBtn">Snap & Roast</span></button>
+      </div>
+      <canvas id="captureCanvas" hidden></canvas>
+    </div>
+  </div>
+
+  <!-- Photo Confirm Modal (Demo Smart Match after upload/snap) -->
+  <div id="confirmModal" class="modal-backdrop" hidden>
+    <div class="dialog-card">
+      <div class="dialog-head">
+        <h3>Photo Captured!</h3>
+        <button id="closeConfirmBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="confirm-body">
+        <img id="confirmPreviewImg" class="confirm-img" alt="Captured preview" />
+        <p class="confirm-note" data-i18n="uploadPickPrompt"></p>
+        <input id="confirmItemInput" type="text" class="text-input" autocomplete="off" />
+        <div id="confirmQuickChips" class="confirm-chips"></div>
+      </div>
+      <div class="dialog-foot">
+        <button id="cancelConfirmBtn" class="btn btn-ghost" type="button" data-i18n="cancelBtn">Cancel</button>
+        <button id="submitConfirmBtn" class="btn btn-primary" type="button" data-i18n="confirmItemBtn">Confirm & Generate</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shareable Meme Card Modal -->
+  <div id="shareModal" class="modal-backdrop" hidden>
+    <div class="dialog-card share-dialog">
+      <div class="dialog-head">
+        <h3 data-i18n="shareTitle">Shareable Roast Card</h3>
+        <button id="closeShareBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="share-preview-wrap">
+        <canvas id="shareCanvas" width="720" height="900"></canvas>
+      </div>
+      <div class="dialog-foot share-foot">
+        <button id="downloadShareBtn" class="btn btn-primary" type="button">⬇️ <span data-i18n="downloadPng">Download PNG</span></button>
+        <button id="copyShareBtn" class="btn btn-secondary" type="button">📋 <span data-i18n="copyCaption">Copy Text</span></button>
+        <button id="nativeShareBtn" class="btn btn-accent" type="button" hidden>📤 <span data-i18n="shareNative">Share</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
+  <div id="toast" class="toast" hidden role="status"></div>
+
+  <script src="./data.js"></script>
+  <script src="./data-scales.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
