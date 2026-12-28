@@ -4969,3 +4969,65 @@ body.visitor-mode .nav-tab:not([data-view="market"])::after {
   color: #155A3D;
 }
 .rt-gps-badge.nearby { color: #9A6300; }
+
+/* ========================================================
+   v23: Fun & Tree Eligibility Unlock Gate
+   ======================================================== */
+.fun-lock-gate {
+  background: var(--surface);
+  border: 2px solid rgba(224, 145, 25, 0.5);
+  border-radius: 26px;
+  padding: clamp(18px, 3vw, 28px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 20px 48px rgba(120, 74, 10, 0.12);
+}
+.fun-lock-gate[hidden],
+.fun-unlocked-wrap[hidden] {
+  display: none !important;
+}
+.fun-lock-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+.fun-lock-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+}
+.fun-lock-item.done {
+  background: #E8F7EF;
+  border-color: #1F7A54;
+}
+.fun-lock-item strong {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+.fun-lock-item small {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.fun-vip-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 14px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(46, 204, 113, 0.18), rgba(255, 193, 7, 0.18));
+  border: 1.5px solid rgba(31, 122, 84, 0.35);
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--primary-dark);
+}
+[data-theme="dark"] .fun-vip-strip { color: #7EE3B1; }

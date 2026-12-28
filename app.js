@@ -4345,7 +4345,7 @@
       b.classList.toggle('active', b.dataset.funTab === activeFunTab);
     });
     const box = $('funStageBox');
-    const userLv = (G.getLevelInfo ? G.getLevelInfo().level : 1);
+    const userLv = (G.getScoreLevelInfo ? G.getScoreLevelInfo().curr.level : 1);
 
     if (activeFunTab === 'vidukathai') {
       const r = FN.VIDUKATHAI[riddleIdx % FN.VIDUKATHAI.length];
@@ -4765,7 +4765,81 @@
     });
   }
 
+  // ========================================================
+  // v23: Fun & Tree Eligibility Gate
+  // Requires: (1) Daily Login Today, (2) 1 Make/Reuse/Clean-Up Today,
+  //           (3) 1 Buy or Sell in Market, (4) Lv.3+ OR Score >= 280
+  // ========================================================
+  const MIN_FUN_LEVEL = 3;
+  const MIN_FUN_SCORE = 280;
+
+  function checkFunTreeAccess() {
+    const loggedIn = Boolean(AU && AU.isLoggedIn());
+    const daily = S ? S.getDailyStatus() : { missions: [] };
+    const scanM = daily.missions.find((m) => m.id === 'scan');
+    const cleanM = daily.missions.find((m) => m.id === 'cleanup');
+    const madeToday = Boolean((scanM && scanM.progress > 0) || (cleanM && cleanM.progress > 0));
+    const ordersCount = MK ? (MK.getOrders() || []).length : 0;
+    const myListingsCount = MK ? (MK.getPosts('all') || []).filter((p) => p.isMine).length : 0;
+    const hasBuyOrSell = (ordersCount + myListingsCount) > 0;
+    const lvInfo = G.getScoreLevelInfo ? G.getScoreLevelInfo() : { curr: { level: 1 } };
+    const currLevel = (lvInfo && lvInfo.curr && lvInfo.curr.level) || 1;
+    const currScore = (G.getData && G.getData().score) || 0;
+    const meetsScoreLevel = currLevel >= MIN_FUN_LEVEL || currScore >= MIN_FUN_SCORE;
+
+    const checks = [
+      { id: 'login', ok: loggedIn, title: '🔐 Daily Login Today', detail: loggedIn ? 'Signed in today!' : 'Login is compulsory every day', cta: 'Sign In', action: () => { if (typeof syncAuthGate === 'function') syncAuthGate(false); } },
+      { id: 'make', ok: madeToday, title: '🛠️ Make / Scan 1 Item Today', detail: madeToday ? 'Daily activity completed!' : 'Scan a reuse build or post a Live Clean-Up', cta: 'Scan & Make', action: () => switchView('home') },
+      { id: 'market', ok: hasBuyOrSell, title: '🛒 Buy or Sell 1 Item', detail: hasBuyOrSell ? `${ordersCount} bought • ${myListingsCount} listed` : 'Reserve or post 1 creation in 360° Market', cta: 'Open Market', action: () => switchView('market') },
+      { id: 'score', ok: meetsScoreLevel, title: `⭐ Reach Lv.${MIN_FUN_LEVEL} or ${MIN_FUN_SCORE}+ Score`, detail: `Current: Lv.${currLevel} • ${currScore} pts`, cta: 'Earn Score', action: () => switchView('social') }
+    ];
+    const doneCount = checks.filter((c) => c.ok).length;
+    return {
+      allowed: doneCount === checks.length,
+      doneCount,
+      total: checks.length,
+      currLevel,
+      currScore,
+      checks
+    };
+  }
+
   function renderFunAndTree() {
+    const gate = $('funLockGate');
+    const content = $('funUnlockedContent');
+    if (!gate || !content) return;
+    const access = checkFunTreeAccess();
+
+    if (!access.allowed) {
+      stopQcTimer();
+      gate.hidden = false;
+      content.hidden = true;
+      const pct = Math.round((access.doneCount / access.total) * 100);
+      if ($('funUnlockBar')) $('funUnlockBar').style.width = `${pct}%`;
+      if ($('funUnlockPct')) $('funUnlockPct').textContent = `${access.doneCount} / ${access.total} Done`;
+      if ($('funLockChecklist')) {
+        $('funLockChecklist').innerHTML = access.checks.map((c) => `
+          <div class="fun-lock-item ${c.ok ? 'done' : ''}">
+            <div>
+              <strong>${c.ok ? '✅' : '🔒'} ${c.title}</strong>
+              <small>${c.detail}</small>
+            </div>
+            ${c.ok ? '' : `<button type="button" class="btn btn-primary btn-sm" data-fun-unlock="${c.id}">${c.cta}</button>`}
+          </div>
+        `).join('');
+        $('funLockChecklist').querySelectorAll('[data-fun-unlock]').forEach((btn) => {
+          const item = access.checks.find((x) => x.id === btn.dataset.funUnlock);
+          if (item) btn.addEventListener('click', item.action);
+        });
+      }
+      return;
+    }
+
+    gate.hidden = true;
+    content.hidden = false;
+    if ($('funAccessPill')) {
+      $('funAccessPill').textContent = `👑 VIP Unlocked • Lv.${access.currLevel} • ${access.currScore.toLocaleString('en-IN')} pts`;
+    }
     renderTreeCard();
     renderRealTrees();
     renderFunZone();

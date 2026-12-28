@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=22" />
+  <link rel="stylesheet" href="./styles.css?v=23" />
 </head>
 <body class="auth-locked">
   <!-- Dynamic Anti-Leak Watermark Overlay (active on every page) -->
@@ -879,10 +879,34 @@
         <div id="marketGrid" class="market-grid"></div>
       </section>
 
-      <!-- FUN ZONE & MY LIVING ECO TREE VIEW (v20) -->
+      <!-- FUN ZONE & MY LIVING ECO TREE VIEW (v20–v23: Score + Daily Login + Make + Buy/Sell Gate) -->
       <section id="viewFun" class="view" aria-label="Fun Zone and Living Eco Tree">
-        <!-- Living Eco Tree Card -->
-        <article class="tree-card">
+        <!-- Unlock Gate Card (shown until all 4 criteria are met!) -->
+        <article id="funLockGate" class="fun-lock-gate" hidden aria-label="Unlock Fun and Tree Arena">
+          <div class="fun-lock-head">
+            <span class="live-dot-badge">🔒 SCORE &amp; ACTIVITY UNLOCK</span>
+            <h2 class="section-title" style="margin-top:4px">Unlock Fun Zone &amp; Eco Tree!</h2>
+            <p class="geo-sub">Idhu ellā user-kum direct-a open aagathu — <strong>daily login + 1 make + Buy/Sell + Lv.3 (280+ Score)</strong> mudicha VIP Fun &amp; Tree club open aagum! 🌟</p>
+          </div>
+          <div class="xp-row" style="margin:4px 0">
+            <div class="xp-track"><div id="funUnlockBar" class="xp-fill"></div></div>
+            <span id="funUnlockPct" class="xp-text">0 / 4 Done</span>
+          </div>
+          <div id="funLockChecklist" class="fun-lock-list"></div>
+          <p class="geo-sub" style="font-size:0.74rem;margin:0">
+            ✨ Complete all 4 checks to unlock Vidukathai, Kadi Jokes, Picture Guess, Timed Challenges, Virtual Eco Tree &amp; Real-World Monthly Tree Tracker!
+          </p>
+        </article>
+
+        <!-- Unlocked Content Wrapper -->
+        <div id="funUnlockedContent" class="fun-unlocked-wrap">
+          <div id="funVipStrip" class="fun-vip-strip">
+            <span id="funAccessPill">🎉 VIP Active • Unlocked for Today!</span>
+            <small>Daily login + make + Buy/Sell + Lv.3+</small>
+          </div>
+
+          <!-- Living Eco Tree Card -->
+          <article class="tree-card">
           <div class="tree-visual-col">
             <div id="ecoTreeSvgSlot" class="eco-tree-slot"></div>
             <div class="tree-rename-row">
@@ -953,6 +977,7 @@
 
           <div id="funStageBox" class="fun-stage-box"></div>
         </article>
+        </div>
       </section>
 
       <!-- PHASE 2 AI ROADMAP VIEW -->
@@ -1544,24 +1569,24 @@
   <div id="toast" class="toast" hidden role="status"></div>
   <button id="updateReadyBtn" class="update-banner" type="button" hidden>✨ New update ready — Tap to refresh</button>
 
-  <script src="./data.js?v=22"></script>
-  <script src="./data-scales.js?v=22"></script>
-  <script src="./vision-engine.js?v=22"></script>
-  <script src="./ai-vision.js?v=22"></script>
-  <script src="./anti-fraud.js?v=22"></script>
-  <script src="./step-auditor.js?v=22"></script>
-  <script src="./reconnect-manager.js?v=22"></script>
-  <script src="./auth-audit.js?v=22"></script>
-  <script src="./billing.js?v=22"></script>
-  <script src="./voice-coach.js?v=22"></script>
-  <script src="./marketplace.js?v=22"></script>
-  <script src="./fun-zone.js?v=22"></script>
-  <script src="./tree-garden.js?v=22"></script>
-  <script src="./login-showcase.js?v=22"></script>
-  <script src="./privacy-shield.js?v=22"></script>
-  <script src="./gamification.js?v=22"></script>
-  <script src="./social.js?v=22"></script>
-  <script src="./genius-coach.js?v=22"></script>
-  <script src="./app.js?v=22"></script>
+  <script src="./data.js?v=23"></script>
+  <script src="./data-scales.js?v=23"></script>
+  <script src="./vision-engine.js?v=23"></script>
+  <script src="./ai-vision.js?v=23"></script>
+  <script src="./anti-fraud.js?v=23"></script>
+  <script src="./step-auditor.js?v=23"></script>
+  <script src="./reconnect-manager.js?v=23"></script>
+  <script src="./auth-audit.js?v=23"></script>
+  <script src="./billing.js?v=23"></script>
+  <script src="./voice-coach.js?v=23"></script>
+  <script src="./marketplace.js?v=23"></script>
+  <script src="./fun-zone.js?v=23"></script>
+  <script src="./tree-garden.js?v=23"></script>
+  <script src="./login-showcase.js?v=23"></script>
+  <script src="./privacy-shield.js?v=23"></script>
+  <script src="./gamification.js?v=23"></script>
+  <script src="./social.js?v=23"></script>
+  <script src="./genius-coach.js?v=23"></script>
+  <script src="./app.js?v=23"></script>
 </body>
 </html>
