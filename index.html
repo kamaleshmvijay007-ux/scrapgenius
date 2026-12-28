@@ -180,6 +180,32 @@
           </div>
         </div>
 
+        <!-- Exciting Before -> After Transformation Reveal Card -->
+        <article id="transformCard" class="transform-card" aria-label="Before and after transformation">
+          <div class="tf-side tf-before">
+            <span class="tf-label">📸 YOU SHOWED</span>
+            <div id="tfBeforeMedia" class="tf-media"></div>
+            <strong id="tfBeforeName" class="tf-name">Plastic Bottle</strong>
+            <span id="tfBeforeMeta" class="tf-meta">Empty • ~9 × 22 cm</span>
+          </div>
+
+          <div class="tf-arrow-col" aria-hidden="true">
+            <div class="tf-arrow-circle">➜</div>
+            <span class="tf-magic-tag">TURNS INTO</span>
+          </div>
+
+          <div class="tf-side tf-after">
+            <span class="tf-label tf-label-good">✨ NEW USE</span>
+            <div id="tfAfterIcon" class="tf-after-icon">🌱</div>
+            <strong id="tfAfterName" class="tf-name">Self-Watering Planter</strong>
+            <span id="tfAfterMeta" class="tf-meta tf-meta-good">Saves ₹140 • 12 min</span>
+            <button id="tfStartBtn" class="btn btn-primary btn-sm tf-start-btn" type="button">🚀 Start Making Now!</button>
+          </div>
+        </article>
+
+        <!-- 3 Visual Option Previews ("What Can You Make?") -->
+        <div id="tfOptionsRow" class="tf-options-row" role="group" aria-label="Choose what to turn this into"></div>
+
         <article class="verdict-card">
           <div class="verdict-top">
             <div class="media-col">
@@ -528,86 +554,128 @@
     </div>
   </div>
 
-  <!-- Live Camera Modal (Zero-Text Geometric Capture!) -->
-  <div id="cameraModal" class="modal-backdrop" hidden>
-    <div class="dialog-card camera-dialog">
-      <div class="dialog-head">
-        <h3 data-i18n="cameraTitle">Camera Scanner</h3>
-        <button id="closeCameraBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
-      </div>
-      <div class="cam-ref-row" role="group" aria-label="Size reference">
+  <!-- TRUE FULL-SCREEN Live Camera Modal -->
+  <div id="cameraModal" class="fs-camera-modal" hidden>
+    <video id="cameraVideo" class="fs-video" autoplay playsinline muted></video>
+    <canvas id="cameraHudCanvas" class="fs-hud-canvas" width="720" height="1280"></canvas>
+
+    <!-- Floating Top Controls -->
+    <div class="fs-topbar">
+      <button id="closeCameraBtn" class="fs-icon-btn" type="button" aria-label="Close camera">✕</button>
+      <div class="fs-ref-scroll" role="group" aria-label="Size reference">
         <button class="cam-ref-pill active" data-camref="auto" type="button">✨ Auto</button>
         <button class="cam-ref-pill" data-camref="micro" type="button">✋ Hand</button>
         <button class="cam-ref-pill" data-camref="midi" type="button">🪑 Chair</button>
         <button class="cam-ref-pill" data-camref="macro" type="button">🚪 Building</button>
       </div>
-      <div id="cameraWrap" class="camera-wrap">
-        <video id="cameraVideo" autoplay playsinline muted></video>
-        <canvas id="cameraHudCanvas" class="camera-hud-canvas" width="480" height="360"></canvas>
-        <p id="cameraLiveStatus" class="camera-hint">Point at any waste or building — zero typing!</p>
-      </div>
-      <div id="cameraErrorBox" class="camera-error" hidden>
-        <p data-i18n="cameraFallback">Live camera is unavailable or blocked.</p>
-        <label class="btn btn-primary" for="photoUploadInput" data-i18n="uploadInstead">Upload a Photo</label>
-      </div>
-      <div id="cameraActions" class="camera-actions">
-        <button id="flipCameraBtn" class="btn btn-secondary" type="button">🔄 <span data-i18n="flipCam">Flip</span></button>
-        <button id="capturePhotoBtn" class="btn btn-primary btn-lg" type="button">📸 <span data-i18n="captureBtn">Snap & Analyze</span></button>
-      </div>
-      <canvas id="captureCanvas" hidden></canvas>
+      <div style="width:42px;flex-shrink:0"></div>
     </div>
+
+    <!-- Floating Live Status Pill -->
+    <div class="fs-status-wrap">
+      <p id="cameraLiveStatus" class="fs-status-pill">Point camera at any item, waste, or building</p>
+    </div>
+
+    <!-- Error / No Camera Fallback -->
+    <div id="cameraErrorBox" class="fs-error-box" hidden>
+      <span class="fs-err-ico">📷</span>
+      <h3>Camera is blocked on this device</h3>
+      <p data-i18n="cameraFallback">Live camera is unavailable — choose a photo from your gallery instead!</p>
+      <label class="btn btn-primary btn-lg" for="photoUploadInput" data-i18n="uploadInstead">Choose Photo</label>
+    </div>
+
+    <!-- Floating Bottom Shutter Bar -->
+    <div id="cameraActions" class="fs-bottombar">
+      <label class="fs-side-btn" for="photoUploadInput" title="Upload from gallery">
+        <span aria-hidden="true">🖼️</span>
+        <small>Gallery</small>
+      </label>
+      <button id="capturePhotoBtn" class="fs-shutter-btn" type="button" aria-label="Take photo and analyze">
+        <span class="fs-shutter-inner"></span>
+      </button>
+      <button id="flipCameraBtn" class="fs-side-btn" type="button" title="Switch camera">
+        <span aria-hidden="true">🔄</span>
+        <small data-i18n="flipCam">Flip</small>
+      </button>
+    </div>
+    <canvas id="captureCanvas" hidden></canvas>
   </div>
 
-  <!-- Live Camera Guided Coach Modal -->
-  <div id="guideModal" class="modal-backdrop" hidden>
-    <div class="dialog-card guide-dialog">
-      <div class="dialog-head">
-        <div>
-          <h3>🎥 Live Camera Builder Guide</h3>
-          <span id="guideStepBadge" class="guide-step-badge">Step 1 of 3</span>
-        </div>
-        <button id="closeGuideBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
-      </div>
+  <!-- TRUE FULL-SCREEN Live Camera Guided Coach -->
+  <div id="guideModal" class="fs-camera-modal" hidden>
+    <video id="guideVideo" class="fs-video" autoplay playsinline muted></video>
+    <canvas id="guideCanvas" class="fs-hud-canvas fs-guide-canvas" width="720" height="1080"></canvas>
 
-      <div class="guide-stage">
-        <video id="guideVideo" autoplay playsinline muted hidden></video>
-        <canvas id="guideCanvas" width="520" height="340"></canvas>
-        <div id="guideLivePills" class="guide-live-pills">
-          <span id="gpLight" class="gp-pill">💡 Light: Good</span>
-          <span id="gpCenter" class="gp-pill">🎯 Frame: Ready</span>
-          <span id="gpTilt" class="gp-pill">📐 Tilt: 0°</span>
-        </div>
+    <div class="fs-topbar">
+      <button id="closeGuideBtn" class="fs-icon-btn" type="button" aria-label="Close guide">✕</button>
+      <div class="fs-guide-pills">
+        <span id="guideStepBadge" class="fs-step-pill">Step 1</span>
+        <span id="gpLight" class="gp-pill">💡 Light</span>
+        <span id="gpCenter" class="gp-pill">🎯 Frame</span>
+        <span id="gpTilt" class="gp-pill">📐 0°</span>
       </div>
+      <div style="width:42px;flex-shrink:0"></div>
+    </div>
 
-      <div class="guide-instruction-box">
-        <strong id="guideStepText">Line up the object inside the dashed cut/fold zone.</strong>
+    <div class="fs-guide-bottom">
+      <div class="fs-guide-card">
+        <strong id="guideStepText">Line up the object inside the dashed guide lines.</strong>
         <p id="guideFeedbackText" class="guide-feedback"></p>
       </div>
-
-      <div class="dialog-foot guide-foot">
+      <div class="fs-guide-actions">
         <button id="guidePrevBtn" class="btn btn-secondary btn-sm" type="button">← Prev</button>
-        <button id="guideVerifyBtn" class="btn btn-primary" type="button">📸 Verify This Step (+20 XP)</button>
+        <button id="guideVerifyBtn" class="btn btn-primary" type="button">📸 Done This Step (+20 XP)</button>
         <button id="guideNextBtn" class="btn btn-secondary btn-sm" type="button">Next →</button>
       </div>
     </div>
   </div>
 
-  <!-- Photo Confirm / Wrong-Guess Fix Modal -->
+  <!-- Accurate Photo Details & Goal Intake Modal (Shown right after Snap/Upload!) -->
   <div id="confirmModal" class="modal-backdrop" hidden>
-    <div class="dialog-card">
+    <div class="dialog-card intake-dialog">
       <div class="dialog-head">
-        <h3>Fine-Tune Detected Item</h3>
+        <div>
+          <h3>🔎 Confirm Your Item & Goal</h3>
+          <span id="intakeAutoNote" class="guide-step-badge">Tell us quickly so ideas match accurately!</span>
+        </div>
         <button id="closeConfirmBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
       </div>
+
       <div class="confirm-body">
-        <img id="confirmPreviewImg" class="confirm-img" alt="Captured preview" />
-        <p class="confirm-note">Tap a quick icon to swap — or type any custom object/building:</p>
-        <input id="confirmItemInput" type="text" class="text-input" autocomplete="off" />
+        <div class="intake-preview-row">
+          <img id="confirmPreviewImg" class="intake-img" alt="Your submitted photo" hidden />
+          <div id="intakeEmojiBox" class="intake-emoji-box" hidden>📦</div>
+          <div class="intake-detected">
+            <span class="mini-label">DETECTED SHAPE & SIZE</span>
+            <strong id="intakeShapeSummary">Checking shape...</strong>
+            <div id="intakeSwatches" class="swatch-row"></div>
+          </div>
+        </div>
+
+        <label class="field-label">1. What is this item? (tap or type)</label>
+        <input id="confirmItemInput" type="text" class="text-input" autocomplete="off" placeholder="e.g. plastic bottle, torn paper, old cycle, empty room..." />
         <div id="confirmQuickChips" class="confirm-chips"></div>
+
+        <label class="field-label">2. Condition right now:</label>
+        <div id="intakeCondRow" class="intake-pills" role="group" aria-label="Item condition">
+          <button class="intake-pill active" data-cond="empty" type="button">🫙 Empty / Spare</button>
+          <button class="intake-pill" data-cond="broken" type="button">💔 Broken / Torn</button>
+          <button class="intake-pill" data-cond="old" type="button">🕰️ Old / Unused</button>
+          <button class="intake-pill" data-cond="street" type="button">🗑️ Street Waste</button>
+        </div>
+
+        <label class="field-label">3. What do you want to turn it into?</label>
+        <div id="intakeGoalRow" class="intake-pills" role="group" aria-label="Target goal">
+          <button class="intake-pill active" data-goal="quick" type="button">⚡ Quick Easy Use</button>
+          <button class="intake-pill" data-goal="useful" type="button">🛠️ Home / Garden</button>
+          <button class="intake-pill" data-goal="big" type="button">🏆 Big Creative Build</button>
+          <button class="intake-pill goal-bin" data-goal="bin" type="button">🔴 Put in Dustbin (Live)</button>
+        </div>
       </div>
-      <div class="dialog-foot">
+
+      <div class="dialog-foot intake-foot">
         <button id="cancelConfirmBtn" class="btn btn-ghost" type="button" data-i18n="cancelBtn">Cancel</button>
-        <button id="submitConfirmBtn" class="btn btn-primary" type="button" data-i18n="confirmItemBtn">Confirm & Generate</button>
+        <button id="submitConfirmBtn" class="btn btn-primary btn-lg" type="button">✨ Show What It Becomes!</button>
       </div>
     </div>
   </div>

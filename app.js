@@ -20,6 +20,9 @@
     currentGeo: null,
     refScale: 'auto',
     peekMax: false,
+    selectedCond: 'empty',
+    selectedGoal: 'useful',
+    pendingCandidateId: null,
     guideStepIdx: 0,
     guideStream: null,
     guideLoop: null,
@@ -329,7 +332,7 @@
     }, 105);
   }
 
-  function runScan(item, photoDataUrl, fromSpin, geoData) {
+  function runScan(item, photoDataUrl, fromSpin, geoData, initialTier) {
     stopTimer();
     const overlay = $('scanOverlay');
     const media = $('scanPreviewMedia');
@@ -347,22 +350,22 @@
     const interval = setInterval(() => {
       lineIdx = (lineIdx + 1) % lines.length;
       status.textContent = lines[lineIdx];
-    }, 360);
+    }, 340);
 
     setTimeout(() => {
       clearInterval(interval);
       overlay.hidden = true;
-      finishScan(item, photoDataUrl, null, fromSpin, geoData);
-    }, 1150);
+      finishScan(item, photoDataUrl, null, fromSpin, geoData, initialTier);
+    }, 1050);
   }
 
-  function finishScan(item, photoDataUrl, anchorEl, fromSpin, geoData) {
+  function finishScan(item, photoDataUrl, anchorEl, fromSpin, geoData, initialTier) {
     state.currentItem = item;
     state.currentPhoto = photoDataUrl;
     state.currentGeo = geoData || (photoDataUrl ? state.currentGeo : null);
     state.peekMax = false;
     state.roastIdx = 0;
-    state.tierIdx = 0;
+    state.tierIdx = typeof initialTier === 'number' ? initialTier : (state.selectedGoal === 'big' ? 2 : state.selectedGoal === 'useful' ? 1 : 0);
     state.checkedSteps = {};
     resetTimerToTier();
     renderResult();
@@ -432,8 +435,61 @@
       btn.classList.toggle('active', idx === state.tierIdx);
     });
 
+    renderTransformShowcase();
     renderGeometryPanel();
     renderTier();
+  }
+
+  function getCondLabel(c) {
+    if (c === 'broken') return 'Broken / Torn';
+    if (c === 'old') return 'Old / Unused';
+    if (c === 'street') return 'Street Waste';
+    return 'Empty / Spare';
+  }
+
+  function getTierOutcomeIcon(tierIdx, scale) {
+    if (scale === 'macro') return tierIdx === 0 ? '🎨' : tierIdx === 1 ? '☕' : '☀️';
+    if (tierIdx === 0) return '⚡';
+    if (tierIdx === 1) return '🌱';
+    return '🏆';
+  }
+
+  function renderTransformShowcase() {
+    const item = state.currentItem;
+    if (!item || !$('transformCard')) return;
+    const tier = item.tiers[state.tierIdx] || item.tiers[0];
+    const geo = state.currentGeo || syntheticGeoForItem(item);
+
+    $('tfBeforeMedia').innerHTML = state.currentPhoto
+      ? `<img src="${state.currentPhoto}" alt="${pick(item.name)}" />`
+      : `<span aria-hidden="true">${item.emoji}</span>`;
+    $('tfBeforeName').textContent = pick(item.name);
+    $('tfBeforeMeta').textContent = `${getCondLabel(state.selectedCond)} • ${geo.dims}`;
+
+    $('tfAfterIcon').textContent = getTierOutcomeIcon(state.tierIdx, item.scale);
+    $('tfAfterName').textContent = pick(tier.title);
+    $('tfAfterMeta').textContent = `Saves ${formatMoney(tier.savings)} • ${getTimeLabel(tier)}`;
+
+    const row = $('tfOptionsRow');
+    row.innerHTML = item.tiers.map((tr, i) => `
+      <button type="button" class="tf-opt-card ${i === state.tierIdx ? 'active' : ''}" data-tf-idx="${i}">
+        <div class="tf-opt-top">
+          <span>${getTierOutcomeIcon(i, item.scale)} Option ${i + 1}</span>
+          <span>⏱️ ${getTimeLabel(tr)}</span>
+        </div>
+        <div class="tf-opt-title">${pick(tr.title)}</div>
+        <div class="tf-opt-save">Save ${formatMoney(tr.savings)}</div>
+      </button>
+    `).join('');
+
+    row.querySelectorAll('.tf-opt-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        G.playSfx('pop');
+        state.tierIdx = Number(btn.dataset.tfIdx);
+        resetTimerToTier();
+        renderResult();
+      });
+    });
   }
 
   function renderTier() {
@@ -769,7 +825,7 @@
     }).join('');
   }
 
-  // Zero-Text Instant Geometric Scan (from live camera snap OR photo upload!)
+  // Accurate Photo/Snap Flow: Analyze shape & size FIRST, then show Photo + quick 1-tap Condition/Goal intake!
   async function analyzeAndLaunchPhoto(dataUrl) {
     const aiMatch = await analyzeWithRealVisionAI(dataUrl);
     let geo = null;
@@ -777,19 +833,23 @@
     const matched = aiMatch || (geo && window.SG_ITEMS.find((x) => x.id === geo.candidateId)) || window.SG_ITEMS[0];
     state.currentGeo = geo || syntheticGeoForItem(matched);
     state.pendingPhoto = dataUrl;
-    runScan(matched, dataUrl, false, state.currentGeo);
+    state.pendingCandidateId = matched.id;
+    openPhotoConfirm(dataUrl, matched, state.currentGeo);
   }
 
-  // Camera Handling (with Real-Time Live Geometry HUD!)
+  // Full-Screen Camera Handling (HD stream + Real-Time Geometry HUD!)
   async function startCamera() {
     stopCamera();
     $('cameraErrorBox').hidden = true;
-    $('cameraWrap').hidden = false;
     $('cameraActions').hidden = false;
+    $('cameraVideo').hidden = false;
+    $('cameraHudCanvas').hidden = false;
     $('cameraModal').hidden = false;
+    document.body.style.overflow = 'hidden';
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      $('cameraWrap').hidden = true;
+      $('cameraVideo').hidden = true;
+      $('cameraHudCanvas').hidden = true;
       $('cameraActions').hidden = true;
       $('cameraErrorBox').hidden = false;
       return;
@@ -797,7 +857,11 @@
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: state.facingMode },
+        video: {
+          facingMode: state.facingMode,
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
         audio: false
       });
       state.cameraStream = stream;
@@ -809,18 +873,20 @@
         const geo = V.analyzeSource(vid, state.refScale);
         const hud = $('cameraHudCanvas');
         V.drawGeometryOverlay(hud, null, geo, effectiveGeniusLevel(), 0);
-        const alignMsg = geo.alignmentStatus === 'centered' ? 'Centered ✅' : 'Move closer to center 🎯';
-        const lightMsg = geo.lightingStatus === 'dark' ? 'Needs more light 💡' : 'Light OK';
+        const alignMsg = geo.alignmentStatus === 'centered' ? 'Centered ✅' : 'Center item 🎯';
+        const lightMsg = geo.lightingStatus === 'dark' ? 'More light 💡' : 'Light OK';
         $('cameraLiveStatus').textContent = `${geo.dims} • ${alignMsg} • ${lightMsg}`;
-      }, 360);
+      }, 340);
     } catch (_) {
-      $('cameraWrap').hidden = true;
+      $('cameraVideo').hidden = true;
+      $('cameraHudCanvas').hidden = true;
       $('cameraActions').hidden = true;
       $('cameraErrorBox').hidden = false;
     }
   }
 
   function stopCamera() {
+    document.body.style.overflow = '';
     if (state.camHudLoop) { clearInterval(state.camHudLoop); state.camHudLoop = null; }
     if (state.cameraStream) {
       state.cameraStream.getTracks().forEach((tr) => tr.stop());
@@ -846,10 +912,12 @@
         V.analyzeDataUrl(state.currentPhoto, state.refScale).then((g) => {
           state.currentGeo = g;
           renderGeometryPanel();
+          renderTransformShowcase();
         }).catch(() => {});
       } else if (state.currentItem) {
         state.currentGeo = syntheticGeoForItem(state.currentItem);
         renderGeometryPanel();
+        renderTransformShowcase();
       }
     });
   });
@@ -860,18 +928,19 @@
     renderGeometryPanel();
   });
 
-  $('swapItemBtn').addEventListener('click', () => openPhotoConfirm(state.currentPhoto || ''));
+  $('swapItemBtn').addEventListener('click', () => openPhotoConfirm(state.currentPhoto || '', state.currentItem, state.currentGeo));
+  if ($('tfStartBtn')) $('tfStartBtn').addEventListener('click', openGuideModal);
 
   $('capturePhotoBtn').addEventListener('click', () => {
     const video = $('cameraVideo');
     const canvas = $('captureCanvas');
     if (!video.videoWidth) return;
-    const maxW = 720;
+    const maxW = 960;
     const scale = Math.min(1, maxW / video.videoWidth);
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
     canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
     stopCamera();
     $('cameraModal').hidden = true;
     analyzeAndLaunchPhoto(dataUrl);
@@ -888,54 +957,97 @@
     e.target.value = '';
   });
 
-  function openPhotoConfirm(dataUrl) {
+  function openPhotoConfirm(dataUrl, suggestedItem, geo) {
     state.pendingPhoto = dataUrl || null;
-    $('confirmPreviewImg').hidden = !dataUrl;
-    if (dataUrl) $('confirmPreviewImg').src = dataUrl;
-    $('confirmItemInput').value = '';
+    const item = suggestedItem || state.currentItem || window.SG_ITEMS[0];
+    state.pendingCandidateId = item.id;
+    const g = geo || state.currentGeo || syntheticGeoForItem(item);
+
+    const hasPhoto = Boolean(dataUrl);
+    $('confirmPreviewImg').hidden = !hasPhoto;
+    $('intakeEmojiBox').hidden = hasPhoto;
+    if (hasPhoto) $('confirmPreviewImg').src = dataUrl;
+    else $('intakeEmojiBox').textContent = item.emoji || '📦';
+
+    $('intakeShapeSummary').textContent = `${g.shapeClass.replace(/_/g, ' ')} • ${g.dims} (${g.confidence}% match)`;
+    $('intakeSwatches').innerHTML = (g.swatches || []).slice(0, 4).map((s) => `<span class="swatch-dot" style="background:${s.hex}" title="${s.hex}"></span>`).join('');
+    $('confirmItemInput').value = pick(item.name);
+
     const chipsWrap = $('confirmQuickChips');
-    chipsWrap.innerHTML = window.SG_ITEMS.map((item) => `
-      <button class="quick-chip" type="button" data-pick-id="${item.id}">${item.emoji} ${pick(item.name)}</button>
+    chipsWrap.innerHTML = window.SG_ITEMS.map((it) => `
+      <button class="quick-chip ${it.id === item.id ? 'cleanup-chip active' : ''}" type="button" data-pick-id="${it.id}">${it.emoji} ${pick(it.name)}</button>
     `).join('');
     chipsWrap.querySelectorAll('.quick-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         const found = window.SG_ITEMS.find((x) => x.id === chip.dataset.pickId);
-        $('confirmModal').hidden = true;
-        if (found) {
-          state.currentGeo = state.pendingPhoto && state.currentGeo ? state.currentGeo : syntheticGeoForItem(found);
-          runScan(found, state.pendingPhoto, false, state.currentGeo);
-        }
+        if (!found) return;
+        state.pendingCandidateId = found.id;
+        $('confirmItemInput').value = pick(found.name);
+        if (!state.pendingPhoto) $('intakeEmojiBox').textContent = found.emoji;
+        chipsWrap.querySelectorAll('.quick-chip').forEach((c) => c.classList.remove('cleanup-chip', 'active'));
+        chip.classList.add('cleanup-chip', 'active');
       });
     });
+
+    // Condition & Goal pills sync
+    document.querySelectorAll('#intakeCondRow .intake-pill').forEach((p) => {
+      p.classList.toggle('active', p.dataset.cond === state.selectedCond);
+    });
+    document.querySelectorAll('#intakeGoalRow .intake-pill').forEach((p) => {
+      p.classList.toggle('active', p.dataset.goal === state.selectedGoal);
+    });
+
     $('confirmModal').hidden = false;
-    setTimeout(() => $('confirmItemInput').focus(), 80);
   }
 
-  // Live Camera Guided Coach (AR-Style Step-by-Step Overlay!)
+  document.querySelectorAll('#intakeCondRow .intake-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      G.playSfx('pop');
+      state.selectedCond = btn.dataset.cond;
+      document.querySelectorAll('#intakeCondRow .intake-pill').forEach((p) => p.classList.toggle('active', p === btn));
+      if (state.selectedCond === 'street') {
+        state.selectedGoal = 'bin';
+        document.querySelectorAll('#intakeGoalRow .intake-pill').forEach((p) => p.classList.toggle('active', p.dataset.goal === 'bin'));
+      }
+    });
+  });
+
+  document.querySelectorAll('#intakeGoalRow .intake-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      G.playSfx('pop');
+      state.selectedGoal = btn.dataset.goal;
+      document.querySelectorAll('#intakeGoalRow .intake-pill').forEach((p) => p.classList.toggle('active', p === btn));
+    });
+  });
+
+  // Live Camera Guided Coach (TRUE FULL-SCREEN AR-Style Step-by-Step Overlay!)
   async function openGuideModal() {
     if (!state.currentItem) return;
     state.guideStepIdx = 0;
     $('guideFeedbackText').textContent = '';
     $('guideModal').hidden = false;
+    document.body.style.overflow = 'hidden';
     updateGuideStepUi();
-    stopGuideCamera();
+    stopGuideCamera(false);
 
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
         state.guideStream = stream;
         const vid = $('guideVideo');
         vid.srcObject = stream;
         state.guideLoop = setInterval(() => {
           if (!vid.videoWidth || $('guideModal').hidden) return;
           const geo = V.analyzeSource(vid, state.refScale);
-          V.drawGeometryOverlay($('guideCanvas'), vid, geo, effectiveGeniusLevel(), state.guideStepIdx);
+          V.drawGeometryOverlay($('guideCanvas'), null, geo, effectiveGeniusLevel(), state.guideStepIdx);
           updateGuidePills(geo);
         }, 280);
         return;
       } catch (_) {}
     }
-    // Fallback preview using snapped photo or schematic canvas
     const geo = state.currentGeo || syntheticGeoForItem(state.currentItem);
     updateGuidePills(geo);
     renderGuideFallbackCanvas(geo);
@@ -949,11 +1061,11 @@
       img.src = state.currentPhoto;
     } else {
       const ctx = cv.getContext('2d');
-      ctx.fillStyle = '#182A21';
+      ctx.fillStyle = '#14221B';
       ctx.fillRect(0, 0, cv.width, cv.height);
-      ctx.font = '96px system-ui, sans-serif';
+      ctx.font = '130px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(state.currentItem.emoji, cv.width / 2, cv.height / 2 + 28);
+      ctx.fillText(state.currentItem.emoji, cv.width / 2, cv.height / 2 + 30);
       ctx.textAlign = 'left';
       V.drawGeometryOverlay(cv, null, geo, effectiveGeniusLevel(), state.guideStepIdx);
     }
@@ -961,15 +1073,15 @@
 
   function updateGuidePills(geo) {
     const lp = $('gpLight');
-    lp.textContent = geo.lightingStatus === 'dark' ? '💡 Light: Too dark' : geo.lightingStatus === 'bright' ? '💡 Light: Glare' : '💡 Light: Good ✅';
+    lp.textContent = geo.lightingStatus === 'dark' ? '💡 Dark' : geo.lightingStatus === 'bright' ? '💡 Glare' : '💡 Light OK';
     lp.className = `gp-pill ${geo.lightingStatus === 'good' ? 'ok' : 'warn'}`;
 
     const cp = $('gpCenter');
-    cp.textContent = geo.alignmentStatus === 'centered' ? '🎯 Frame: Centered ✅' : '🎯 Frame: Recenter';
+    cp.textContent = geo.alignmentStatus === 'centered' ? '🎯 Centered' : '🎯 Center';
     cp.className = `gp-pill ${geo.alignmentStatus === 'centered' ? 'ok' : 'warn'}`;
 
     const tp = $('gpTilt');
-    tp.textContent = `📐 Tilt: ${geo.tiltDeg}° ${Math.abs(geo.tiltDeg) <= 5 ? '✅' : ''}`;
+    tp.textContent = `📐 ${geo.tiltDeg}°`;
     tp.className = `gp-pill ${Math.abs(geo.tiltDeg) <= 5 ? 'ok' : 'warn'}`;
   }
 
@@ -978,12 +1090,13 @@
     if (!tier) return;
     const steps = (tier.steps && tier.steps[state.lang]) || (tier.steps && tier.steps.english) || [];
     state.guideStepIdx = Math.max(0, Math.min(steps.length - 1, state.guideStepIdx));
-    $('guideStepBadge').textContent = `Step ${state.guideStepIdx + 1} of ${steps.length}`;
+    $('guideStepBadge').textContent = `Step ${state.guideStepIdx + 1}/${steps.length}`;
     $('guideStepText').textContent = steps[state.guideStepIdx] || '';
     if (!state.guideStream) renderGuideFallbackCanvas(state.currentGeo || syntheticGeoForItem(state.currentItem));
   }
 
-  function stopGuideCamera() {
+  function stopGuideCamera(unlockScroll = true) {
+    if (unlockScroll) document.body.style.overflow = '';
     if (state.guideLoop) { clearInterval(state.guideLoop); state.guideLoop = null; }
     if (state.guideStream) { state.guideStream.getTracks().forEach((tr) => tr.stop()); state.guideStream = null; }
     $('guideVideo').srcObject = null;
