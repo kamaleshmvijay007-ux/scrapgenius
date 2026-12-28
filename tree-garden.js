@@ -169,14 +169,222 @@ window.SG_TREE = (function () {
     </svg>`;
   }
 
+  // ========================================================
+  // v21: Real-World Tree Monthly GPS Growth Tracker
+  // ========================================================
+  const REAL_TREES_KEY = 'scrapgenius_real_trees_v1';
+  const VERIFIED_RADIUS_M = 150;
+  const NEARBY_RADIUS_M = 500;
+  const SPECIES_LIST = [
+    '🌿 Neem', '🥭 Mango', '🌴 Coconut', '🌳 Peepal',
+    '🌸 Banyan', '🌳 Tamarind', '🍐 Guava', '🌺 Gulmohar', '🌱 Other Native'
+  ];
+
+  let realTrees = [];
+  try {
+    const rawR = JSON.parse(localStorage.getItem(REAL_TREES_KEY) || '[]');
+    if (Array.isArray(rawR)) realTrees = rawR;
+  } catch (_) {}
+
+  function persistReal() {
+    try { localStorage.setItem(REAL_TREES_KEY, JSON.stringify(realTrees)); } catch (_) {}
+  }
+
+  function currentMonthKey(dateObj = new Date()) {
+    return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function haversineMeters(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  }
+
+  function formatDist(m) {
+    if (m === null || m === undefined || Number.isNaN(m)) return 'GPS N/A';
+    if (m < 1000) return `${m} m`;
+    return `${(m / 1000).toFixed(2)} km`;
+  }
+
+  function daysUntilNextMonth(lastCheckMs) {
+    if (!lastCheckMs) return 0;
+    const nextDue = lastCheckMs + 30 * 86400000;
+    return Math.max(0, Math.ceil((nextDue - Date.now()) / 86400000));
+  }
+
+  function plantRealTree({ name, species, area, heightCm, photoUrl, photoHash, loc }) {
+    const cleanName = String(name || '').trim().replace(/[<>]/g, '').slice(0, 40);
+    if (!cleanName) return { ok: false, error: 'Please give your real tree a name!' };
+    if (!loc || typeof loc.lat !== 'number' || typeof loc.lng !== 'number') {
+      return { ok: false, error: 'Please capture your tree’s GPS location pin first!' };
+    }
+    const nowMs = Date.now();
+    const hCm = Math.max(5, Math.min(2000, Math.round(Number(heightCm || 25))));
+    const mKey = currentMonthKey(new Date(nowMs));
+    const id = 'rt_' + nowMs.toString(36);
+    const entry = {
+      id,
+      name: cleanName,
+      species: String(species || '🌿 Neem').slice(0, 30),
+      area: String(area || 'My Planting Spot').trim().replace(/[<>]/g, '').slice(0, 50),
+      plantedAt: nowMs,
+      plantedDate: new Date(nowMs).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+      pin: { lat: Number(loc.lat.toFixed(6)), lng: Number(loc.lng.toFixed(6)), acc: Math.round(loc.acc || 0) },
+      currentHeightCm: hCm,
+      lastMonthKey: mKey,
+      lastCheckMs: nowMs,
+      totalXpEarned: 100,
+      checkIns: [
+        {
+          monthNum: 1,
+          monthKey: mKey,
+          dateStr: new Date(nowMs).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+          heightCm: hCm,
+          deltaCm: 0,
+          health: 'Planted Fresh',
+          distMeters: 0,
+          gpsStatus: 'verified',
+          photoUrl: photoUrl || '',
+          photoHash: photoHash || '',
+          xpEarned: 100,
+          creditsEarned: 40
+        }
+      ]
+    };
+    realTrees.unshift(entry);
+    if (realTrees.length > 20) realTrees = realTrees.slice(0, 20);
+    // Boost virtual Living Eco Tree too!
+    st.growth = (st.growth || 0) + 50;
+    st.credits = (st.credits || 0) + 40;
+    persist();
+    persistReal();
+    return { ok: true, tree: entry, xpReward: 100, creditsReward: 40 };
+  }
+
+  function addMonthlyCheckIn({ treeId, heightCm, health, photoUrl, photoHash, loc }) {
+    const idx = realTrees.findIndex((t) => t.id === treeId);
+    if (idx < 0) return { ok: false, error: 'Tree not found.' };
+    const tree = realTrees[idx];
+    const nowMs = Date.now();
+    const mKey = currentMonthKey(new Date(nowMs));
+
+    // Enforce once-per-month check-in rule
+    if (tree.lastMonthKey === mKey) {
+      const waitDays = daysUntilNextMonth(tree.lastCheckMs);
+      return {
+        ok: false,
+        alreadyThisMonth: true,
+        error: `This month’s check-in is already done! Next check-in opens next month (~${waitDays || 1} day(s)).`
+      };
+    }
+
+    if (!loc || typeof loc.lat !== 'number' || typeof loc.lng !== 'number') {
+      return { ok: false, error: 'Please capture your current GPS location at the tree!' };
+    }
+
+    // Check duplicate photo against previous check-ins
+    if (photoHash && tree.checkIns.some((c) => c.photoHash && c.photoHash === photoHash)) {
+      return { ok: false, duplicate: true, error: 'That looks like an older photo of this tree! Please take a fresh photo this month.' };
+    }
+
+    // Haversine GPS distance verification against planted pin
+    const dist = haversineMeters(tree.pin.lat, tree.pin.lng, loc.lat, loc.lng);
+    let gpsStatus = 'verified';
+    let locXp = 80;
+    let locCredits = 40;
+    let growthBoost = 45;
+    if (dist <= VERIFIED_RADIUS_M) {
+      gpsStatus = 'verified';
+    } else if (dist <= NEARBY_RADIUS_M) {
+      gpsStatus = 'nearby';
+      locXp = 45;
+      locCredits = 20;
+      growthBoost = 25;
+    } else {
+      return {
+        ok: false,
+        tooFar: true,
+        distMeters: dist,
+        error: `You are ${formatDist(dist)} away from "${tree.name}". Visit your planted spot (within 500 m) to earn monthly points!`
+      };
+    }
+
+    const newH = Math.max(5, Math.min(2500, Math.round(Number(heightCm || tree.currentHeightCm))));
+    const deltaCm = Math.max(0, newH - (tree.currentHeightCm || 0));
+    const growthBonusXp = Math.min(60, deltaCm * 2);
+    const totalXp = locXp + growthBonusXp;
+    const totalCredits = locCredits + Math.min(30, Math.round(deltaCm / 2));
+
+    const prevCredit = getRareTreeCredit(st.growth);
+    const record = {
+      monthNum: tree.checkIns.length + 1,
+      monthKey: mKey,
+      dateStr: new Date(nowMs).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+      heightCm: newH,
+      deltaCm,
+      health: String(health || 'Thriving').slice(0, 30),
+      distMeters: dist,
+      gpsStatus,
+      photoUrl: photoUrl || '',
+      photoHash: photoHash || '',
+      xpEarned: totalXp,
+      creditsEarned: totalCredits
+    };
+    tree.checkIns.push(record);
+    if (tree.checkIns.length > 36) tree.checkIns = tree.checkIns.slice(-36);
+    tree.currentHeightCm = Math.max(tree.currentHeightCm || 0, newH);
+    tree.lastMonthKey = mKey;
+    tree.lastCheckMs = nowMs;
+    tree.totalXpEarned = (tree.totalXpEarned || 0) + totalXp;
+
+    st.growth = (st.growth || 0) + growthBoost + Math.min(40, deltaCm);
+    st.credits = (st.credits || 0) + totalCredits;
+    const newCredit = getRareTreeCredit(st.growth);
+
+    persist();
+    persistReal();
+    return {
+      ok: true,
+      tree,
+      record,
+      xpReward: totalXp,
+      creditsReward: totalCredits,
+      distMeters: dist,
+      gpsStatus,
+      unlockedNewTree: newCredit.id !== prevCredit.id ? newCredit : null
+    };
+  }
+
+  function getRealTrees() {
+    const mKey = currentMonthKey();
+    return realTrees.map((t) => ({
+      ...t,
+      checkedThisMonth: t.lastMonthKey === mKey,
+      nextDueDays: t.lastMonthKey === mKey ? daysUntilNextMonth(t.lastCheckMs) : 0,
+      monthsTracked: (t.checkIns || []).length
+    }));
+  }
+
   return {
     RARE_TREES,
     TREE_TASKS,
+    SPECIES_LIST,
+    VERIFIED_RADIUS_M,
+    NEARBY_RADIUS_M,
     getStatus,
     getRareTreeCredit,
     getStage,
     completeTask,
     renameTree,
-    getTreeSvg
+    getTreeSvg,
+    haversineMeters,
+    formatDist,
+    plantRealTree,
+    addMonthlyCheckIn,
+    getRealTrees
   };
 })();

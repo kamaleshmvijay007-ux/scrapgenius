@@ -4496,8 +4496,251 @@
     });
   });
 
+  // ========================================================
+  // v21: Real-World Tree Monthly GPS Growth Tracker Controller
+  // ========================================================
+  let rtPendingLoc = null;
+  let rtPendingPhoto = '';
+  let rtPendingHash = '';
+  let ciActiveTreeId = null;
+  let ciPendingLoc = null;
+  let ciPendingPhoto = '';
+  let ciPendingHash = '';
+
+  function captureLiveGps(statusEl, onSuccess) {
+    if (!navigator.geolocation) {
+      if (statusEl) statusEl.textContent = '⚠️ Location not supported on this device.';
+      return;
+    }
+    if (statusEl) statusEl.textContent = '⏳ Getting your exact location...';
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const loc = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          acc: Math.round(pos.coords.accuracy || 0)
+        };
+        onSuccess(loc);
+      },
+      (err) => {
+        if (statusEl) {
+          statusEl.textContent = err && err.code === 1
+            ? '⚠️ Location permission denied — allow location & retry.'
+            : '⚠️ Could not get location. Move outdoors & retry.';
+        }
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  }
+
+  function handleTreeFile(file, previewEl, onReady) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = reader.result;
+      let hash = '';
+      if (GD && typeof GD.computeFingerprints === 'function') {
+        try {
+          const fp = await GD.computeFingerprints(dataUrl);
+          hash = fp.dHash || fp.sha256 || '';
+        } catch (_) {}
+      }
+      if (previewEl) {
+        previewEl.src = dataUrl;
+        previewEl.hidden = false;
+      }
+      onReady(dataUrl, hash);
+      G.playSfx('pop');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function renderRealTrees() {
+    if (!TR || !$('realTreesList')) return;
+    const list = TR.getRealTrees();
+    if (!list.length) {
+      $('realTreesList').innerHTML = `<div class="rt-empty-box">
+        <strong>🌱 No real-world tree planted yet!</strong><br/>
+        Tap <strong>Plant Real Tree (+100 XP)</strong> above, pin its spot once, and check in monthly as it grows tall!
+      </div>`;
+      return;
+    }
+    $('realTreesList').innerHTML = list.map((t) => `
+      <div class="rt-item-card">
+        <div class="rt-item-top">
+          <div>
+            <strong>${t.species.split(' ')[0]} ${t.name}</strong>
+            <span>${t.species} • 📍 ${t.area} • Planted ${t.plantedDate}</span>
+            <span style="display:block;margin-top:2px;color:var(--primary)">📏 ${t.currentHeightCm} cm • 🗓️ ${t.monthsTracked} month(s) tracked • ⭐ ${t.totalXpEarned} XP earned</span>
+          </div>
+          <button type="button" class="btn ${t.checkedThisMonth ? 'btn-secondary' : 'btn-primary'} btn-sm" data-rt-checkin="${t.id}" ${t.checkedThisMonth ? 'disabled' : ''}>
+            ${t.checkedThisMonth ? `✅ Done (${t.nextDueDays}d)` : '📍 Monthly Check-In'}
+          </button>
+        </div>
+        <div class="rt-timeline">
+          ${(t.checkIns || []).map((c) => `
+            <div class="rt-month-chip">
+              ${c.photoUrl ? `<img src="${c.photoUrl}" alt="Month ${c.monthNum}" draggable="false" />` : `<div class="rt-month-placeholder">🌱</div>`}
+              <strong>Month ${c.monthNum}</strong>
+              <span>${c.heightCm} cm ${c.deltaCm > 0 ? `(+${c.deltaCm}↑)` : ''}</span>
+              <span class="rt-gps-badge ${c.gpsStatus === 'nearby' ? 'nearby' : ''}">
+                ${c.gpsStatus === 'verified' ? `📍 Verified` : `⚠️ ${TR.formatDist(c.distMeters)}`}
+              </span>
+              <small style="color:var(--text-muted)">+${c.xpEarned} XP</small>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `).join('');
+
+    $('realTreesList').querySelectorAll('[data-rt-checkin]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tree = list.find((x) => x.id === btn.dataset.rtCheckin);
+        if (!tree) return;
+        ciActiveTreeId = tree.id;
+        ciPendingLoc = null;
+        ciPendingPhoto = '';
+        ciPendingHash = '';
+        if ($('ciModalTitle')) $('ciModalTitle').textContent = `📍 Monthly Check-In: ${tree.name}`;
+        if ($('ciModalSub')) $('ciModalSub').textContent = `Last height: ${tree.currentHeightCm} cm • Visit within 500 m for points!`;
+        if ($('ciHeightInput')) $('ciHeightInput').value = String(tree.currentHeightCm + 5);
+        if ($('ciGpsStatus')) $('ciGpsStatus').textContent = 'Tap button to verify your spot';
+        if ($('ciPreviewImg')) $('ciPreviewImg').hidden = true;
+        if ($('ciErrorMsg')) $('ciErrorMsg').hidden = true;
+        if ($('checkInTreeModal')) $('checkInTreeModal').hidden = false;
+      });
+    });
+  }
+
+  // Plant Real-World Tree Modal events
+  if ($('openPlantTreeBtn')) {
+    $('openPlantTreeBtn').addEventListener('click', () => {
+      rtPendingLoc = null;
+      rtPendingPhoto = '';
+      rtPendingHash = '';
+      if ($('rtNameInput')) $('rtNameInput').value = '';
+      if ($('rtAreaInput')) $('rtAreaInput').value = '';
+      if ($('rtHeightInput')) $('rtHeightInput').value = '35';
+      if ($('rtGpsStatus')) $('rtGpsStatus').textContent = 'Required to verify monthly visits';
+      if ($('rtPreviewImg')) $('rtPreviewImg').hidden = true;
+      if ($('plantTreeModal')) $('plantTreeModal').hidden = false;
+    });
+  }
+  if ($('closePlantTreeBtn')) $('closePlantTreeBtn').addEventListener('click', () => { $('plantTreeModal').hidden = true; });
+  if ($('cancelPlantTreeBtn')) $('cancelPlantTreeBtn').addEventListener('click', () => { $('plantTreeModal').hidden = true; });
+  if ($('rtPinGpsBtn')) {
+    $('rtPinGpsBtn').addEventListener('click', () => {
+      captureLiveGps($('rtGpsStatus'), (loc) => {
+        rtPendingLoc = loc;
+        $('rtGpsStatus').textContent = `✅ Spot pinned! (±${loc.acc}m accuracy)`;
+        G.playSfx('win');
+      });
+    });
+  }
+  ['rtCameraInput', 'rtUploadInput'].forEach((id) => {
+    if ($(id)) {
+      $(id).addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        handleTreeFile(f, $('rtPreviewImg'), (url, hash) => { rtPendingPhoto = url; rtPendingHash = hash; });
+      });
+    }
+  });
+  if ($('submitPlantTreeBtn')) {
+    $('submitPlantTreeBtn').addEventListener('click', () => {
+      if (!TR) return;
+      const res = TR.plantRealTree({
+        name: $('rtNameInput').value,
+        species: $('rtSpeciesSelect').value,
+        area: $('rtAreaInput').value,
+        heightCm: Number($('rtHeightInput').value || 35),
+        photoUrl: rtPendingPhoto,
+        photoHash: rtPendingHash,
+        loc: rtPendingLoc
+      });
+      if (!res.ok) {
+        G.playSfx('roast');
+        showToast(res.error);
+        return;
+      }
+      $('plantTreeModal').hidden = true;
+      grantXp(res.xpReward, 'cleanup', $('openPlantTreeBtn'));
+      if (AU) AU.logEvent('REAL_TREE_PLANTED', 'ECO', `Planted real tree "${res.tree.name}" (${res.tree.species})`);
+      G.playSfx('congrats');
+      triggerConfetti(42);
+      renderTreeCard();
+      renderRealTrees();
+      showToast(`🌱 "${res.tree.name}" pinned! +${res.xpReward} XP & +${res.creditsReward} Tree Credits!`);
+    });
+  }
+
+  // Monthly Check-In Modal events
+  if ($('closeCheckInBtn')) $('closeCheckInBtn').addEventListener('click', () => { $('checkInTreeModal').hidden = true; });
+  if ($('cancelCheckInBtn')) $('cancelCheckInBtn').addEventListener('click', () => { $('checkInTreeModal').hidden = true; });
+  if ($('ciGpsBtn')) {
+    $('ciGpsBtn').addEventListener('click', () => {
+      captureLiveGps($('ciGpsStatus'), (loc) => {
+        ciPendingLoc = loc;
+        const tree = TR ? TR.getRealTrees().find((x) => x.id === ciActiveTreeId) : null;
+        if (tree) {
+          const d = TR.haversineMeters(tree.pin.lat, tree.pin.lng, loc.lat, loc.lng);
+          $('ciGpsStatus').textContent = d <= TR.VERIFIED_RADIUS_M
+            ? `✅ Verified same spot! (${TR.formatDist(d)} away)`
+            : d <= TR.NEARBY_RADIUS_M
+              ? `⚠️ Nearby spot (${TR.formatDist(d)} away — partial bonus)`
+              : `❌ Too far (${TR.formatDist(d)} away — visit your tree!)`;
+        } else {
+          $('ciGpsStatus').textContent = `✅ Location ready (±${loc.acc}m)`;
+        }
+        G.playSfx('pop');
+      });
+    });
+  }
+  ['ciCameraInput', 'ciUploadInput'].forEach((id) => {
+    if ($(id)) {
+      $(id).addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        handleTreeFile(f, $('ciPreviewImg'), (url, hash) => { ciPendingPhoto = url; ciPendingHash = hash; });
+      });
+    }
+  });
+  if ($('submitCheckInBtn')) {
+    $('submitCheckInBtn').addEventListener('click', () => {
+      if (!TR || !ciActiveTreeId) return;
+      const res = TR.addMonthlyCheckIn({
+        treeId: ciActiveTreeId,
+        heightCm: Number($('ciHeightInput').value || 0),
+        health: $('ciHealthSelect').value,
+        photoUrl: ciPendingPhoto,
+        photoHash: ciPendingHash,
+        loc: ciPendingLoc
+      });
+      if (!res.ok) {
+        G.playSfx('roast');
+        if ($('ciErrorMsg')) {
+          $('ciErrorMsg').textContent = res.error;
+          $('ciErrorMsg').hidden = false;
+        }
+        showToast(res.error);
+        return;
+      }
+      $('checkInTreeModal').hidden = true;
+      grantXp(res.xpReward, 'cleanup', $('openPlantTreeBtn'));
+      if (AU) AU.logEvent('REAL_TREE_CHECKIN', 'ECO', `Month ${res.record.monthNum} check-in for "${res.tree.name}" (${res.record.heightCm} cm, ${TR.formatDist(res.distMeters)})`);
+      G.playSfx('congrats');
+      triggerConfetti(38);
+      renderTreeCard();
+      renderRealTrees();
+      showToast(res.unlockedNewTree
+        ? `🌺 Rare Tree Unlocked: ${res.unlockedNewTree.icon} ${res.unlockedNewTree.name}! (+${res.xpReward} XP)`
+        : `📍 Month ${res.record.monthNum} verified! +${res.xpReward} XP & +${res.creditsReward} Tree Credits!`);
+    });
+  }
+
   function renderFunAndTree() {
     renderTreeCard();
+    renderRealTrees();
     renderFunZone();
   }
 

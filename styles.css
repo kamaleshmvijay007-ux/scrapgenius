@@ -4855,3 +4855,117 @@ body.visitor-mode .nav-tab:not([data-view="market"])::after {
     grid-template-columns: 1fr;
   }
 }
+
+/* ========================================================
+   v21: Real-World Tree Monthly GPS Growth Tracker
+   ======================================================== */
+.real-tree-card {
+  background: var(--surface);
+  border: 2px solid rgba(31, 122, 84, 0.32);
+  border-radius: 24px;
+  padding: clamp(14px, 2.5vw, 22px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+  box-shadow: 0 18px 40px rgba(20, 74, 49, 0.1);
+}
+.real-tree-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.real-tree-points-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.real-tree-points-strip span {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  border: 1px solid rgba(31, 122, 84, 0.25);
+}
+.real-trees-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+}
+.rt-empty-box {
+  padding: 18px;
+  border-radius: 16px;
+  border: 1.5px dashed var(--border-strong);
+  background: var(--bg);
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.rt-item-card {
+  background: var(--bg);
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.rt-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.rt-item-top strong {
+  display: block;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 1.04rem;
+  color: var(--text);
+}
+.rt-item-top span {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+.rt-timeline {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.rt-month-chip {
+  min-width: 112px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.68rem;
+}
+.rt-month-chip img {
+  width: 100%;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.rt-month-placeholder {
+  height: 58px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+.rt-gps-badge {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #155A3D;
+}
+.rt-gps-badge.nearby { color: #9A6300; }
