@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=7" />
 </head>
 <body>
   <div class="app-shell">
@@ -324,6 +324,9 @@
           </button>
         </div>
 
+        <!-- Genius Thinking Brain Panel -->
+        <article id="geniusBrainCard" class="genius-brain-card" aria-label="Genius Thinking Blueprint"></article>
+
         <article class="blueprint-card">
           <div class="blueprint-head">
             <div>
@@ -367,6 +370,10 @@
               <div class="progress-track">
                 <div id="checklistProgressBar" class="progress-fill"></div>
               </div>
+              <div id="stepHypeBanner" class="step-hype-banner" hidden>
+                <span id="stepHypeMascot" class="step-hype-mascot">🎉</span>
+                <p id="stepHypeText" class="step-hype-text"></p>
+              </div>
               <ol id="stepsList" class="steps-list"></ol>
             </div>
           </div>
@@ -382,7 +389,7 @@
               <span id="profileLvBadge" class="scale-chip scale-micro">Lv.1</span>
               <span id="profileStreakBadge" class="demo-chip">🔥 1 Day Streak</span>
             </div>
-            <h2 id="profileRankName" class="section-title">Paper Mappillai</h2>
+            <h2 id="profileRankName" class="section-title">Good Starter</h2>
             <div class="xp-row wide">
               <div class="xp-track"><div id="profileXpBar" class="xp-fill"></div></div>
               <span id="profileXpText" class="xp-text">0 / 100 XP</span>
@@ -394,7 +401,7 @@
           </div>
         </div>
 
-        <h3 class="sub-heading badges-heading">Skill Levels (4 Maker Tracks)</h3>
+        <h3 class="sub-heading badges-heading">Skill Levels (5 Tracks)</h3>
         <div id="skillsGrid" class="skills-grid"></div>
 
         <div class="summary-cards">
@@ -530,7 +537,7 @@
     </nav>
   </div>
 
-  <!-- Scanning Animation Overlay -->
+  <!-- Scanning Animation Overlay (with Genius Thinking Chain!) -->
   <div id="scanOverlay" class="modal-backdrop" hidden>
     <div class="scan-modal">
       <div class="scan-frame">
@@ -540,6 +547,7 @@
         <span class="corner bl"></span><span class="corner br"></span>
       </div>
       <p id="scanStatusText" class="scan-status">Scanning...</p>
+      <div id="scanBrainSteps" class="scan-brain-steps"></div>
     </div>
   </div>
 
@@ -548,16 +556,31 @@
     <div class="dialog-card levelup-dialog">
       <div id="levelUpMascot" class="levelup-mascot"></div>
       <p class="levelup-kicker">🎉 LEVEL UP!</p>
-      <h3 id="levelUpHeading" class="levelup-title">Lv.2 — Tape & Scissor Bro</h3>
-      <p id="levelUpSub" class="levelup-sub">Mass panra bro! Keep turning scrap into genius.</p>
+      <h3 id="levelUpHeading" class="levelup-title">Lv.2 — Smart Helper</h3>
+      <p id="levelUpSub" class="levelup-sub">Super work! Keep turning scrap into genius ideas.</p>
       <button id="closeLevelUpBtn" class="btn btn-primary btn-lg" type="button">Let’s Go! 🚀</button>
+    </div>
+  </div>
+
+  <!-- Grand Trophy Congratulations Modal (Shown when ALL steps complete!) -->
+  <div id="congratsModal" class="modal-backdrop" hidden>
+    <div class="dialog-card congrats-dialog">
+      <div id="congratsTrophySlot" class="congrats-trophy-slot"></div>
+      <p id="congratsKicker" class="congrats-kicker">🏆 GRAND CONGRATULATIONS!</p>
+      <h3 id="congratsTitle" class="congrats-title">Awesome Work!</h3>
+      <p id="congratsSub" class="congrats-sub">You turned waste into something amazing!</p>
+      <div id="congratsStats" class="congrats-stats"></div>
+      <div class="congrats-actions">
+        <button id="congratsShareBtn" class="btn btn-accent" type="button">🏆 Share Victory Card</button>
+        <button id="congratsNextBtn" class="btn btn-primary btn-lg" type="button">🚀 Try Next Idea!</button>
+      </div>
     </div>
   </div>
 
   <!-- TRUE FULL-SCREEN Live Camera Modal -->
   <div id="cameraModal" class="fs-camera-modal" hidden>
-    <video id="cameraVideo" class="fs-video" autoplay playsinline muted></video>
-    <canvas id="cameraHudCanvas" class="fs-hud-canvas" width="720" height="1280"></canvas>
+    <video id="cameraVideo" class="fs-video" autoplay playsinline webkit-playsinline muted></video>
+    <canvas id="cameraHudCanvas" class="fs-hud-canvas"></canvas>
 
     <!-- Floating Top Controls -->
     <div class="fs-topbar">
@@ -568,7 +591,10 @@
         <button class="cam-ref-pill" data-camref="midi" type="button">🪑 Chair</button>
         <button class="cam-ref-pill" data-camref="macro" type="button">🚪 Building</button>
       </div>
-      <div style="width:42px;flex-shrink:0"></div>
+      <div class="fs-top-right">
+        <button id="camFitToggleBtn" class="fs-icon-btn" type="button" aria-label="Toggle wide full view" title="Wide / Fill">⤢</button>
+        <button id="camFullscreenBtn" class="fs-icon-btn" type="button" aria-label="Toggle full screen" title="Full Screen">⛶</button>
+      </div>
     </div>
 
     <!-- Floating Live Status Pill -->
@@ -603,8 +629,8 @@
 
   <!-- TRUE FULL-SCREEN Live Camera Guided Coach -->
   <div id="guideModal" class="fs-camera-modal" hidden>
-    <video id="guideVideo" class="fs-video" autoplay playsinline muted></video>
-    <canvas id="guideCanvas" class="fs-hud-canvas fs-guide-canvas" width="720" height="1080"></canvas>
+    <video id="guideVideo" class="fs-video" autoplay playsinline webkit-playsinline muted></video>
+    <canvas id="guideCanvas" class="fs-hud-canvas fs-guide-canvas"></canvas>
 
     <div class="fs-topbar">
       <button id="closeGuideBtn" class="fs-icon-btn" type="button" aria-label="Close guide">✕</button>
@@ -614,7 +640,9 @@
         <span id="gpCenter" class="gp-pill">🎯 Frame</span>
         <span id="gpTilt" class="gp-pill">📐 0°</span>
       </div>
-      <div style="width:42px;flex-shrink:0"></div>
+      <div class="fs-top-right">
+        <button id="guideFullscreenBtn" class="fs-icon-btn" type="button" aria-label="Toggle full screen" title="Full Screen">⛶</button>
+      </div>
     </div>
 
     <div class="fs-guide-bottom">
@@ -746,11 +774,12 @@
   <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
   <div id="toast" class="toast" hidden role="status"></div>
 
-  <script src="./data.js"></script>
-  <script src="./data-scales.js"></script>
-  <script src="./vision-engine.js"></script>
-  <script src="./gamification.js"></script>
-  <script src="./social.js"></script>
-  <script src="./app.js"></script>
+  <script src="./data.js?v=8"></script>
+  <script src="./data-scales.js?v=8"></script>
+  <script src="./vision-engine.js?v=8"></script>
+  <script src="./gamification.js?v=8"></script>
+  <script src="./social.js?v=8"></script>
+  <script src="./genius-coach.js?v=8"></script>
+  <script src="./app.js?v=8"></script>
 </body>
 </html>

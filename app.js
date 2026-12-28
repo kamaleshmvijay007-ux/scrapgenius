@@ -7,6 +7,7 @@
   const G = window.SG_GAME;
   const V = window.SG_VISION;
   const S = window.SG_SOCIAL;
+  const GN = window.SG_GENIUS;
 
   const state = {
     lang: 'tanglish',
@@ -70,10 +71,18 @@
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.saved)); } catch (_) {}
   }
 
-  // Register Service Worker for offline PWA support
+  // Register Service Worker for offline PWA support & auto-refresh on updates
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+        if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
+      }).catch(() => {});
+    });
+    let swRefreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (swRefreshing) return;
+      swRefreshing = true;
+      window.location.reload();
     });
   }
 
@@ -314,6 +323,7 @@
     const overlay = $('scanOverlay');
     const media = $('scanPreviewMedia');
     const status = $('scanStatusText');
+    if ($('scanBrainSteps')) $('scanBrainSteps').innerHTML = '';
     overlay.hidden = false;
     let ticks = 0;
     let chosen = pool[0];
@@ -337,26 +347,51 @@
     const overlay = $('scanOverlay');
     const media = $('scanPreviewMedia');
     const status = $('scanStatusText');
+    const stepsWrap = $('scanBrainSteps');
     const lines = t().loadingLines;
+    const chain = GN ? GN.getThinkingChain(item, state.lang, state.selectedCond, state.selectedGoal) : [];
 
     media.innerHTML = photoDataUrl
       ? `<img src="${photoDataUrl}" alt="Scanning preview" />`
       : `<span aria-hidden="true">${item.emoji}</span>`;
 
-    let lineIdx = 0;
+    if (stepsWrap && chain.length) {
+      stepsWrap.innerHTML = chain.map((s, i) => `
+        <div class="scan-brain-step ${i === 0 ? 'active' : ''}" data-think-idx="${i}">
+          <span>${s.icon}</span>
+          <span>${s.label}</span>
+          <span class="scan-brain-state">${i === 0 ? '⚡' : '•'}</span>
+        </div>
+      `).join('');
+    }
+
+    let stepIdx = 0;
     status.textContent = lines[0];
     overlay.hidden = false;
+    G.playSfx('scan');
 
     const interval = setInterval(() => {
-      lineIdx = (lineIdx + 1) % lines.length;
-      status.textContent = lines[lineIdx];
+      stepIdx += 1;
+      status.textContent = lines[stepIdx % lines.length];
+      if (stepsWrap && chain.length) {
+        stepsWrap.querySelectorAll('.scan-brain-step').forEach((el, idx) => {
+          const isDone = idx < stepIdx;
+          const isAct = idx === stepIdx;
+          el.classList.toggle('done', isDone);
+          el.classList.toggle('active', isAct);
+          const st = el.querySelector('.scan-brain-state');
+          if (st) st.textContent = isDone ? '✅' : isAct ? '⚡' : '•';
+        });
+      }
+      G.playSfx('think', stepIdx);
     }, 340);
 
     setTimeout(() => {
       clearInterval(interval);
+      G.playSfx('cheer');
       overlay.hidden = true;
       finishScan(item, photoDataUrl, null, fromSpin, geoData, initialTier);
-    }, 1050);
+    }, 1480);
   }
 
   function finishScan(item, photoDataUrl, anchorEl, fromSpin, geoData, initialTier) {
@@ -492,11 +527,87 @@
     });
   }
 
+  function renderGeniusBrainCard() {
+    const item = state.currentItem;
+    const card = $('geniusBrainCard');
+    if (!item || !card || !GN) return;
+    const tier = item.tiers[state.tierIdx] || item.tiers[0];
+    const geo = state.currentGeo || syntheticGeoForItem(item);
+    const bp = GN.getGeniusBlueprint(item, tier, state.tierIdx, geo, state.lang, state.selectedCond, state.selectedGoal);
+
+    card.innerHTML = `
+      <div class="gb-head">
+        ${GN.getBrainSvg(bp.iqScore)}
+        <div class="gb-head-text">
+          <span class="gb-kicker">🧠 ${bp.geniusLabel}</span>
+          <h3>${pick(tier.title)}</h3>
+          <p>${pick({ tanglish: 'Why this works, pro hack, swap & earn idea — ellaam oru idathula!', tamil: 'ஏன் வேலை செய்யும், ப்ரோ ஹேக், மாற்று யோசனை — எல்லாம் ஒரே இடத்தில்!', english: 'Why it works, pro upgrade, easy swaps & earn spark — all in one view!' })}</p>
+        </div>
+      </div>
+      <div class="gb-meters">
+        ${bp.meters.map((m) => `
+          <div class="gb-meter">
+            <div class="gb-meter-top"><span>${m.icon} ${m.name}</span><span>${m.val}%</span></div>
+            <div class="gb-meter-track"><div class="gb-meter-fill" style="width:${m.val}%;background:${m.color}"></div></div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="gb-cards-grid">
+        ${bp.cards.map((c) => `
+          <div class="gb-card">
+            <div class="gb-card-title"><span>${c.icon}</span><span>${c.title}</span></div>
+            <p>${c.body}</p>
+          </div>
+        `).join('')}
+      </div>
+      <div class="gb-safety">🛡️ ${bp.safetyTip}</div>
+    `;
+  }
+
+  function showStepHype(stepIdx, totalSteps) {
+    const banner = $('stepHypeBanner');
+    const txtEl = $('stepHypeText');
+    const icoEl = $('stepHypeMascot');
+    if (!banner || !txtEl || !GN) return;
+    const item = state.currentItem;
+    const msg = GN.getStepHypeReply(stepIdx, totalSteps, state.lang, item ? pick(item.name) : '');
+    const icons = ['🚀', '⚡', '🔥', '🌟', '🏆'];
+    icoEl.textContent = stepIdx >= totalSteps - 1 ? '🏆' : icons[stepIdx % (icons.length - 1)];
+    txtEl.textContent = msg;
+    banner.hidden = false;
+    banner.style.animation = 'none';
+    void banner.offsetWidth;
+    banner.style.animation = '';
+  }
+
+  function openCongratsModal(totalSteps) {
+    const item = state.currentItem;
+    const modal = $('congratsModal');
+    if (!item || !modal || !GN) return;
+    const tier = item.tiers[state.tierIdx] || item.tiers[0];
+    const geo = state.currentGeo || syntheticGeoForItem(item);
+    const savedTxt = formatMoney(tier.savings);
+    const copy = GN.getCongratsCopy(state.lang, pick(item.name), pick(tier.title), 50, savedTxt);
+
+    $('congratsTrophySlot').innerHTML = GN.getTrophySvg();
+    $('congratsKicker').textContent = copy.kicker;
+    $('congratsTitle').textContent = copy.title;
+    $('congratsSub').textContent = copy.sub;
+    $('congratsStats').innerHTML = `
+      <div class="congrats-stat"><span>STEPS DONE</span><strong>${totalSteps}/${totalSteps} ✅</strong></div>
+      <div class="congrats-stat"><span>VALUE SAVED</span><strong>${savedTxt}</strong></div>
+      <div class="congrats-stat"><span>BONUS XP</span><strong>+50 XP 🎉</strong></div>
+    `;
+    modal.hidden = false;
+  }
+
   function renderTier() {
     const item = state.currentItem;
     if (!item) return;
     const tier = item.tiers[state.tierIdx];
     if (!tier) return;
+
+    renderGeniusBrainCard();
 
     $('tierTitle').textContent = pick(tier.title);
     $('tierTimePill').textContent = `⏱️ ${getTimeLabel(tier)}`;
@@ -509,6 +620,10 @@
     const steps = (tier.steps && tier.steps[state.lang]) || (tier.steps && tier.steps.english) || [];
     const tierKey = `${item.id}_${state.tierIdx}`;
     const checks = state.checkedSteps[tierKey] || {};
+    if ($('stepHypeBanner')) {
+      const doneSoFar = Object.values(checks).filter(Boolean).length;
+      if (doneSoFar === 0) $('stepHypeBanner').hidden = true;
+    }
 
     $('stepsList').innerHTML = steps.map((step, i) => {
       const done = Boolean(checks[i]);
@@ -532,14 +647,27 @@
         const allDone = updateChecklistProgress(steps.length, state.checkedSteps[tierKey]);
 
         if (cb.checked && !wasDone) {
-          G.playSfx('check');
-          grantXp(10, G.skillForScale(item.scale), li);
-          if (allDone && !state.completedTiers[tierKey]) {
+          const doneCount = Object.values(state.checkedSteps[tierKey]).filter(Boolean).length;
+          G.playSfx('step', doneCount);
+          showStepHype(doneCount - 1, steps.length);
+          if ($('resultMascotSlot')) {
+            $('resultMascotSlot').innerHTML = G.getMascotSvg('wow');
+            setTimeout(() => { $('resultMascotSlot').innerHTML = G.getMascotSvg(state.mode === 'comedy' ? 'wink' : 'cool'); }, 900);
+          }
+          grantXp(15, G.skillForScale(item.scale), li);
+          if (allDone) {
+            const firstWin = !state.completedTiers[tierKey];
             state.completedTiers[tierKey] = true;
-            G.playSfx('win');
-            triggerConfetti(30);
-            showToast('🎉 All steps complete! +35 Bonus XP!');
-            grantXp(35, G.skillForScale(item.scale), $('checklistProgressBar'));
+            setTimeout(() => {
+              G.playSfx('congrats');
+              triggerConfetti(58);
+              if (firstWin) {
+                grantXp(50, G.skillForScale(item.scale), $('checklistProgressBar'));
+              }
+              openCongratsModal(steps.length);
+            }, 340);
+          } else {
+            triggerConfetti(10);
           }
         }
       });
@@ -837,15 +965,99 @@
     openPhotoConfirm(dataUrl, matched, state.currentGeo);
   }
 
-  // Full-Screen Camera Handling (HD stream + Real-Time Geometry HUD!)
+  // Full-Screen helpers (safe across Chrome, Android WebView, and iOS Safari)
+  function setCameraScrollLock(locked) {
+    document.documentElement.classList.toggle('camera-open', locked);
+    document.body.classList.toggle('camera-open', locked);
+    document.body.style.overflow = locked ? 'hidden' : '';
+  }
+
+  function isFullscreenActive() {
+    return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function enterElementFullscreen(el) {
+    if (!el || isFullscreenActive()) return;
+    try {
+      const fn = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (fn) {
+        const res = fn.call(el);
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  function exitElementFullscreen() {
+    if (!isFullscreenActive()) return;
+    try {
+      const fn = document.exitFullscreen || document.webkitExitFullscreen;
+      if (fn) {
+        const res = fn.call(document);
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  function toggleFullscreenFor(el, btn) {
+    if (isFullscreenActive()) {
+      exitElementFullscreen();
+      if (btn) btn.classList.remove('active');
+    } else {
+      enterElementFullscreen(el);
+      if (btn) btn.classList.add('active');
+    }
+  }
+
+  function syncHudCanvas(canvas) {
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(1, Math.round(rect.width || window.innerWidth));
+    const h = Math.max(1, Math.round(rect.height || window.innerHeight));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const targetW = Math.round(w * dpr);
+    const targetH = Math.round(h * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+  }
+
+  async function requestCameraStream(facingMode) {
+    const isPortrait = window.innerHeight >= window.innerWidth;
+    const attempts = [
+      {
+        video: {
+          facingMode: { ideal: facingMode },
+          width: { ideal: isPortrait ? 1080 : 1920 },
+          height: { ideal: isPortrait ? 1920 : 1080 }
+        },
+        audio: false
+      },
+      { video: { facingMode: { ideal: facingMode } }, audio: false },
+      { video: true, audio: false }
+    ];
+    let lastErr = null;
+    for (const constraints of attempts) {
+      try {
+        return await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error('Camera unavailable');
+  }
+
+  // Full-Screen Camera Handling (Orientation-aware full sensor + Real-Time Geometry HUD!)
   async function startCamera() {
-    stopCamera();
+    stopCamera(false);
     $('cameraErrorBox').hidden = true;
     $('cameraActions').hidden = false;
     $('cameraVideo').hidden = false;
     $('cameraHudCanvas').hidden = false;
     $('cameraModal').hidden = false;
-    document.body.style.overflow = 'hidden';
+    setCameraScrollLock(true);
+    enterElementFullscreen($('cameraModal'));
+    syncHudCanvas($('cameraHudCanvas'));
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       $('cameraVideo').hidden = true;
@@ -856,22 +1068,17 @@
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: state.facingMode,
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
-        },
-        audio: false
-      });
+      const stream = await requestCameraStream(state.facingMode);
       state.cameraStream = stream;
       const vid = $('cameraVideo');
       vid.srcObject = stream;
+      try { await vid.play(); } catch (_) {}
 
       state.camHudLoop = setInterval(() => {
         if (!vid.videoWidth || $('cameraModal').hidden) return;
         const geo = V.analyzeSource(vid, state.refScale);
         const hud = $('cameraHudCanvas');
+        syncHudCanvas(hud);
         V.drawGeometryOverlay(hud, null, geo, effectiveGeniusLevel(), 0);
         const alignMsg = geo.alignmentStatus === 'centered' ? 'Centered ✅' : 'Center item 🎯';
         const lightMsg = geo.lightingStatus === 'dark' ? 'More light 💡' : 'Light OK';
@@ -885,21 +1092,49 @@
     }
   }
 
-  function stopCamera() {
-    document.body.style.overflow = '';
+  function stopCamera(unlockAndExit = true) {
     if (state.camHudLoop) { clearInterval(state.camHudLoop); state.camHudLoop = null; }
     if (state.cameraStream) {
       state.cameraStream.getTracks().forEach((tr) => tr.stop());
       state.cameraStream = null;
     }
     $('cameraVideo').srcObject = null;
+    if (unlockAndExit) {
+      setCameraScrollLock(false);
+      exitElementFullscreen();
+    }
   }
 
   $('openCameraBtn').addEventListener('click', startCamera);
-  $('closeCameraBtn').addEventListener('click', () => { stopCamera(); $('cameraModal').hidden = true; });
+  $('closeCameraBtn').addEventListener('click', () => { stopCamera(true); $('cameraModal').hidden = true; });
   $('flipCameraBtn').addEventListener('click', () => {
     state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
     startCamera();
+  });
+  if ($('camFitToggleBtn')) {
+    $('camFitToggleBtn').addEventListener('click', () => {
+      const vid = $('cameraVideo');
+      const isFit = vid.classList.toggle('fit-contain');
+      $('camFitToggleBtn').classList.toggle('active', isFit);
+      showToast(isFit ? 'Wide uncropped view' : 'Full screen fill view');
+    });
+  }
+  if ($('camFullscreenBtn')) {
+    $('camFullscreenBtn').addEventListener('click', () => toggleFullscreenFor($('cameraModal'), $('camFullscreenBtn')));
+  }
+  if ($('guideFullscreenBtn')) {
+    $('guideFullscreenBtn').addEventListener('click', () => toggleFullscreenFor($('guideModal'), $('guideFullscreenBtn')));
+  }
+  const syncFsButtons = () => {
+    const active = isFullscreenActive();
+    if ($('camFullscreenBtn')) $('camFullscreenBtn').classList.toggle('active', active);
+    if ($('guideFullscreenBtn')) $('guideFullscreenBtn').classList.toggle('active', active);
+  };
+  document.addEventListener('fullscreenchange', syncFsButtons);
+  document.addEventListener('webkitfullscreenchange', syncFsButtons);
+  window.addEventListener('resize', () => {
+    if (!$('cameraModal').hidden) syncHudCanvas($('cameraHudCanvas'));
+    if (!$('guideModal').hidden) syncHudCanvas($('guideCanvas'));
   });
 
   document.querySelectorAll('.cam-ref-pill, .ref-pill').forEach((btn) => {
@@ -1026,23 +1261,25 @@
     state.guideStepIdx = 0;
     $('guideFeedbackText').textContent = '';
     $('guideModal').hidden = false;
-    document.body.style.overflow = 'hidden';
+    setCameraScrollLock(true);
+    enterElementFullscreen($('guideModal'));
+    syncHudCanvas($('guideCanvas'));
     updateGuideStepUi();
     stopGuideCamera(false);
 
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false
-        });
+        const stream = await requestCameraStream('environment');
         state.guideStream = stream;
         const vid = $('guideVideo');
         vid.srcObject = stream;
+        try { await vid.play(); } catch (_) {}
         state.guideLoop = setInterval(() => {
           if (!vid.videoWidth || $('guideModal').hidden) return;
           const geo = V.analyzeSource(vid, state.refScale);
-          V.drawGeometryOverlay($('guideCanvas'), null, geo, effectiveGeniusLevel(), state.guideStepIdx);
+          const cv = $('guideCanvas');
+          syncHudCanvas(cv);
+          V.drawGeometryOverlay(cv, null, geo, effectiveGeniusLevel(), state.guideStepIdx);
           updateGuidePills(geo);
         }, 280);
         return;
@@ -1055,6 +1292,7 @@
 
   function renderGuideFallbackCanvas(geo) {
     const cv = $('guideCanvas');
+    syncHudCanvas(cv);
     if (state.currentPhoto) {
       const img = new Image();
       img.onload = () => V.drawGeometryOverlay(cv, img, geo, effectiveGeniusLevel(), state.guideStepIdx);
@@ -1096,10 +1334,13 @@
   }
 
   function stopGuideCamera(unlockScroll = true) {
-    if (unlockScroll) document.body.style.overflow = '';
     if (state.guideLoop) { clearInterval(state.guideLoop); state.guideLoop = null; }
     if (state.guideStream) { state.guideStream.getTracks().forEach((tr) => tr.stop()); state.guideStream = null; }
     $('guideVideo').srcObject = null;
+    if (unlockScroll) {
+      setCameraScrollLock(false);
+      exitElementFullscreen();
+    }
   }
 
   $('openGuideBtn').addEventListener('click', openGuideModal);
@@ -1113,14 +1354,25 @@
     const tierKey = `${item.id}_${state.tierIdx}`;
     if (!state.checkedSteps[tierKey]) state.checkedSteps[tierKey] = {};
     state.checkedSteps[tierKey][state.guideStepIdx] = true;
-    G.playSfx('win');
-    triggerConfetti(22);
-    $('guideFeedbackText').textContent = '✅ Nice alignment! Step checked off & +20 Camera Guide XP earned!';
+    const steps = item.tiers[state.tierIdx].steps[state.lang] || item.tiers[state.tierIdx].steps.english || [];
+    const doneCount = Object.values(state.checkedSteps[tierKey]).filter(Boolean).length;
+    const hypeMsg = GN ? GN.getStepHypeReply(doneCount - 1, steps.length, state.lang, pick(item.name)) : '✅ Nice alignment! Step checked off!';
+    G.playSfx('step', doneCount);
+    triggerConfetti(26);
+    $('guideFeedbackText').textContent = `${hypeMsg} (+20 XP)`;
     grantXp(20, G.skillForScale(item.scale), $('guideVerifyBtn'));
     renderTier();
-    const steps = item.tiers[state.tierIdx].steps[state.lang] || item.tiers[state.tierIdx].steps.english || [];
-    if (state.guideStepIdx < steps.length - 1) {
-      setTimeout(() => { state.guideStepIdx++; updateGuideStepUi(); }, 850);
+    showStepHype(doneCount - 1, steps.length);
+    if (doneCount >= steps.length) {
+      setTimeout(() => {
+        stopGuideCamera(true);
+        $('guideModal').hidden = true;
+        G.playSfx('congrats');
+        triggerConfetti(58);
+        openCongratsModal(steps.length);
+      }, 850);
+    } else if (state.guideStepIdx < steps.length - 1) {
+      setTimeout(() => { state.guideStepIdx++; updateGuideStepUi(); }, 900);
     }
   });
 
@@ -1130,7 +1382,20 @@
     const val = $('confirmItemInput').value.trim();
     const matched = matchItemFromQuery(val || 'scrap paper');
     $('confirmModal').hidden = true;
-    runScan(matched, state.pendingPhoto, false);
+    if (state.selectedGoal === 'bin') {
+      openCleanupModal();
+      if (state.pendingPhoto) {
+        state.cleanupPhoto = state.pendingPhoto;
+        $('cleanupPreviewImg').src = state.pendingPhoto;
+        $('cleanupPreviewImg').hidden = false;
+        $('cleanupPlaceholder').hidden = true;
+      }
+      $('cleanupCaptionInput').value = `${pick(matched.name)} put into the dustbin!`;
+      G.playSfx('bonus');
+      return;
+    }
+    const targetTier = state.selectedGoal === 'big' ? 2 : state.selectedGoal === 'useful' ? 1 : 0;
+    runScan(matched, state.pendingPhoto, false, state.currentGeo, targetTier);
   });
 
   // Share Card Canvas Generator (with Score Level & Rank stamp!)
@@ -1291,6 +1556,21 @@
   $('brandBtn').addEventListener('click', () => { G.playSfx('pop'); switchView('home'); });
   $('backHomeBtn').addEventListener('click', () => { G.playSfx('pop'); switchView('home'); });
   $('closeLevelUpBtn').addEventListener('click', () => { $('levelUpModal').hidden = true; });
+  if ($('congratsShareBtn')) {
+    $('congratsShareBtn').addEventListener('click', () => {
+      $('congratsModal').hidden = true;
+      renderShareCard();
+      $('shareModal').hidden = false;
+      G.playSfx('cheer');
+    });
+  }
+  if ($('congratsNextBtn')) {
+    $('congratsNextBtn').addEventListener('click', () => {
+      $('congratsModal').hidden = true;
+      G.playSfx('pop');
+      switchView('home');
+    });
+  }
 
   $('mascotBtn').addEventListener('click', () => {
     G.playSfx('roast');

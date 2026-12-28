@@ -147,14 +147,44 @@ window.SG_GAME = (function () {
     } catch (_) {}
   }
 
-  function playSfx(kind) {
+  function playSfx(kind, stepIdx = 0) {
     if (!data.soundOn) return;
-    if (kind === 'pop') { tone(520, 0.08, 'triangle', 0.05); }
-    else if (kind === 'check') { tone(580, 0.09, 'triangle', 0.06); tone(780, 0.12, 'triangle', 0.05, 0.07); }
-    else if (kind === 'roast') { tone(360, 0.08, 'sine', 0.05); tone(480, 0.1, 'sine', 0.05, 0.08); tone(300, 0.14, 'triangle', 0.04, 0.15); }
-    else if (kind === 'spin') { tone(420 + Math.random() * 260, 0.05, 'square', 0.02); }
-    else if (kind === 'win') {
+    if (kind === 'pop') {
+      tone(520, 0.07, 'triangle', 0.05);
+    } else if (kind === 'snap') {
+      tone(880, 0.04, 'square', 0.04);
+      tone(220, 0.07, 'triangle', 0.07, 0.025);
+    } else if (kind === 'scan') {
+      [440, 587, 784].forEach((f, i) => tone(f, 0.09, 'sine', 0.05, i * 0.07));
+    } else if (kind === 'think') {
+      tone(520 + (stepIdx % 5) * 95, 0.09, 'sine', 0.045);
+      tone(780 + (stepIdx % 5) * 95, 0.07, 'triangle', 0.025, 0.04);
+    } else if (kind === 'step') {
+      // Ascending joyful chime that climbs higher with every completed step!
+      const base = 440 + Math.min(stepIdx, 6) * 65;
+      tone(base, 0.1, 'triangle', 0.065);
+      tone(base * 1.25, 0.13, 'triangle', 0.06, 0.06);
+      tone(base * 1.5, 0.16, 'sine', 0.05, 0.12);
+    } else if (kind === 'check') {
+      tone(580, 0.09, 'triangle', 0.06);
+      tone(780, 0.12, 'triangle', 0.05, 0.07);
+    } else if (kind === 'cheer') {
+      [523, 659, 784, 987].forEach((f, i) => tone(f, 0.14, 'triangle', 0.055, i * 0.055));
+    } else if (kind === 'bonus') {
+      tone(988, 0.09, 'sine', 0.06);
+      tone(1319, 0.22, 'triangle', 0.06, 0.07);
+    } else if (kind === 'roast') {
+      tone(360, 0.08, 'sine', 0.05);
+      tone(480, 0.1, 'sine', 0.05, 0.08);
+      tone(300, 0.14, 'triangle', 0.04, 0.15);
+    } else if (kind === 'spin') {
+      tone(420 + Math.random() * 260, 0.05, 'square', 0.02);
+    } else if (kind === 'win') {
       [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, 'triangle', 0.06, i * 0.08));
+    } else if (kind === 'congrats') {
+      // Grand cheerful trophy fanfare!
+      [523, 523, 659, 784, 659, 1046].forEach((f, i) => tone(f, i === 5 ? 0.42 : 0.13, 'triangle', 0.075, [0, 0.11, 0.22, 0.34, 0.48, 0.6][i]));
+      [1319, 1568, 2093].forEach((f, i) => tone(f, 0.25, 'sine', 0.035, 0.66 + i * 0.06));
     } else if (kind === 'levelup') {
       [440, 554, 659, 880, 1108].forEach((f, i) => tone(f, 0.22, 'triangle', 0.07, i * 0.09));
     }
