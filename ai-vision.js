@@ -25,7 +25,7 @@ window.SG_AI = (function () {
     { id: 'cardboard_box', terms: ['cardboard', 'carton', 'box', 'crate', 'pack', 'package', 'hamper', 'mailbag', 'tissue box', 'pizza box'] },
     { id: 'scrap_paper', terms: ['paper', 'envelope', 'newspaper', 'magazine', 'book', 'notebook', 'comic', 'menu', 'paper towel', 'handkerchief', 'binder', 'letter', 'document', 'receipt', 'note'] },
     { id: 'egg_tray', terms: ['egg', 'eggnog', 'tray'] },
-    { id: 'coffee_grounds', terms: ['coffee', 'espresso', 'tea', 'cup', 'mug', 'coffeepot', 'teapot'] },
+    { id: 'coffee_grounds', terms: ['coffee grounds', 'used coffee', 'espresso', 'coffee cup', 'coffee mug', 'tea bag', 'tea leaf', 'coffeepot', 'teapot'] },
     { id: 'dead_bulb', terms: ['bulb', 'light bulb', 'lamp', 'spotlight', 'lampshade', 'lantern', 'torch'] },
     { id: 'tangled_cables', terms: ['cable', 'wire', 'cord', 'charger', 'power', 'plug', 'extension', 'earphone', 'headphone', 'usb', 'mouse', 'remote'] },
     { id: 'old_keyboard', terms: ['keyboard', 'typewriter', 'laptop', 'computer', 'notebook computer'] },

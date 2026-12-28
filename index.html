@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=13" />
+  <link rel="stylesheet" href="./styles.css?v=14" />
 </head>
 <body>
   <div class="app-shell">
@@ -59,6 +59,9 @@
           <button id="netStatusPill" class="net-pill" type="button" title="Connection status — tap to reconnect">
             <span class="net-dot" aria-hidden="true"></span>
             <span id="netStatusText" class="net-label">Online</span>
+          </button>
+          <button id="openPlansNavBtn" class="plans-nav-chip" type="button" title="Subscription Plans (Beginner Free)">
+            <span id="plansNavLabel">💎 Plans</span>
           </button>
           <button id="authNavBtn" class="auth-nav-btn" type="button" title="Account Login / Logout">
             <span id="authNavLabel">🔐 Login</span>
@@ -936,21 +939,49 @@
     </div>
   </div>
 
+  <!-- Accountability-Based Subscription Plans Modal (Step 2) -->
+  <div id="plansModal" class="modal-backdrop" hidden>
+    <div class="dialog-card plans-dialog">
+      <div class="dialog-head">
+        <div>
+          <h3>💎 ScrapGenius Plans (Accountability Pricing)</h3>
+          <span class="guide-step-badge">Beginner Lv.1–Lv.2 Always Free • Up to 60% Eco Discount</span>
+        </div>
+        <button id="closePlansBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="plans-cycle-row">
+        <div class="cycle-switch" role="group" aria-label="Billing cycle">
+          <button id="cycleMonthlyBtn" class="cycle-btn active" type="button">Monthly</button>
+          <button id="cycleYearlyBtn" class="cycle-btn" type="button">Yearly (Save ~20%)</button>
+        </div>
+        <span id="plansDiscountBadge" class="acct-discount-pill">🌱 Eco Score: 0/100 • 0% Discount</span>
+      </div>
+
+      <div id="plansGrid" class="plans-grid"></div>
+
+      <p class="auth-demo-note">
+        <strong>Honest Demo Billing Mode:</strong> No real money is charged here. Real Razorpay / UPI checkout &amp; server-side subscription verification connect inside <code>SG_BILLING.startRealCheckout()</code> during Backend Step 4 so plans cannot be bypassed client-side.
+      </p>
+    </div>
+  </div>
+
   <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
   <div id="toast" class="toast" hidden role="status"></div>
   <button id="updateReadyBtn" class="update-banner" type="button" hidden>✨ New update ready — Tap to refresh</button>
 
-  <script src="./data.js?v=13"></script>
-  <script src="./data-scales.js?v=13"></script>
-  <script src="./vision-engine.js?v=13"></script>
-  <script src="./ai-vision.js?v=13"></script>
-  <script src="./anti-fraud.js?v=13"></script>
-  <script src="./step-auditor.js?v=13"></script>
-  <script src="./reconnect-manager.js?v=13"></script>
-  <script src="./auth-audit.js?v=13"></script>
-  <script src="./gamification.js?v=13"></script>
-  <script src="./social.js?v=13"></script>
-  <script src="./genius-coach.js?v=13"></script>
-  <script src="./app.js?v=13"></script>
+  <script src="./data.js?v=14"></script>
+  <script src="./data-scales.js?v=14"></script>
+  <script src="./vision-engine.js?v=14"></script>
+  <script src="./ai-vision.js?v=14"></script>
+  <script src="./anti-fraud.js?v=14"></script>
+  <script src="./step-auditor.js?v=14"></script>
+  <script src="./reconnect-manager.js?v=14"></script>
+  <script src="./auth-audit.js?v=14"></script>
+  <script src="./billing.js?v=14"></script>
+  <script src="./gamification.js?v=14"></script>
+  <script src="./social.js?v=14"></script>
+  <script src="./genius-coach.js?v=14"></script>
+  <script src="./app.js?v=14"></script>
 </body>
 </html>

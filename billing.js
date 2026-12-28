@@ -1,0 +1,164 @@
+// ScrapGenius — Step 2: Accountability-Based Subscription & Freemium Paywall Engine
+// Beginner (Lv.1-Lv.2 / Tier 0) is ALWAYS FREE.
+// Intermediate (Pro) & Master/Seller (Master) unlock via flexible subscriptions discounted
+// by the user's real Eco Accountability Score (0-100).
+// NOTE: Runs in Local Demo Billing Mode until a verified Razorpay/UPI backend webhook is connected.
+
+window.SG_BILLING = (function () {
+  const SUB_KEY = 'scrapgenius_subscription_v1';
+
+  const PLANS = [
+    {
+      id: 'beginner_free',
+      name: 'Beginner Free',
+      badge: '🌱',
+      color: '#1F7A54',
+      monthlyInr: 0,
+      yearlyInr: 0,
+      maxTier: 0,
+      maxLevelLabel: 'Lv.1 – Lv.2',
+      canSell: false,
+      canExport: true,
+      features: [
+        'Quick Flip reuse ideas (30+ items)',
+        'Camera scan + real AI identification',
+        'Live Step Audit (Beginner level)',
+        'Street Clean-Up Live + Daily Tasks',
+        'Hash-chained Audit Log & Safety'
+      ]
+    },
+    {
+      id: 'pro',
+      name: 'Pro Maker',
+      badge: '⚡',
+      color: '#2B7BB9',
+      monthlyInr: 99,
+      yearlyInr: 949,
+      maxTier: 1,
+      maxLevelLabel: 'Lv.1 – Lv.5',
+      canSell: false,
+      canExport: true,
+      features: [
+        'Everything in Beginner Free',
+        'Unlocks Tier 2: Smart Upgrade (±2 mm)',
+        '1.5× XP & Skill Level multiplier',
+        'Smart Material Swaps + Wobble QA',
+        'Accountability Discount eligible (up to 60%)'
+      ]
+    },
+    {
+      id: 'master',
+      name: 'Master & Seller',
+      badge: '👑',
+      color: '#C87F0B',
+      monthlyInr: 199,
+      yearlyInr: 1899,
+      maxTier: 2,
+      maxLevelLabel: 'Lv.1 – Lv.8 (All)',
+      canSell: true,
+      canExport: true,
+      features: [
+        'Everything in Pro Maker',
+        'Unlocks Tier 3: Mega Vision & Master Lab',
+        '2.2× XP + 30-day pilot & ROI briefs',
+        'Buy & Sell Marketplace Seller Access (Step 3)',
+        'Up to 60% Eco Hero Discount / 7d trial credit'
+      ]
+    }
+  ];
+
+  function loadSub() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SUB_KEY) || 'null');
+      if (raw && raw.planId) {
+        if (raw.expiresAt && Date.now() > raw.expiresAt && raw.planId !== 'beginner_free') {
+          const expired = { planId: 'beginner_free', cycle: 'monthly', status: 'expired', updatedAt: Date.now() };
+          saveSub(expired);
+          return expired;
+        }
+        return raw;
+      }
+    } catch (_) {}
+    return { planId: 'beginner_free', cycle: 'monthly', status: 'active', updatedAt: Date.now(), demoMode: true };
+  }
+
+  function saveSub(sub) {
+    try { localStorage.setItem(SUB_KEY, JSON.stringify(sub)); } catch (_) {}
+  }
+
+  function getPlan(planId) {
+    return PLANS.find((p) => p.id === planId) || PLANS[0];
+  }
+
+  function getCurrentSub() {
+    const sub = loadSub();
+    return { ...sub, plan: getPlan(sub.planId) };
+  }
+
+  function computePrice(planId, cycle = 'monthly', discountPct = 0) {
+    const plan = getPlan(planId);
+    const base = cycle === 'yearly' ? plan.yearlyInr : plan.monthlyInr;
+    const clampedPct = Math.max(0, Math.min(60, Number(discountPct) || 0));
+    const discountRs = Math.round((base * clampedPct) / 100);
+    const finalRs = Math.max(0, base - discountRs);
+    return {
+      planId: plan.id,
+      cycle,
+      baseInr: base,
+      discountPct: clampedPct,
+      discountRs,
+      finalInr: finalRs,
+      periodLabel: cycle === 'yearly' ? '/yr' : '/mo'
+    };
+  }
+
+  function canAccessTier(tierIdx) {
+    const sub = getCurrentSub();
+    return Number(tierIdx) <= sub.plan.maxTier;
+  }
+
+  function canListForSale() {
+    return Boolean(getCurrentSub().plan.canSell);
+  }
+
+  // Developer Payment Integration Hook (plug Razorpay Order + Server Webhook here in Backend Step 4!)
+  async function startRealCheckout(_planId, _cycle, _pricing) {
+    // Intentionally returns null in static GitHub Pages mode so UI stays honest in Demo Billing Mode.
+    return null;
+  }
+
+  function activateDemoPlan(planId, cycle = 'monthly', discountPct = 0, isTrial = false) {
+    const plan = getPlan(planId);
+    const pricing = computePrice(planId, cycle, discountPct);
+    const durMs = isTrial
+      ? 7 * 24 * 60 * 60 * 1000
+      : cycle === 'yearly'
+      ? 365 * 24 * 60 * 60 * 1000
+      : 30 * 24 * 60 * 60 * 1000;
+    const sub = {
+      planId: plan.id,
+      cycle: isTrial ? 'trial-7d' : cycle,
+      paidInr: isTrial ? 0 : pricing.finalInr,
+      discountPct: pricing.discountPct,
+      status: isTrial ? 'trial_active' : 'active_demo',
+      demoMode: true,
+      startedAt: Date.now(),
+      expiresAt: plan.id === 'beginner_free' ? null : Date.now() + durMs,
+      updatedAt: Date.now()
+    };
+    saveSub(sub);
+    return { ok: true, sub: { ...sub, plan }, pricing };
+  }
+
+  return {
+    MODE: 'demo-billing',
+    PLANS,
+    getPlan,
+    getCurrentSub,
+    computePrice,
+    canAccessTier,
+    canListForSale,
+    startRealCheckout,
+    activateDemoPlan
+  };
+})();

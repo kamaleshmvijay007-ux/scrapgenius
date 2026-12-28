@@ -13,6 +13,7 @@
   const SA = window.SG_AUDIT;
   const NET = window.SG_NET;
   const AU = window.SG_AUTH;
+  const BL = window.SG_BILLING;
 
   const state = {
     lang: 'tanglish',
@@ -20,6 +21,7 @@
     scaleFilter: 'all',
     feedFilter: 'all',
     auditFilter: 'ALL',
+    billingCycle: 'monthly',
     cleanupPhoto: null,
     cleanupLoc: null,
     cleanupDup: null,
@@ -612,8 +614,17 @@
     const isUnlocked = playerLv >= tm.minLevel;
     const bp = GN.getGeniusBlueprint(item, tier, state.tierIdx, geo, state.lang, state.selectedCond, state.selectedGoal, playerLv);
     const reqs = (tm.reqs && tm.reqs[state.lang]) || (tm.reqs && tm.reqs.english) || [];
+    const planAllowed = !BL || BL.canAccessTier(state.tierIdx);
+    const reqPlanName = state.tierIdx === 2 ? 'Master & Seller' : 'Pro Maker';
+    const acctPreview = AU ? AU.getAccountability(GD ? GD.getAnalytics() : null, state.saved.length) : { discountPct: 0, score: 0 };
 
     card.innerHTML = `
+      ${!planAllowed ? `
+        <div class="paywall-banner">
+          <span>🔒 <strong>${reqPlanName}</strong> unlocks full ${tm.band} access &amp; ${tm.xpMult}× XP! Your Eco Score (${acctPreview.score}/100) gives <strong>${acctPreview.discountPct}% off</strong>.</span>
+          <button id="inlineUnlockPlanBtn" class="btn btn-primary btn-sm" type="button">💎 View Plans</button>
+        </div>
+      ` : ''}
       <div class="gb-band-row">
         <span class="gb-band-pill" style="background:${tm.color}">${tm.stars} ${tm.band} • ${tm.xpMult}× XP</span>
         <span class="tier-diff-chip">🎯 ${bp.precisionTarget}</span>
@@ -662,6 +673,8 @@
       </div>
       <div class="gb-safety">🛡️ ${bp.safetyTip}</div>
     `;
+    const unlockBtn = $('inlineUnlockPlanBtn');
+    if (unlockBtn) unlockBtn.addEventListener('click', () => openPlansModal('tier_gate'));
   }
 
   function showStepHype(stepIdx, totalSteps) {
@@ -1284,6 +1297,7 @@
       $('cameraVideo').hidden = true;
       $('cameraHudCanvas').hidden = true;
       $('cameraActions').hidden = true;
+      $('cameraLiveStatus').textContent = 'Camera unavailable — use options below';
       if ($('cameraErrorReason')) $('cameraErrorReason').textContent = describeCameraError(err);
       $('cameraErrorBox').hidden = false;
     }
@@ -2773,6 +2787,10 @@
     const acct = AU.getAccountability(guardStats, state.saved.length);
     const user = AU.getCurrentUser();
 
+    const activeSub = BL ? BL.getCurrentSub() : null;
+    const rightPillTxt = acct.discountPct > 0
+      ? `🎉 ${acct.discountPct}% Eco Discount`
+      : (activeSub ? `${activeSub.plan.badge} ${activeSub.plan.name}` : 'Beginner Free');
     $('accountabilityScoreBox').innerHTML = `
       <div class="acct-score-circle">
         <span>${acct.score}</span>
@@ -2783,7 +2801,7 @@
         <p>${acct.optionNote}</p>
         <p style="font-size:0.71rem;margin-top:3px">Scans: ${acct.breakdown.uniqueScans} • Audited Steps: ${acct.breakdown.auditedSteps} • Clean-Ups: ${acct.breakdown.cleanups} • Saves: ${acct.breakdown.savedCount} • Dup Blocked: ${acct.breakdown.dupBlocked}</p>
       </div>
-      <span class="acct-discount-pill">${acct.discountPct > 0 ? `🎉 ${acct.discountPct}% Eco Discount` : 'Beginner Free Tier'}</span>
+      <span class="acct-discount-pill">${rightPillTxt}</span>
     `;
 
     const allLogs = AU.getLogs().slice().reverse();
@@ -2848,7 +2866,104 @@
     });
   }
 
+  // ========================================================
+  // Step 2: Accountability-Based Subscription Plans & Paywall
+  // ========================================================
+  function syncPlansHeader() {
+    if (!BL || !$('plansNavLabel')) return;
+    const sub = BL.getCurrentSub();
+    $('plansNavLabel').textContent = sub.planId === 'master' ? '👑 Master' : sub.planId === 'pro' ? '⚡ Pro' : '💎 Plans';
+  }
+
+  function openPlansModal(source = 'header') {
+    if (!BL || !$('plansModal')) return;
+    renderPlansGrid();
+    $('plansModal').hidden = false;
+    if (AU && source === 'tier_gate') {
+      AU.logEvent('PAYWALL_VIEW', 'BILLING', `Opened subscription plans from locked tier gate`);
+    }
+  }
+
+  function renderPlansGrid() {
+    if (!BL || !$('plansGrid')) return;
+    const sub = BL.getCurrentSub();
+    const acct = AU ? AU.getAccountability(GD ? GD.getAnalytics() : null, state.saved.length) : { score: 0, discountPct: 0, badge: '🌱', tierName: 'Starter' };
+    if ($('plansDiscountBadge')) {
+      $('plansDiscountBadge').textContent = `${acct.badge} Eco Score: ${acct.score}/100 • ${acct.discountPct}% Discount`;
+    }
+    if ($('cycleMonthlyBtn')) $('cycleMonthlyBtn').classList.toggle('active', state.billingCycle === 'monthly');
+    if ($('cycleYearlyBtn')) $('cycleYearlyBtn').classList.toggle('active', state.billingCycle === 'yearly');
+
+    $('plansGrid').innerHTML = BL.PLANS.map((plan) => {
+      const pr = BL.computePrice(plan.id, state.billingCycle, acct.discountPct);
+      const isCurrent = sub.planId === plan.id;
+      const canTrial = acct.score >= 85 && plan.id !== 'beginner_free' && !isCurrent;
+      return `
+        <div class="plan-card ${isCurrent ? 'current' : ''} ${plan.id === 'pro' ? 'featured' : ''}">
+          <div class="plan-head">
+            <strong>${plan.badge} ${plan.name}</strong>
+            <span class="tier-diff-chip">${plan.maxLevelLabel}</span>
+          </div>
+          <div class="plan-price-row">
+            <span class="plan-price">${pr.finalInr === 0 ? 'FREE' : `₹${pr.finalInr}`}</span>
+            ${pr.discountRs > 0 ? `<span class="plan-strike">₹${pr.baseInr}</span>` : ''}
+            ${pr.baseInr > 0 ? `<span class="plan-period">${pr.periodLabel}</span>` : ''}
+          </div>
+          <ul class="plan-features">
+            ${plan.features.map((f) => `<li><span>✅</span><span>${f}</span></li>`).join('')}
+          </ul>
+          ${isCurrent
+            ? `<button class="btn btn-secondary btn-sm" type="button" disabled>✅ Current Plan</button>`
+            : `<button class="btn btn-primary btn-sm" type="button" data-select-plan="${plan.id}">${plan.id === 'beginner_free' ? 'Switch to Free' : `Activate Demo (${pr.finalInr === 0 ? 'Free' : `₹${pr.finalInr}${pr.periodLabel}`})`}</button>`}
+          ${canTrial ? `<button class="btn btn-accent btn-sm" type="button" data-trial-plan="${plan.id}">👑 Use 7-Day Hero Trial</button>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    $('plansGrid').querySelectorAll('[data-select-plan]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const pid = btn.dataset.selectPlan;
+        const pricing = BL.computePrice(pid, state.billingCycle, acct.discountPct);
+        // Hook for real Razorpay/UPI checkout in Backend Step 4
+        const real = await BL.startRealCheckout(pid, state.billingCycle, pricing);
+        if (real && real.handled) return;
+        const res = BL.activateDemoPlan(pid, state.billingCycle, acct.discountPct, false);
+        if (res.ok) {
+          if (AU) AU.logEvent('PLAN_CHANGE', 'BILLING', `Switched to ${res.sub.plan.name} (${state.billingCycle}, ₹${pricing.finalInr}, ${acct.discountPct}% Eco Discount, demo mode)`);
+          syncPlansHeader();
+          renderPlansGrid();
+          if (state.currentItem) renderGeniusBrainCard();
+          G.playSfx(pid === 'beginner_free' ? 'pop' : 'congrats');
+          if (pid !== 'beginner_free') triggerConfetti(36);
+          showToast(`${res.sub.plan.badge} ${res.sub.plan.name} activated (Demo Mode)!`);
+        }
+      });
+    });
+
+    $('plansGrid').querySelectorAll('[data-trial-plan]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pid = btn.dataset.trialPlan;
+        const res = BL.activateDemoPlan(pid, state.billingCycle, acct.discountPct, true);
+        if (res.ok) {
+          if (AU) AU.logEvent('PLAN_CHANGE', 'BILLING', `Activated 7-day Eco Hero Trial for ${res.sub.plan.name} (Score ${acct.score}/100)`);
+          syncPlansHeader();
+          renderPlansGrid();
+          if (state.currentItem) renderGeniusBrainCard();
+          G.playSfx('congrats');
+          triggerConfetti(42);
+          showToast(`👑 7-Day Hero Trial unlocked for ${res.sub.plan.name}!`);
+        }
+      });
+    });
+  }
+
+  if ($('openPlansNavBtn')) $('openPlansNavBtn').addEventListener('click', () => openPlansModal('header'));
+  if ($('closePlansBtn')) $('closePlansBtn').addEventListener('click', () => { $('plansModal').hidden = true; });
+  if ($('cycleMonthlyBtn')) $('cycleMonthlyBtn').addEventListener('click', () => { state.billingCycle = 'monthly'; renderPlansGrid(); });
+  if ($('cycleYearlyBtn')) $('cycleYearlyBtn').addEventListener('click', () => { state.billingCycle = 'yearly'; renderPlansGrid(); });
+
   // Init
   syncAuthHeader();
+  syncPlansHeader();
   applyI18N();
 })();
