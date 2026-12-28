@@ -10,6 +10,7 @@
   const GN = window.SG_GENIUS;
   const AI = window.SG_AI;
   const GD = window.SG_GUARD;
+  const SA = window.SG_AUDIT;
 
   const state = {
     lang: 'tanglish',
@@ -33,6 +34,11 @@
     lastAiBoxes: [],
     lastDup: null,
     isDupPreviewOnly: false,
+    auditBaselineSig: null,
+    auditPrevFrameSig: null,
+    auditSteadyStreak: 0,
+    auditLastEval: null,
+    stepProofs: {},
     guideStepIdx: 0,
     guideStream: null,
     guideLoop: null,
@@ -1495,25 +1501,170 @@
     });
   });
 
-  // Live Camera Guided Coach (TRUE FULL-SCREEN AR-Style Step-by-Step Overlay!)
+  // Live Camera Guided Coach with REAL-TIME LIVE STEP AUDIT & NEXT-STEP PERMISSION GATE!
+  function currentTierKey() {
+    return state.currentItem ? `${state.currentItem.id}_${state.tierIdx}` : '';
+  }
+
+  function isGuideStepConfirmed(idx = state.guideStepIdx) {
+    const tk = currentTierKey();
+    return Boolean(tk && state.checkedSteps[tk] && state.checkedSteps[tk][idx]);
+  }
+
+  function syncGuideGateUi() {
+    const item = state.currentItem;
+    if (!item) return;
+    const steps = item.tiers[state.tierIdx].steps[state.lang] || item.tiers[state.tierIdx].steps.english || [];
+    const confirmed = isGuideStepConfirmed(state.guideStepIdx);
+    const isLast = state.guideStepIdx >= steps.length - 1;
+
+    const gate = $('guideGateBadge');
+    if (gate) {
+      if (confirmed) {
+        gate.className = 'guide-gate-badge unlocked';
+        gate.textContent = isLast ? '🏆 ALL AUDITS PASSED — Finishing!' : `✅ AUDIT CONFIRMED — Step ${state.guideStepIdx + 2} Unlocked!`;
+      } else {
+        gate.className = 'guide-gate-badge';
+        gate.textContent = `🔒 ${isLast ? 'FINAL STEP LOCKED' : 'NEXT STEP LOCKED'} — Pass Live Audit`;
+      }
+    }
+
+    const nextBtn = $('guideNextBtn');
+    if (nextBtn) {
+      nextBtn.classList.toggle('guide-next-locked', !confirmed || isLast);
+      nextBtn.classList.toggle('guide-next-unlocked', confirmed && !isLast);
+      nextBtn.textContent = isLast ? 'Done ✓' : (confirmed ? '🔓 Next Step →' : '🔒 Next →');
+      nextBtn.setAttribute('aria-disabled', String(!confirmed || isLast));
+    }
+
+    const bar = $('guideAuditBar');
+    if (bar && confirmed) {
+      bar.style.width = '100%';
+      bar.classList.add('confirmed');
+    } else if (bar && !confirmed) {
+      bar.classList.remove('confirmed');
+    }
+
+    const verBtn = $('guideVerifyBtn');
+    if (verBtn) {
+      verBtn.textContent = confirmed ? '🔁 Re-audit Step' : '✅ Audit & Confirm';
+    }
+  }
+
+  function renderAuditEvalUi(ev) {
+    if (!ev) return;
+    const map = { light: 'gaLight', frame: 'gaFrame', steady: 'gaSteady', proof: 'gaProof' };
+    ev.checks.forEach((c) => {
+      const el = $(map[c.id]);
+      if (!el) return;
+      el.className = `audit-pill ${c.ok ? 'ok' : 'fail'}`;
+      el.textContent = `${c.ok ? '✅' : c.icon} ${c.label} (${c.detail})`;
+    });
+    const confirmed = isGuideStepConfirmed(state.guideStepIdx);
+    const bar = $('guideAuditBar');
+    if (bar && !confirmed) {
+      const steadyBoost = Math.min(100, Math.round(ev.scorePct * 0.6 + (state.auditSteadyStreak / 4) * 40));
+      bar.style.width = `${steadyBoost}%`;
+    }
+    if (!confirmed) {
+      $('guideFeedbackText').textContent = ev.passed
+        ? `Hold steady to auto-confirm (${state.auditSteadyStreak}/4)...`
+        : ev.summary;
+    }
+  }
+
+  function confirmGuideStepWithProof(sourceEl, evalRes, sourceMode = 'live-camera') {
+    const item = state.currentItem;
+    if (!item) return;
+    const tk = currentTierKey();
+    if (!state.checkedSteps[tk]) state.checkedSteps[tk] = {};
+    if (!state.stepProofs[tk]) state.stepProofs[tk] = {};
+    const alreadyDone = Boolean(state.checkedSteps[tk][state.guideStepIdx]);
+
+    // Save this step's confirmed visual signature as the baseline for NEXT step!
+    if (SA && sourceEl) {
+      const snapSig = SA.sampleSignature(sourceEl);
+      if (snapSig) state.auditBaselineSig = snapSig;
+      const thumb = SA.snapshotDataUrl(sourceEl, 360);
+      if (thumb) state.stepProofs[tk][state.guideStepIdx] = thumb;
+    }
+
+    state.checkedSteps[tk][state.guideStepIdx] = true;
+    state.auditSteadyStreak = 0;
+
+    const steps = item.tiers[state.tierIdx].steps[state.lang] || item.tiers[state.tierIdx].steps.english || [];
+    const doneCount = Object.values(state.checkedSteps[tk]).filter(Boolean).length;
+    const hypeMsg = GN ? GN.getStepHypeReply(state.guideStepIdx, steps.length, state.lang, pick(item.name)) : '✅ Step confirmed!';
+    const diffNote = evalRes ? (state.guideStepIdx === 0 ? `Fill ${evalRes.checks[3].detail}` : `Change ${evalRes.changePct}%`) : 'Verified';
+
+    G.playSfx('step', doneCount);
+    triggerConfetti(28);
+    $('guideFeedbackText').textContent = `✅ LIVE AUDIT CONFIRMED (${diffNote})! ${hypeMsg}`;
+    syncGuideGateUi();
+
+    if (!alreadyDone) {
+      const tm = G.getTierMeta(state.tierIdx);
+      grantXp(tm.stepXp, G.skillForScale(item.scale), $('guideVerifyBtn'));
+      if (GD) {
+        GD.recordSubmission({
+          dHash: '',
+          sha256: '',
+          label: `${pick(item.name)} — Step ${state.guideStepIdx + 1}`,
+          itemId: item.id,
+          scale: item.scale,
+          mode: 'step-audit',
+          engine: sourceMode,
+          confidence: evalRes ? evalRes.scorePct : 100,
+          loc: state.pendingLoc,
+          area: `Step ${state.guideStepIdx + 1} (${diffNote})`
+        });
+      }
+    }
+
+    renderTier();
+    showStepHype(state.guideStepIdx, steps.length);
+
+    if (doneCount >= steps.length) {
+      const tm = G.getTierMeta(state.tierIdx);
+      setTimeout(() => {
+        stopGuideCamera(true);
+        $('guideModal').hidden = true;
+        G.playSfx('congrats');
+        triggerConfetti(60);
+        openCongratsModal(steps.length, tm.completeXp);
+      }, 950);
+    }
+  }
+
   async function openGuideModal() {
     if (!state.currentItem) return;
     state.guideStepIdx = 0;
-    $('guideFeedbackText').textContent = '';
+    state.auditBaselineSig = null;
+    state.auditPrevFrameSig = null;
+    state.auditSteadyStreak = 0;
+    state.auditLastEval = null;
+    $('guideFeedbackText').textContent = 'Starting live camera audit...';
     $('guideModal').hidden = false;
     setCameraScrollLock(true);
-    enterElementFullscreen($('guideModal'));
     syncHudCanvas($('guideCanvas'));
     updateGuideStepUi();
     stopGuideCamera(false);
 
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
       try {
+        // Call getUserMedia FIRST (before fullscreen) so mobile permission prompt never gets blocked!
         const stream = await requestCameraStream('environment');
         state.guideStream = stream;
         const vid = $('guideVideo');
         vid.srcObject = stream;
+        await new Promise((res) => {
+          if (vid.readyState >= 1) { res(); return; }
+          vid.onloadedmetadata = () => res();
+          setTimeout(res, 1200);
+        });
         try { await vid.play(); } catch (_) {}
+
+        $('guideFeedbackText').textContent = 'Show this step to camera — all 4 audit checks will auto-confirm!';
         state.guideLoop = setInterval(() => {
           if (!vid.videoWidth || $('guideModal').hidden) return;
           const geo = V.analyzeSource(vid, state.refScale);
@@ -1521,10 +1672,34 @@
           syncHudCanvas(cv);
           V.drawGeometryOverlay(cv, null, geo, effectiveGeniusLevel(), state.guideStepIdx);
           updateGuidePills(geo);
+
+          if (SA) {
+            const currSig = SA.sampleSignature(vid);
+            const ev = SA.evaluateFrame(geo, currSig, state.auditPrevFrameSig, state.auditBaselineSig, state.guideStepIdx);
+            state.auditPrevFrameSig = currSig;
+            state.auditLastEval = ev;
+
+            if (!isGuideStepConfirmed(state.guideStepIdx)) {
+              if (ev.passed) {
+                state.auditSteadyStreak += 1;
+              } else {
+                state.auditSteadyStreak = Math.max(0, state.auditSteadyStreak - 1);
+              }
+              renderAuditEvalUi(ev);
+              // AUTO-CONFIRM live once all 4 checks stay green for 4 steady frames (~1.1s)!
+              if (ev.passed && state.auditSteadyStreak >= 4) {
+                confirmGuideStepWithProof(vid, ev, 'live-audit');
+              }
+            } else {
+              renderAuditEvalUi(ev);
+            }
+          }
         }, 280);
         return;
       } catch (_) {}
     }
+
+    $('guideFeedbackText').textContent = '📷 Live camera unavailable — tap 📸 Proof Photo to audit & unlock each step!';
     const geo = state.currentGeo || syntheticGeoForItem(state.currentItem);
     updateGuidePills(geo);
     renderGuideFallbackCanvas(geo);
@@ -1568,8 +1743,21 @@
     if (!tier) return;
     const steps = (tier.steps && tier.steps[state.lang]) || (tier.steps && tier.steps.english) || [];
     state.guideStepIdx = Math.max(0, Math.min(steps.length - 1, state.guideStepIdx));
+    state.auditSteadyStreak = 0;
+    state.auditLastEval = null;
     $('guideStepBadge').textContent = `Step ${state.guideStepIdx + 1}/${steps.length}`;
     $('guideStepText').textContent = steps[state.guideStepIdx] || '';
+    const bar = $('guideAuditBar');
+    if (bar && !isGuideStepConfirmed(state.guideStepIdx)) bar.style.width = '0%';
+    ['gaLight', 'gaFrame', 'gaSteady', 'gaProof'].forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      el.className = isGuideStepConfirmed(state.guideStepIdx) ? 'audit-pill ok' : 'audit-pill';
+    });
+    if ($('gaProof')) {
+      $('gaProof').textContent = state.guideStepIdx === 0 ? '👁️ Visible' : '🔄 Changed';
+    }
+    syncGuideGateUi();
     if (!state.guideStream) renderGuideFallbackCanvas(state.currentGeo || syntheticGeoForItem(state.currentItem));
   }
 
@@ -1586,35 +1774,92 @@
   $('openGuideBtn').addEventListener('click', openGuideModal);
   $('bpGuideBtn').addEventListener('click', openGuideModal);
   $('closeGuideBtn').addEventListener('click', () => { stopGuideCamera(); $('guideModal').hidden = true; });
-  $('guidePrevBtn').addEventListener('click', () => { state.guideStepIdx--; updateGuideStepUi(); });
-  $('guideNextBtn').addEventListener('click', () => { state.guideStepIdx++; updateGuideStepUi(); });
+  $('guidePrevBtn').addEventListener('click', () => {
+    if (state.guideStepIdx <= 0) return;
+    state.guideStepIdx -= 1;
+    updateGuideStepUi();
+  });
+  $('guideNextBtn').addEventListener('click', () => {
+    const item = state.currentItem;
+    if (!item) return;
+    const steps = item.tiers[state.tierIdx].steps[state.lang] || item.tiers[state.tierIdx].steps.english || [];
+    if (state.guideStepIdx >= steps.length - 1) return;
+    if (!isGuideStepConfirmed(state.guideStepIdx)) {
+      G.playSfx('roast');
+      const reason = state.auditLastEval && !state.auditLastEval.passed
+        ? `🔒 Audit not passed yet! ${state.auditLastEval.summary}`
+        : `🔒 Finish & audit Step ${state.guideStepIdx + 1} first to unlock Step ${state.guideStepIdx + 2}!`;
+      $('guideFeedbackText').textContent = reason;
+      showToast('🔒 Pass current step live audit first!');
+      return;
+    }
+    G.playSfx('pop');
+    state.guideStepIdx += 1;
+    updateGuideStepUi();
+    $('guideFeedbackText').textContent = `Show Step ${state.guideStepIdx + 1} changes to camera for live audit!`;
+  });
+
   $('guideVerifyBtn').addEventListener('click', () => {
     const item = state.currentItem;
     if (!item) return;
-    const tierKey = `${item.id}_${state.tierIdx}`;
-    if (!state.checkedSteps[tierKey]) state.checkedSteps[tierKey] = {};
-    state.checkedSteps[tierKey][state.guideStepIdx] = true;
-    const steps = item.tiers[state.tierIdx].steps[state.lang] || item.tiers[state.tierIdx].steps.english || [];
-    const doneCount = Object.values(state.checkedSteps[tierKey]).filter(Boolean).length;
-    const hypeMsg = GN ? GN.getStepHypeReply(doneCount - 1, steps.length, state.lang, pick(item.name)) : '✅ Nice alignment! Step checked off!';
-    G.playSfx('step', doneCount);
-    triggerConfetti(26);
-    $('guideFeedbackText').textContent = `${hypeMsg} (+20 XP)`;
-    grantXp(20, G.skillForScale(item.scale), $('guideVerifyBtn'));
-    renderTier();
-    showStepHype(doneCount - 1, steps.length);
-    if (doneCount >= steps.length) {
-      setTimeout(() => {
-        stopGuideCamera(true);
-        $('guideModal').hidden = true;
-        G.playSfx('congrats');
-        triggerConfetti(58);
-        openCongratsModal(steps.length);
-      }, 850);
-    } else if (state.guideStepIdx < steps.length - 1) {
-      setTimeout(() => { state.guideStepIdx++; updateGuideStepUi(); }, 900);
+    const vid = $('guideVideo');
+    if (state.guideStream && vid.videoWidth && SA) {
+      const geo = V.analyzeSource(vid, state.refScale);
+      const currSig = SA.sampleSignature(vid);
+      const ev = SA.evaluateFrame(geo, currSig, state.auditPrevFrameSig, state.auditBaselineSig, state.guideStepIdx);
+      state.auditLastEval = ev;
+      renderAuditEvalUi(ev);
+      if (!ev.passed) {
+        G.playSfx('roast');
+        $('guideFeedbackText').textContent = `⛔ Cannot unlock yet! ${ev.summary}`;
+        showToast('Fix the highlighted checks & try again!');
+        return;
+      }
+      confirmGuideStepWithProof(vid, ev, 'live-audit-manual');
+      return;
     }
+    // No live camera -> require real Proof Photo upload instead of fake pass!
+    G.playSfx('roast');
+    $('guideFeedbackText').textContent = '📸 No live camera — please tap "Proof Photo" to audit this step and unlock Next!';
+    showToast('📸 Upload a proof photo to audit this step!');
   });
+
+  if ($('guideProofInput')) {
+    $('guideProofInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const geo = V.analyzeSource(img, state.refScale);
+          const currSig = SA ? SA.sampleSignature(img) : null;
+          const ev = SA ? SA.evaluateFrame(geo, currSig, null, state.auditBaselineSig, state.guideStepIdx) : { passed: true, checks: [], scorePct: 100, changePct: 100, summary: 'Verified' };
+          // Relax steady check on static photo uploads (only Light, Frame & Change matter!)
+          const staticFail = ev.checks.filter((c) => c.id !== 'steady' && !c.ok);
+          ev.passed = staticFail.length === 0;
+          ev.failedLabels = staticFail.map((c) => `${c.icon} ${c.label}`);
+          ev.summary = ev.passed ? `Proof photo verified (${ev.changePct}% change)!` : `Proof rejected — fix: ${ev.failedLabels.join(' • ')}`;
+          state.auditLastEval = ev;
+          renderAuditEvalUi(ev);
+          const cv = $('guideCanvas');
+          syncHudCanvas(cv);
+          V.drawGeometryOverlay(cv, img, geo, effectiveGeniusLevel(), state.guideStepIdx);
+
+          if (!ev.passed) {
+            G.playSfx('roast');
+            $('guideFeedbackText').textContent = `⛔ ${ev.summary}`;
+            showToast('⛔ Step photo did not pass audit!');
+            return;
+          }
+          confirmGuideStepWithProof(img, ev, 'photo-proof-audit');
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
 
   $('closeConfirmBtn').addEventListener('click', () => { $('confirmModal').hidden = true; });
   $('cancelConfirmBtn').addEventListener('click', () => { $('confirmModal').hidden = true; });

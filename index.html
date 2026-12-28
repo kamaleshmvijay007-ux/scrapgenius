@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=10" />
+  <link rel="stylesheet" href="./styles.css?v=11" />
 </head>
 <body>
   <div class="app-shell">
@@ -684,13 +684,25 @@
 
     <div class="fs-guide-bottom">
       <div class="fs-guide-card">
+        <span id="guideGateBadge" class="guide-gate-badge">🔒 NEXT STEP LOCKED — Finish Live Audit</span>
         <strong id="guideStepText">Line up the object inside the dashed guide lines.</strong>
-        <p id="guideFeedbackText" class="guide-feedback"></p>
+        <div id="guideAuditRow" class="guide-audit-row">
+          <span id="gaLight" class="audit-pill">💡 Light</span>
+          <span id="gaFrame" class="audit-pill">🎯 Frame</span>
+          <span id="gaSteady" class="audit-pill">📐 Steady</span>
+          <span id="gaProof" class="audit-pill">👁️ Visible</span>
+        </div>
+        <div class="guide-audit-track">
+          <div id="guideAuditBar" class="guide-audit-fill"></div>
+        </div>
+        <p id="guideFeedbackText" class="guide-feedback">Show this step to camera — auto-confirms when all 4 checks turn green!</p>
       </div>
       <div class="fs-guide-actions">
         <button id="guidePrevBtn" class="btn btn-secondary btn-sm" type="button">← Prev</button>
-        <button id="guideVerifyBtn" class="btn btn-primary" type="button">📸 Done This Step (+20 XP)</button>
-        <button id="guideNextBtn" class="btn btn-secondary btn-sm" type="button">Next →</button>
+        <button id="guideVerifyBtn" class="btn btn-primary" type="button">✅ Audit & Confirm</button>
+        <label id="guideProofLabel" class="btn btn-fun btn-sm file-btn" for="guideProofInput" title="Upload proof photo if camera unavailable">📸 Proof Photo</label>
+        <input id="guideProofInput" type="file" accept="image/*" capture="environment" hidden />
+        <button id="guideNextBtn" class="btn btn-secondary btn-sm guide-next-locked" type="button">🔒 Next →</button>
       </div>
     </div>
   </div>
@@ -829,14 +841,15 @@
   <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
   <div id="toast" class="toast" hidden role="status"></div>
 
-  <script src="./data.js?v=10"></script>
-  <script src="./data-scales.js?v=10"></script>
-  <script src="./vision-engine.js?v=10"></script>
-  <script src="./ai-vision.js?v=10"></script>
-  <script src="./anti-fraud.js?v=10"></script>
-  <script src="./gamification.js?v=10"></script>
-  <script src="./social.js?v=10"></script>
-  <script src="./genius-coach.js?v=10"></script>
-  <script src="./app.js?v=10"></script>
+  <script src="./data.js?v=11"></script>
+  <script src="./data-scales.js?v=11"></script>
+  <script src="./vision-engine.js?v=11"></script>
+  <script src="./ai-vision.js?v=11"></script>
+  <script src="./anti-fraud.js?v=11"></script>
+  <script src="./step-auditor.js?v=11"></script>
+  <script src="./gamification.js?v=11"></script>
+  <script src="./social.js?v=11"></script>
+  <script src="./genius-coach.js?v=11"></script>
+  <script src="./app.js?v=11"></script>
 </body>
 </html>

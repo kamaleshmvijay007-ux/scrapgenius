@@ -2555,3 +2555,83 @@ body.dark .genius-brain-card {
   .analytics-stats { grid-template-columns: repeat(2, 1fr); }
   .analytics-grid { grid-template-columns: 1fr; }
 }
+
+/* ========================================================
+   v11: LIVE STEP AUDIT & NEXT-STEP PERMISSION GATE
+   ======================================================== */
+.guide-gate-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1.5px solid var(--danger);
+  margin-bottom: 6px;
+}
+.guide-gate-badge.unlocked {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.guide-audit-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin: 8px 0 6px;
+}
+.audit-pill {
+  background: #F3ECDD;
+  border: 1.5px solid #D5C8AE;
+  color: #58635C;
+  border-radius: 10px;
+  padding: 4px 6px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.25;
+}
+.audit-pill.ok {
+  background: #DFF3E8;
+  border-color: #1F7A54;
+  color: #155A3D;
+}
+.audit-pill.fail {
+  background: #FFE7E2;
+  border-color: #D9533D;
+  color: #A63623;
+}
+
+.guide-audit-track {
+  height: 7px;
+  border-radius: 999px;
+  background: #E5DAC4;
+  overflow: hidden;
+  margin: 6px 0 4px;
+}
+.guide-audit-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #F5A623, #39B07C);
+  transition: width 0.25s ease;
+}
+.guide-audit-fill.confirmed {
+  background: #1F7A54;
+}
+
+.guide-next-locked {
+  opacity: 0.52;
+  filter: grayscale(0.4);
+  cursor: not-allowed !important;
+}
+.guide-next-unlocked {
+  background: #1F7A54 !important;
+  color: #fff !important;
+  border-color: #155A3D !important;
+  animation: sgPulseGlow 1.6s ease-in-out infinite;
+}
