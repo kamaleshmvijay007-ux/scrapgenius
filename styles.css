@@ -5031,3 +5031,38 @@ body.visitor-mode .nav-tab:not([data-view="market"])::after {
   color: var(--primary-dark);
 }
 [data-theme="dark"] .fun-vip-strip { color: #7EE3B1; }
+
+/* ========================================================
+   v24: Strict 2-Pass Photo Audit Status Banners
+   ======================================================== */
+.photo-audit-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  margin-top: 6px;
+}
+.photo-audit-banner[hidden] {
+  display: none !important;
+}
+.photo-audit-banner.checking {
+  background: #FFF8E1;
+  border: 1.5px solid #E09119;
+  color: #6B4400;
+}
+.photo-audit-banner.pass {
+  background: #E8F7EF;
+  border: 1.5px solid #1F7A54;
+  color: #0F472F;
+}
+.photo-audit-banner.block {
+  background: #FDEDEC;
+  border: 1.5px solid #C0392B;
+  color: #7B241C;
+}
+.photo-audit-banner strong {
+  font-size: 0.8rem;
+}

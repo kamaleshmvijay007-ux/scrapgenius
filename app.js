@@ -20,6 +20,7 @@
   const SH = window.SG_SHIELD;
   const FN = window.SG_FUN;
   const TR = window.SG_TREE;
+  const PA = window.SG_PHOTO_AUDIT;
 
   const state = {
     lang: 'tanglish',
@@ -36,6 +37,11 @@
     cleanupPhoto: null,
     cleanupLoc: null,
     cleanupDup: null,
+    cleanupAudit: null,
+    lastScanAudit: null,
+    pendingFileName: '',
+    rtPendingAudit: null,
+    ciPendingAudit: null,
     view: 'home',
     currentItem: null,
     currentPhoto: null,
@@ -1118,19 +1124,33 @@
     }).join('');
   }
 
-  // Accurate Photo/Snap Flow: Run REAL AI Vision (COCO-SSD + MobileNet) + dHash duplicate guard + geometry!
-  async function analyzeAndLaunchPhoto(dataUrl) {
-    showToast('🤖 Analyzing photo with AI Vision & duplicate check...');
-    const [aiHook, geo, aiRes, dupRes] = await Promise.all([
+  // Accurate Photo/Snap Flow: Run REAL AI Vision + Strict 2-Pass Photo Audit + duplicate guard + geometry!
+  async function analyzeAndLaunchPhoto(dataUrl, fileName = '') {
+    showToast('🔍 Running 2-Pass Photo Audit & item scan...');
+    state.pendingFileName = fileName || '';
+    const auditPromise = PA
+      ? PA.runTwoPassAudit({
+          dataUrl,
+          fileName: state.pendingFileName,
+          purpose: 'scan'
+        }).catch(() => null)
+      : Promise.resolve(null);
+
+    const [aiHook, geo, aiRes, auditRes] = await Promise.all([
       analyzeWithRealVisionAI(dataUrl).catch(() => null),
       V.analyzeDataUrl(dataUrl, state.refScale).catch(() => null),
       AI ? AI.detectDataUrl(dataUrl).catch(() => null) : Promise.resolve(null),
-      GD ? GD.checkDuplicate(dataUrl, 'scan').catch(() => null) : Promise.resolve(null)
+      auditPromise
     ]);
+
+    const dupRes = auditRes
+      ? { isDuplicate: Boolean(auditRes.pass1 && (auditRes.pass1.reasons || []).some((r) => /duplicate/i.test(r))), sameDay: Boolean(auditRes.pass1 && (auditRes.pass1.reasons || []).some((r) => /today/i.test(r))), fp: auditRes.fp || null }
+      : (GD ? await GD.checkDuplicate(dataUrl, 'scan').catch(() => null) : null);
 
     state.lastAi = aiRes;
     state.lastAiBoxes = (aiRes && aiRes.boxes) || [];
     state.lastDup = dupRes;
+    state.lastScanAudit = auditRes;
     state.pendingLoc = null;
 
     let matched = aiHook || null;
@@ -1151,7 +1171,7 @@
     state.currentGeo = geo || syntheticGeoForItem(matched);
     state.pendingPhoto = dataUrl;
     state.pendingCandidateId = matched.id;
-    openPhotoConfirm(dataUrl, matched, state.currentGeo, aiRes, dupRes);
+    openPhotoConfirm(dataUrl, matched, state.currentGeo, aiRes, dupRes, auditRes);
   }
 
   // Full-Screen helpers (safe across Chrome, Android WebView, and iOS Safari)
@@ -1528,7 +1548,7 @@
     const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
     stopCamera();
     $('cameraModal').hidden = true;
-    analyzeAndLaunchPhoto(dataUrl);
+    analyzeAndLaunchPhoto(dataUrl, 'camera_capture.jpg');
   });
 
   function handleIncomingPhotoFile(file) {
@@ -1536,7 +1556,7 @@
     stopCamera(true);
     $('cameraModal').hidden = true;
     const reader = new FileReader();
-    reader.onload = () => analyzeAndLaunchPhoto(reader.result);
+    reader.onload = () => analyzeAndLaunchPhoto(reader.result, file.name || '');
     reader.readAsDataURL(file);
   }
 
@@ -1551,13 +1571,14 @@
     });
   }
 
-  function openPhotoConfirm(dataUrl, suggestedItem, geo, aiRes, dupRes) {
+  function openPhotoConfirm(dataUrl, suggestedItem, geo, aiRes, dupRes, auditRes) {
     state.pendingPhoto = dataUrl || null;
     const item = suggestedItem || state.currentItem || window.SG_ITEMS[0];
     state.pendingCandidateId = item.id;
     const g = geo || state.currentGeo || syntheticGeoForItem(item);
     const ai = aiRes !== undefined ? aiRes : state.lastAi;
     const dup = dupRes !== undefined ? dupRes : state.lastDup;
+    const audit = auditRes !== undefined ? auditRes : state.lastScanAudit;
 
     const hasPhoto = Boolean(dataUrl);
     $('confirmPreviewImg').hidden = !hasPhoto;
@@ -1606,31 +1627,49 @@
       }
     }
 
-    // Duplicate Photo Guard banner
+    // Strict 2-Pass Photo Audit & Duplicate Guard banner
     const dupBanner = $('intakeDupBanner');
+    const confirmSubmitBtn = $('submitConfirmBtn');
     state.isDupPreviewOnly = false;
     if (dupBanner) {
-      if (hasPhoto && dup && dup.isDuplicate) {
+      if (hasPhoto && audit && PA) {
+        PA.renderBanner(dupBanner, audit);
+        if (!audit.ok) {
+          state.isDupPreviewOnly = true;
+          if (confirmSubmitBtn) {
+            confirmSubmitBtn.disabled = true;
+            confirmSubmitBtn.textContent = '🚫 Audit Failed — Retake Clear Photo';
+          }
+        } else if (confirmSubmitBtn) {
+          confirmSubmitBtn.disabled = false;
+          confirmSubmitBtn.textContent = '✨ Show What It Becomes!';
+        }
+      } else if (hasPhoto && dup && dup.isDuplicate) {
         dupBanner.hidden = false;
         state.isDupPreviewOnly = true;
         if (GD) GD.recordBlocked(dup.sameDay);
-        if (dup.sameDay) {
-          dupBanner.className = 'dup-banner warn';
-          dupBanner.textContent = `⛔ Same-day duplicate photo blocked! Already submitted today at ${dup.match.timeStr} (${dup.match.label}). You can preview ideas (0 XP), or upload a new photo!`;
-          $('submitConfirmBtn').textContent = '👀 Preview Ideas Only (0 XP)';
-        } else {
-          dupBanner.className = 'dup-banner old';
-          dupBanner.textContent = `⚠️ Duplicate photo seen earlier on ${dup.match.dateStr} (${dup.match.label}). Preview Only (0 XP).`;
-          $('submitConfirmBtn').textContent = '👀 Preview Ideas Only (0 XP)';
+        dupBanner.className = dup.sameDay ? 'dup-banner warn' : 'dup-banner old';
+        dupBanner.textContent = dup.sameDay
+          ? `⛔ Same-day duplicate photo blocked! Already submitted today at ${dup.match.timeStr} (${dup.match.label}).`
+          : `⚠️ Duplicate photo seen earlier on ${dup.match.dateStr} (${dup.match.label}).`;
+        if (confirmSubmitBtn) {
+          confirmSubmitBtn.disabled = true;
+          confirmSubmitBtn.textContent = '🚫 Duplicate Blocked — Retake';
         }
       } else if (hasPhoto && dup) {
         dupBanner.hidden = false;
         dupBanner.className = 'dup-banner';
         dupBanner.textContent = '✅ Fresh unique photo verified! Ready to scan.';
-        $('submitConfirmBtn').textContent = '✨ Show What It Becomes!';
+        if (confirmSubmitBtn) {
+          confirmSubmitBtn.disabled = false;
+          confirmSubmitBtn.textContent = '✨ Show What It Becomes!';
+        }
       } else {
         dupBanner.hidden = true;
-        $('submitConfirmBtn').textContent = '✨ Show What It Becomes!';
+        if (confirmSubmitBtn) {
+          confirmSubmitBtn.disabled = false;
+          confirmSubmitBtn.textContent = '✨ Show What It Becomes!';
+        }
       }
     }
 
@@ -2125,7 +2164,35 @@
       e.target.value = '';
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
+        const dataUrl = reader.result;
+        if (PA) {
+          $('guideFeedbackText').textContent = '🔍 Running 2-Pass Photo Audit on step proof...';
+          const audit = await PA.runTwoPassAudit({
+            dataUrl,
+            fileName: file.name || '',
+            purpose: 'scan'
+          });
+          if (!audit.ok) {
+            G.playSfx('roast');
+            $('guideFeedbackText').textContent = `🚫 ${audit.blockedReason}`;
+            showToast(`🚫 ${audit.blockedReason}`);
+            return;
+          }
+          if (GD && audit.fp) {
+            GD.recordSubmission({
+              fp: audit.fp,
+              label: `Guide Step ${state.guideStepIdx + 1}: ${state.currentItem ? pick(state.currentItem.name) : 'build'}`,
+              itemId: (state.currentItem && state.currentItem.id) || 'guide_step',
+              scale: (state.currentItem && state.currentItem.scale) || 'micro',
+              mode: 'guide-proof',
+              engine: (audit.pass2 && audit.pass2.engine) || 'photo-audit-v2',
+              confidence: 100,
+              loc: null,
+              area: ''
+            });
+          }
+        }
         const img = new Image();
         img.onload = () => {
           const geo = V.analyzeSource(img, state.refScale);
@@ -2150,7 +2217,7 @@
           }
           confirmGuideStepWithProof(img, ev, 'photo-proof-audit');
         };
-        img.src = reader.result;
+        img.src = dataUrl;
       };
       reader.readAsDataURL(file);
     });
@@ -2159,23 +2226,25 @@
   $('closeConfirmBtn').addEventListener('click', () => { $('confirmModal').hidden = true; });
   $('cancelConfirmBtn').addEventListener('click', () => { $('confirmModal').hidden = true; });
   $('submitConfirmBtn').addEventListener('click', () => {
+    if (state.pendingPhoto && ((state.lastScanAudit && !state.lastScanAudit.ok) || state.isDupPreviewOnly)) {
+      G.playSfx('roast');
+      showToast((state.lastScanAudit && state.lastScanAudit.blockedReason) || '🚫 Photo failed 2-Pass Audit! Please take a new clear photo.');
+      return;
+    }
     const val = $('confirmItemInput').value.trim();
     const matched = matchItemFromQuery(val || 'scrap paper');
     $('confirmModal').hidden = true;
     if (state.selectedGoal === 'bin') {
       openCleanupModal();
       if (state.pendingPhoto) {
-        state.cleanupPhoto = state.pendingPhoto;
-        state.cleanupDup = state.lastDup;
+        const forwardedPhoto = state.pendingPhoto;
+        const forwardedName = state.pendingFileName || '';
         state.cleanupLoc = state.pendingLoc;
-        $('cleanupPreviewImg').src = state.pendingPhoto;
-        $('cleanupPreviewImg').hidden = false;
-        $('cleanupPlaceholder').hidden = true;
-        updateCleanupDupUi(state.cleanupDup);
         if (state.cleanupLoc && $('cleanupGpsText')) {
           $('cleanupGpsText').className = 'gps-status ok';
           $('cleanupGpsText').textContent = `📍 ${state.cleanupLoc.lat}, ${state.cleanupLoc.lng} (±${state.cleanupLoc.accuracy}m)`;
         }
+        runCleanupPhotoAudit(forwardedPhoto, forwardedName);
       }
       $('cleanupCaptionInput').value = `${pick(matched.name)} put into the dustbin!`;
       G.playSfx('bonus');
@@ -2183,9 +2252,9 @@
     }
 
     // Record clean unique photo submission for analytics & future duplicate blocking
-    if (GD && state.pendingPhoto && !state.isDupPreviewOnly) {
+    if (GD && state.pendingPhoto && (!state.lastScanAudit || state.lastScanAudit.ok) && !state.isDupPreviewOnly) {
       GD.recordSubmission({
-        fp: state.lastDup && state.lastDup.fp,
+        fp: (state.lastScanAudit && state.lastScanAudit.fp) || (state.lastDup && state.lastDup.fp),
         label: val || pick(matched.name),
         itemId: matched.id,
         scale: matched.scale,
@@ -2718,9 +2787,11 @@
     state.cleanupPhoto = null;
     state.cleanupLoc = null;
     state.cleanupDup = null;
+    state.cleanupAudit = null;
     $('cleanupPreviewImg').hidden = true;
     $('cleanupPlaceholder').hidden = false;
     updateCleanupDupUi(null);
+    if ($('submitCleanupBtn')) $('submitCleanupBtn').disabled = false;
     if ($('cleanupGpsText')) {
       $('cleanupGpsText').className = 'gps-status';
       $('cleanupGpsText').style.color = '';
@@ -2730,24 +2801,63 @@
     $('cleanupModal').hidden = false;
   }
 
-  function handleCleanupPhotoFile(file) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = reader.result;
+  async function runCleanupPhotoAudit(dataUrl, fileName = '') {
+    const banner = $('cleanupDupBanner');
+    const submitBtn = $('submitCleanupBtn');
+    state.cleanupPhoto = null;
+    state.cleanupDup = null;
+    state.cleanupAudit = null;
+    $('cleanupPreviewImg').hidden = true;
+    $('cleanupPlaceholder').hidden = false;
+    if (submitBtn) submitBtn.disabled = true;
+
+    if (PA) {
+      const audit = await PA.runTwoPassAudit({
+        dataUrl,
+        fileName,
+        purpose: 'cleanup',
+        onProgress: (msg) => PA.renderBanner(banner, null, msg)
+      });
+      state.cleanupAudit = audit;
+      state.cleanupDup = { isDuplicate: !audit.ok && Boolean(audit.pass1 && (audit.pass1.reasons || []).some((r) => /duplicate/i.test(r))), fp: audit.fp || null };
+      PA.renderBanner(banner, audit);
+      if (!audit.ok) {
+        G.playSfx('roast');
+        showToast(`🚫 ${audit.blockedReason}`);
+        if (submitBtn) submitBtn.disabled = true;
+        return false;
+      }
       state.cleanupPhoto = dataUrl;
       $('cleanupPreviewImg').src = dataUrl;
       $('cleanupPreviewImg').hidden = false;
       $('cleanupPlaceholder').hidden = true;
-      if (GD) {
-        const dup = await GD.checkDuplicate(dataUrl, 'cleanup');
-        state.cleanupDup = dup;
-        if (dup.isDuplicate) {
-          GD.recordBlocked(dup.sameDay);
-          showToast('⛔ Duplicate photo detected! Please snap a new photo.');
-        }
-        updateCleanupDupUi(dup);
+      if (submitBtn) submitBtn.disabled = false;
+      G.playSfx('bonus');
+      return true;
+    }
+
+    // Fallback if PA unavailable
+    state.cleanupPhoto = dataUrl;
+    $('cleanupPreviewImg').src = dataUrl;
+    $('cleanupPreviewImg').hidden = false;
+    $('cleanupPlaceholder').hidden = true;
+    if (GD) {
+      const dup = await GD.checkDuplicate(dataUrl, 'cleanup');
+      state.cleanupDup = dup;
+      if (dup.isDuplicate) {
+        GD.recordBlocked(dup.sameDay);
+        showToast('⛔ Duplicate photo detected! Please snap a new photo.');
       }
+      updateCleanupDupUi(dup);
+    }
+    return true;
+  }
+
+  function handleCleanupPhotoFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      await runCleanupPhotoAudit(reader.result, file.name || '');
     };
     reader.readAsDataURL(file);
   }
@@ -2809,6 +2919,16 @@
   });
 
   $('submitCleanupBtn').addEventListener('click', () => {
+    if (!state.cleanupPhoto) {
+      G.playSfx('roast');
+      showToast('📸 Please capture or upload a clear clean-up photo that passes 2-Pass Audit!');
+      return;
+    }
+    if (state.cleanupAudit && !state.cleanupAudit.ok) {
+      G.playSfx('roast');
+      showToast(`🚫 ${state.cleanupAudit.blockedReason}`);
+      return;
+    }
     if (state.cleanupDup && state.cleanupDup.isDuplicate) {
       showToast('⛔ Duplicate photo blocked! Snap a NEW clean-up photo.');
       return;
@@ -3651,6 +3771,7 @@
     if ($('mktAreaInput')) $('mktAreaInput').value = '';
     if ($('mktForSaleCheck')) $('mktForSaleCheck').checked = false;
     if ($('mktPriceRow')) $('mktPriceRow').hidden = true;
+    if ($('mktAuditBanner')) $('mktAuditBanner').hidden = true;
     ANGLE_KEYS.forEach((k) => {
       const cap = k[0].toUpperCase() + k.slice(1);
       if ($('prev' + cap)) $('prev' + cap).hidden = true;
@@ -3698,17 +3819,45 @@
       const reader = new FileReader();
       reader.onload = async () => {
         const dataUrl = reader.result;
-        // Soft check against duplicate photo reused across two angle slots
-        if (GD) {
+        const banner = $('mktAuditBanner');
+        const extraHashes = ANGLE_KEYS
+          .filter((ok) => ok !== k && state.mktAngles[ok] && state.mktAngles[ok].dHash)
+          .map((ok) => state.mktAngles[ok].dHash);
+
+        if (PA) {
+          const audit = await PA.runTwoPassAudit({
+            dataUrl,
+            fileName: file.name || '',
+            purpose: 'market',
+            extraHashes,
+            onProgress: (msg) => PA.renderBanner(banner, null, `[${ANGLE_LABELS[k]}] ${msg}`)
+          });
+          PA.renderBanner(banner, audit);
+          if (!audit.ok) {
+            delete state.mktAngles[k];
+            $('prev' + cap).hidden = true;
+            $('slot' + cap).classList.remove('filled');
+            G.playSfx('roast');
+            showToast(`🚫 ${ANGLE_LABELS[k]} blocked: ${audit.blockedReason}`);
+            return;
+          }
+          state.mktAngles[k] = {
+            label: ANGLE_LABELS[k],
+            dataUrl,
+            dHash: audit.fp && audit.fp.dHash,
+            fp: audit.fp || null,
+            auditOk: true
+          };
+        } else if (GD) {
           const fp = await GD.computeFingerprints(dataUrl);
-          const clash = ANGLE_KEYS.some((ok) => ok !== k && state.mktAngles[ok] && state.mktAngles[ok].dHash && fp.dHash && GD.hammingDist(fp.dHash, state.mktAngles[ok].dHash) <= 5);
+          const clash = extraHashes.some((h) => h && fp.dHash && GD.hammingDist(fp.dHash, h) <= 5);
           if (clash) {
             showToast('⚠️ That looks like the same angle photo! Please upload a different side.');
             return;
           }
-          state.mktAngles[k] = { label: ANGLE_LABELS[k], dataUrl, dHash: fp.dHash };
+          state.mktAngles[k] = { label: ANGLE_LABELS[k], dataUrl, dHash: fp.dHash, fp, auditOk: true };
         } else {
-          state.mktAngles[k] = { label: ANGLE_LABELS[k], dataUrl };
+          state.mktAngles[k] = { label: ANGLE_LABELS[k], dataUrl, auditOk: true };
         }
         $('prev' + cap).src = dataUrl;
         $('prev' + cap).hidden = false;
@@ -3723,9 +3872,15 @@
     $('submitMarketPostBtn').addEventListener('click', () => {
       const title = ($('mktTitleInput').value || '').trim();
       const angleCount = ANGLE_KEYS.filter((k) => Boolean(state.mktAngles[k])).length;
+      const auditedCount = ANGLE_KEYS.filter((k) => Boolean(state.mktAngles[k] && state.mktAngles[k].auditOk)).length;
       if (!title) { showToast('Please add a title for your creation!'); return; }
       if (angleCount < 4) {
         showToast(`📸 Please upload all 4 sides (${angleCount}/4 uploaded: Front, Back, Left, Right)!`);
+        return;
+      }
+      if (auditedCount < 4) {
+        G.playSfx('roast');
+        showToast('🚫 All 4 side photos must pass the 2-Pass Photo Audit before publishing!');
         return;
       }
       const forSale = Boolean($('mktForSaleCheck').checked && BL && BL.canListForSale());
@@ -3749,6 +3904,24 @@
         sellerTrust: acct.score,
         angles: { ...state.mktAngles }
       });
+      if (GD) {
+        ANGLE_KEYS.forEach((k) => {
+          const side = state.mktAngles[k];
+          if (side && side.fp) {
+            GD.recordSubmission({
+              fp: side.fp,
+              label: `${title} (${ANGLE_LABELS[k]})`,
+              itemId: 'market_' + post.id,
+              scale: 'midi',
+              mode: 'market',
+              engine: 'photo-audit-v2',
+              confidence: 100,
+              loc: null,
+              area: $('mktAreaInput').value.trim() || ''
+            });
+          }
+        });
+      }
       if (AU) AU.logEvent('MARKET_LIST', 'MARKET', `Posted "${post.title}" (4 angles, ${forSale ? `FOR SALE ₹${priceInr}` : 'Showcase'})`);
       $('marketPostModal').hidden = true;
       state.marketFilter = 'all';
@@ -4560,11 +4733,38 @@
     );
   }
 
-  function handleTreeFile(file, previewEl, onReady) {
+  function handleTreeFile(file, previewEl, bannerEl, extraHashes, onReady, onFail) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = async () => {
       const dataUrl = reader.result;
+      if (PA) {
+        if (previewEl) previewEl.hidden = true;
+        if (onFail) onFail();
+        const audit = await PA.runTwoPassAudit({
+          dataUrl,
+          fileName: file.name || '',
+          purpose: 'tree',
+          extraHashes: Array.isArray(extraHashes) ? extraHashes : [],
+          onProgress: (msg) => PA.renderBanner(bannerEl, null, msg)
+        });
+        PA.renderBanner(bannerEl, audit);
+        if (!audit.ok) {
+          G.playSfx('roast');
+          showToast(`🚫 ${audit.blockedReason}`);
+          if (onFail) onFail(audit);
+          return;
+        }
+        const hash = (audit.fp && (audit.fp.dHash || audit.fp.sha256)) || '';
+        if (previewEl) {
+          previewEl.src = dataUrl;
+          previewEl.hidden = false;
+        }
+        onReady(dataUrl, hash, audit);
+        G.playSfx('pop');
+        return;
+      }
+
       let hash = '';
       if (GD && typeof GD.computeFingerprints === 'function') {
         try {
@@ -4576,10 +4776,20 @@
         previewEl.src = dataUrl;
         previewEl.hidden = false;
       }
-      onReady(dataUrl, hash);
+      onReady(dataUrl, hash, null);
       G.playSfx('pop');
     };
     reader.readAsDataURL(file);
+  }
+
+  function collectAllTreePhotoHashes() {
+    if (!TR) return [];
+    const hashes = [];
+    (TR.getRealTrees() || []).forEach((t) => {
+      if (t.photoHash) hashes.push(t.photoHash);
+      (t.checkIns || []).forEach((c) => { if (c.photoHash) hashes.push(c.photoHash); });
+    });
+    return hashes;
   }
 
   function renderRealTrees() {
@@ -4628,11 +4838,13 @@
         ciPendingLoc = null;
         ciPendingPhoto = '';
         ciPendingHash = '';
+        state.ciPendingAudit = null;
         if ($('ciModalTitle')) $('ciModalTitle').textContent = `📍 Monthly Check-In: ${tree.name}`;
         if ($('ciModalSub')) $('ciModalSub').textContent = `Last height: ${tree.currentHeightCm} cm • Visit within 500 m for points!`;
         if ($('ciHeightInput')) $('ciHeightInput').value = String(tree.currentHeightCm + 5);
         if ($('ciGpsStatus')) $('ciGpsStatus').textContent = 'Tap button to verify your spot';
         if ($('ciPreviewImg')) $('ciPreviewImg').hidden = true;
+        if ($('ciAuditBanner')) $('ciAuditBanner').hidden = true;
         if ($('ciErrorMsg')) $('ciErrorMsg').hidden = true;
         if ($('checkInTreeModal')) $('checkInTreeModal').hidden = false;
       });
@@ -4645,11 +4857,13 @@
       rtPendingLoc = null;
       rtPendingPhoto = '';
       rtPendingHash = '';
+      state.rtPendingAudit = null;
       if ($('rtNameInput')) $('rtNameInput').value = '';
       if ($('rtAreaInput')) $('rtAreaInput').value = '';
       if ($('rtHeightInput')) $('rtHeightInput').value = '35';
       if ($('rtGpsStatus')) $('rtGpsStatus').textContent = 'Required to verify monthly visits';
       if ($('rtPreviewImg')) $('rtPreviewImg').hidden = true;
+      if ($('rtAuditBanner')) $('rtAuditBanner').hidden = true;
       if ($('plantTreeModal')) $('plantTreeModal').hidden = false;
     });
   }
@@ -4669,13 +4883,25 @@
       $(id).addEventListener('change', (e) => {
         const f = e.target.files && e.target.files[0];
         e.target.value = '';
-        handleTreeFile(f, $('rtPreviewImg'), (url, hash) => { rtPendingPhoto = url; rtPendingHash = hash; });
+        handleTreeFile(
+          f,
+          $('rtPreviewImg'),
+          $('rtAuditBanner'),
+          collectAllTreePhotoHashes(),
+          (url, hash, audit) => { rtPendingPhoto = url; rtPendingHash = hash; state.rtPendingAudit = audit; },
+          (audit) => { rtPendingPhoto = ''; rtPendingHash = ''; state.rtPendingAudit = audit || null; }
+        );
       });
     }
   });
   if ($('submitPlantTreeBtn')) {
     $('submitPlantTreeBtn').addEventListener('click', () => {
       if (!TR) return;
+      if (!rtPendingPhoto || (state.rtPendingAudit && !state.rtPendingAudit.ok)) {
+        G.playSfx('roast');
+        showToast((state.rtPendingAudit && state.rtPendingAudit.blockedReason) || '🌱 Please capture a clear real tree photo that passes 2-Pass Audit!');
+        return;
+      }
       const res = TR.plantRealTree({
         name: $('rtNameInput').value,
         species: $('rtSpeciesSelect').value,
@@ -4689,6 +4915,19 @@
         G.playSfx('roast');
         showToast(res.error);
         return;
+      }
+      if (GD && state.rtPendingAudit && state.rtPendingAudit.fp) {
+        GD.recordSubmission({
+          fp: state.rtPendingAudit.fp,
+          label: `Tree: ${res.tree.name} (${res.tree.species})`,
+          itemId: 'tree_' + res.tree.id,
+          scale: 'macro',
+          mode: 'tree',
+          engine: (state.rtPendingAudit.pass2 && state.rtPendingAudit.pass2.engine) || 'photo-audit-v2',
+          confidence: 100,
+          loc: rtPendingLoc,
+          area: $('rtAreaInput').value.trim() || ''
+        });
       }
       $('plantTreeModal').hidden = true;
       grantXp(res.xpReward, 'cleanup', $('openPlantTreeBtn'));
@@ -4728,13 +4967,30 @@
       $(id).addEventListener('change', (e) => {
         const f = e.target.files && e.target.files[0];
         e.target.value = '';
-        handleTreeFile(f, $('ciPreviewImg'), (url, hash) => { ciPendingPhoto = url; ciPendingHash = hash; });
+        handleTreeFile(
+          f,
+          $('ciPreviewImg'),
+          $('ciAuditBanner'),
+          collectAllTreePhotoHashes(),
+          (url, hash, audit) => { ciPendingPhoto = url; ciPendingHash = hash; state.ciPendingAudit = audit; if ($('ciErrorMsg')) $('ciErrorMsg').hidden = true; },
+          (audit) => { ciPendingPhoto = ''; ciPendingHash = ''; state.ciPendingAudit = audit || null; }
+        );
       });
     }
   });
   if ($('submitCheckInBtn')) {
     $('submitCheckInBtn').addEventListener('click', () => {
       if (!TR || !ciActiveTreeId) return;
+      if (!ciPendingPhoto || (state.ciPendingAudit && !state.ciPendingAudit.ok)) {
+        const msg = (state.ciPendingAudit && state.ciPendingAudit.blockedReason) || '🌱 Please take a fresh real tree photo that passes 2-Pass Audit!';
+        G.playSfx('roast');
+        if ($('ciErrorMsg')) {
+          $('ciErrorMsg').textContent = msg;
+          $('ciErrorMsg').hidden = false;
+        }
+        showToast(msg);
+        return;
+      }
       const res = TR.addMonthlyCheckIn({
         treeId: ciActiveTreeId,
         heightCm: Number($('ciHeightInput').value || 0),
@@ -4751,6 +5007,19 @@
         }
         showToast(res.error);
         return;
+      }
+      if (GD && state.ciPendingAudit && state.ciPendingAudit.fp) {
+        GD.recordSubmission({
+          fp: state.ciPendingAudit.fp,
+          label: `Tree Month ${res.record.monthNum}: ${res.tree.name}`,
+          itemId: 'tree_ci_' + res.tree.id + '_' + res.record.monthNum,
+          scale: 'macro',
+          mode: 'tree',
+          engine: (state.ciPendingAudit.pass2 && state.ciPendingAudit.pass2.engine) || 'photo-audit-v2',
+          confidence: 100,
+          loc: ciPendingLoc,
+          area: res.tree.area || ''
+        });
       }
       $('checkInTreeModal').hidden = true;
       grantXp(res.xpReward, 'cleanup', $('openPlantTreeBtn'));
