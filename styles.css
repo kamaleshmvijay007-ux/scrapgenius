@@ -2174,3 +2174,160 @@ body.dark .genius-brain-card {
   .gb-meters { grid-template-columns: repeat(2, 1fr); }
   .gb-cards-grid { grid-template-columns: 1fr; }
 }
+
+/* ========================================================
+   BEGINNER -> MASTER (Lv.1 - Lv.8) PROGRESSION LADDER
+   ======================================================== */
+.tier-diff-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--card-subtle);
+  color: var(--text);
+  margin-left: 4px;
+}
+.gb-band-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.gb-band-pill {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: #fff;
+}
+.gb-req-box {
+  margin-top: 12px;
+  background: var(--card);
+  border: 2px dashed var(--border-strong);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+.gb-req-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  margin: 0 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.gb-req-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.gb-req-item {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gb-master-brief {
+  margin-top: 10px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(245, 166, 35, 0.16), rgba(31, 122, 84, 0.1));
+  border: 2px solid var(--accent);
+}
+.gb-master-brief strong {
+  display: block;
+  font-size: 0.82rem;
+  margin-bottom: 3px;
+}
+.gb-master-brief p {
+  margin: 0;
+  font-size: 0.79rem;
+  color: var(--text);
+}
+.gb-lock-note {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: #8A5404;
+  border: 1px solid var(--accent);
+}
+
+/* 8-Level Mastery Roadmap in Profile */
+.mastery-roadmap {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 10px 0 22px;
+}
+.mr-node {
+  background: var(--card);
+  border: 2px solid var(--border);
+  border-radius: 18px;
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  opacity: 0.7;
+  transition: transform 0.14s ease, border-color 0.18s ease;
+}
+.mr-node.unlocked {
+  opacity: 1;
+  border-color: var(--primary);
+}
+.mr-node.current {
+  opacity: 1;
+  border-width: 2.5px;
+  border-color: var(--accent);
+  background: linear-gradient(145deg, var(--card), var(--accent-soft));
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+.mr-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+.mr-band {
+  font-size: 0.63rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fff;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.mr-title {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  margin-top: 2px;
+}
+.mr-unlock {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+.mr-xp {
+  margin-top: auto;
+  padding-top: 4px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+@media (max-width: 900px) {
+  .mastery-roadmap { grid-template-columns: repeat(2, 1fr); }
+  .gb-req-list { grid-template-columns: 1fr; }
+}

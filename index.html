@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=7" />
+  <link rel="stylesheet" href="./styles.css?v=9" />
 </head>
 <body>
   <div class="app-shell">
@@ -308,19 +308,22 @@
           </div>
         </article>
 
-        <!-- 3 Blueprint Tiers -->
-        <div class="tier-tabs" role="tablist" aria-label="Blueprint levels">
+        <!-- 3 Blueprint Tiers (Beginner -> Intermediate -> Master) -->
+        <div class="tier-tabs" role="tablist" aria-label="Blueprint difficulty levels">
           <button class="tier-tab active" data-tier="0" type="button">
             <span aria-hidden="true">⚡</span>
             <span data-i18n="tierQuick">Quick Flip</span>
+            <span class="tier-diff-chip">⭐ Beginner</span>
           </button>
           <button class="tier-tab" data-tier="1" type="button">
             <span aria-hidden="true">🛠️</span>
             <span data-i18n="tierSmart">Smart Upgrade</span>
+            <span class="tier-diff-chip">⭐⭐⭐ Inter</span>
           </button>
           <button class="tier-tab" data-tier="2" type="button">
             <span aria-hidden="true">🏆</span>
             <span data-i18n="tierMass">Mega Vision</span>
+            <span class="tier-diff-chip">⭐⭐⭐⭐⭐ Master</span>
           </button>
         </div>
 
@@ -401,7 +404,10 @@
           </div>
         </div>
 
-        <h3 class="sub-heading badges-heading">Skill Levels (5 Tracks)</h3>
+        <h3 class="sub-heading badges-heading">🏆 Beginner → Master Roadmap (Lv.1–Lv.8)</h3>
+        <div id="masteryRoadmap" class="mastery-roadmap"></div>
+
+        <h3 class="sub-heading badges-heading">Skill Levels (5 Tracks • Lv.1–Lv.8)</h3>
         <div id="skillsGrid" class="skills-grid"></div>
 
         <div class="summary-cards">
@@ -774,12 +780,12 @@
   <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
   <div id="toast" class="toast" hidden role="status"></div>
 
-  <script src="./data.js?v=8"></script>
-  <script src="./data-scales.js?v=8"></script>
-  <script src="./vision-engine.js?v=8"></script>
-  <script src="./gamification.js?v=8"></script>
-  <script src="./social.js?v=8"></script>
-  <script src="./genius-coach.js?v=8"></script>
-  <script src="./app.js?v=8"></script>
+  <script src="./data.js?v=9"></script>
+  <script src="./data-scales.js?v=9"></script>
+  <script src="./vision-engine.js?v=9"></script>
+  <script src="./gamification.js?v=9"></script>
+  <script src="./social.js?v=9"></script>
+  <script src="./genius-coach.js?v=9"></script>
+  <script src="./app.js?v=9"></script>
 </body>
 </html>

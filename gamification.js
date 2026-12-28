@@ -5,12 +5,66 @@ window.SG_GAME = (function () {
   const GAME_KEY = 'scrapgenius_game_v2';
 
   const SCORE_LEVELS = [
-    { level: 1, minXp: 0, badge: '🌱', title: { tanglish: 'Good Starter', tamil: 'ஆரம்ப ஹீரோ', english: 'Good Starter' } },
-    { level: 2, minXp: 100, badge: '✂️', title: { tanglish: 'Smart Helper', tamil: 'சின்ன உதவியாளர்', english: 'Smart Helper' } },
-    { level: 3, minXp: 240, badge: '📦', title: { tanglish: 'Home Maker', tamil: 'வீட்டு கைவினைஞர்', english: 'Home Maker' } },
-    { level: 4, minXp: 450, badge: '🧪', title: { tanglish: 'Green Scientist', tamil: 'பசுமை விஞ்ஞானி', english: 'Green Scientist' } },
-    { level: 5, minXp: 780, badge: '🏗️', title: { tanglish: 'City Builder', tamil: 'நகர சிற்பி', english: 'City Builder' } },
-    { level: 6, minXp: 1250, badge: '👑', title: { tanglish: 'Clean Hero Star', tamil: 'தூய்மை நாயகன்', english: 'Clean Hero Star' } }
+    { level: 1, minXp: 0, badge: '🌱', band: 'BEGINNER', color: '#39B07C', unlock: { tanglish: 'Basic Quick Flip crafts', tamil: 'எளிய முதல் படைப்புகள்', english: 'Basic Quick Flip builds' }, title: { tanglish: 'Starter', tamil: 'ஆரம்ப வீரர்', english: 'Starter' } },
+    { level: 2, minXp: 150, badge: '✂️', band: 'BEGINNER+', color: '#2FA370', unlock: { tanglish: 'Cut-ratio guides & swaps', tamil: 'அளவு வழிகாட்டி & மாற்று பொருள்', english: 'Cut-ratio guides & swaps' }, title: { tanglish: 'Apprentice', tamil: 'கற்கும் ஹீரோ', english: 'Apprentice' } },
+    { level: 3, minXp: 400, badge: '🔧', band: 'EXPLORER', color: '#2B7BB9', unlock: { tanglish: 'Smart Upgrade (Tier 2)', tamil: 'ஸ்மார்ட் அப்கிரேட் (நிலை 2)', english: 'Smart Upgrade (Tier 2)' }, title: { tanglish: 'Builder', tamil: 'திறமை பில்டர்', english: 'Builder' } },
+    { level: 4, minXp: 850, badge: '📐', band: 'INTERMEDIATE', color: '#1E6CA8', unlock: { tanglish: '±2 mm precision & load tests', tamil: 'துல்லிய அளவு & எடை சோதனை', english: '±2 mm precision & load tests' }, title: { tanglish: 'Designer', tamil: 'வடிவமைப்பாளர்', english: 'Designer' } },
+    { level: 5, minXp: 1500, badge: '🧪', band: 'SKILLED', color: '#E09119', unlock: { tanglish: '2-in-1 modular hacks & ROI', tamil: 'இரட்டை பயன் & மதிப்பு கணக்கு', english: '2-in-1 modular hacks & ROI' }, title: { tanglish: 'Innovator', tamil: 'புதுமை சிந்தனையாளர்', english: 'Innovator' } },
+    { level: 6, minXp: 2500, badge: '🏗️', band: 'ADVANCED', color: '#D9533D', unlock: { tanglish: 'Mega Vision (Tier 3) + zoning', tamil: 'மெகா திட்டம் (நிலை 3) + மண்டலம்', english: 'Mega Vision (Tier 3) + zoning' }, title: { tanglish: 'Architect', tamil: 'கட்டிட திட்டமிடலாளர்', english: 'Architect' } },
+    { level: 7, minXp: 4000, badge: '🔬', band: 'EXPERT', color: '#9C4BC9', unlock: { tanglish: 'QA safety checks & earn plans', tamil: 'தர சோதனை & வருமான திட்டம்', english: 'QA safety checks & earn plans' }, title: { tanglish: 'Expert Maker', tamil: 'நிபுணர் கைவினைஞர்', english: 'Expert Maker' } },
+    { level: 8, minXp: 6500, badge: '👑', band: 'MASTER', color: '#C87F0B', unlock: { tanglish: 'Master Lab + Pilot Systems', tamil: 'மாஸ்டர் லேப் + முழு அமைப்பு', english: 'Master Lab + Pilot Systems' }, title: { tanglish: 'Grand Master', tamil: 'மாஸ்டர் ஜீனியஸ்', english: 'Grand Master' } }
+  ];
+
+  // Blueprint tier challenge curve: Beginner -> Intermediate -> Master
+  const TIER_PROGRESSION = [
+    {
+      tier: 0,
+      band: 'BEGINNER',
+      stars: '⭐',
+      minLevel: 1,
+      xpMult: 1.0,
+      stepXp: 15,
+      completeXp: 50,
+      color: '#1F7A54',
+      label: { tanglish: 'Beginner', tamil: 'ஆரம்பம்', english: 'Beginner' },
+      reqs: {
+        tanglish: ['Clean cut & safe edges', 'Follow all steps neatly', '1 quick finish photo'],
+        tamil: ['சுத்தமான வெட்டு & பாதுகாப்பான விளிம்பு', 'எல்லா படிகளையும் ஒழுங்கா செய்யுங்க', '1 முடிவு போட்டோ'],
+        english: ['Clean cut & rounded edges', 'Finish all steps neatly', 'Take 1 completion photo']
+      }
+    },
+    {
+      tier: 1,
+      band: 'INTERMEDIATE',
+      stars: '⭐⭐⭐',
+      minLevel: 3,
+      xpMult: 1.5,
+      stepXp: 25,
+      completeXp: 90,
+      color: '#2B7BB9',
+      label: { tanglish: 'Intermediate', tamil: 'இடைநிலை', english: 'Intermediate' },
+      reqs: {
+        tanglish: ['Exact ±2 mm measure check', 'Use 1 smart material swap', 'Run Action Timer challenge', 'Wobble / balance test'],
+        tamil: ['±2 மிமீ துல்லிய அளவு செக்', '1 மாற்று பொருள் பயன்பாடு', 'டைமர் சவாலில் முடி', 'ஆடாமல் இருக்கா என சோதனை'],
+        english: ['Check ±2 mm alignment', 'Apply 1 smart material swap', 'Finish with Action Timer', 'Pass wobble / balance test']
+      }
+    },
+    {
+      tier: 2,
+      band: 'MASTER',
+      stars: '⭐⭐⭐⭐⭐',
+      minLevel: 6,
+      xpMult: 2.2,
+      stepXp: 35,
+      completeXp: 150,
+      color: '#C87F0B',
+      label: { tanglish: 'Advanced / Master', tamil: 'மாஸ்டர் நிலை', english: 'Advanced / Master' },
+      reqs: {
+        tanglish: ['Compare all 3 tiers & justify pick', 'Verify load, safety & drainage', 'Estimate Cost + CO₂ payback', 'Design 30-day pilot / modular set', 'Share result with community'],
+        tamil: ['3 நிலைகளையும் ஒப்பிட்டு தேர்வு', 'பாதுகாப்பு & எடை உறுதி ஆய்வு', 'செலவு + பசுமை சேமிப்பு கணக்கு', '30 நாள் சோதனை திட்டம்', 'சமூகத்தில் பகிர்வு'],
+        english: ['Compare all 3 tiers & pick best', 'Pass load, safety & edge QA', 'Calculate Cost + CO₂ payback', 'Plan 30-day pilot / modular set', 'Share build to Community Feed']
+      }
+    }
   ];
 
   const SKILL_META = {
@@ -46,7 +100,7 @@ window.SG_GAME = (function () {
     }
   };
 
-  const SKILL_THRESHOLDS = [0, 40, 100, 190, 320, 500];
+  const SKILL_THRESHOLDS = [0, 80, 220, 450, 820, 1400, 2200, 3400];
 
   const MASCOT_QUOTES = {
     tanglish: [
@@ -357,6 +411,8 @@ window.SG_GAME = (function () {
     playSfx,
     toggleSound: () => { data.soundOn = !data.soundOn; save(); return data.soundOn; },
     skillForScale: (scale) => scale === 'macro' ? 'architect' : scale === 'midi' ? 'fixer' : 'craft',
+    getTierMeta: (tierIdx) => TIER_PROGRESSION[Math.max(0, Math.min(2, Number(tierIdx) || 0))],
+    TIER_PROGRESSION,
     SCORE_LEVELS,
     SKILL_META
   };

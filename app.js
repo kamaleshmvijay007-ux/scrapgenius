@@ -533,15 +533,27 @@
     if (!item || !card || !GN) return;
     const tier = item.tiers[state.tierIdx] || item.tiers[0];
     const geo = state.currentGeo || syntheticGeoForItem(item);
-    const bp = GN.getGeniusBlueprint(item, tier, state.tierIdx, geo, state.lang, state.selectedCond, state.selectedGoal);
+    const lvInfo = G.getScoreLevelInfo();
+    const playerLv = lvInfo.curr.level;
+    const tm = G.getTierMeta(state.tierIdx);
+    const isUnlocked = playerLv >= tm.minLevel;
+    const bp = GN.getGeniusBlueprint(item, tier, state.tierIdx, geo, state.lang, state.selectedCond, state.selectedGoal, playerLv);
+    const reqs = (tm.reqs && tm.reqs[state.lang]) || (tm.reqs && tm.reqs.english) || [];
 
     card.innerHTML = `
+      <div class="gb-band-row">
+        <span class="gb-band-pill" style="background:${tm.color}">${tm.stars} ${tm.band} • ${tm.xpMult}× XP</span>
+        <span class="tier-diff-chip">🎯 ${bp.precisionTarget}</span>
+        ${isUnlocked
+          ? `<span class="tier-diff-chip" style="background:var(--primary-soft);color:var(--primary)">✅ Unlocked (Lv.${playerLv})</span>`
+          : `<span class="gb-lock-note">👀 Challenge Preview • Full Unlock at Lv.${tm.minLevel}</span>`}
+      </div>
       <div class="gb-head">
         ${GN.getBrainSvg(bp.iqScore)}
         <div class="gb-head-text">
           <span class="gb-kicker">🧠 ${bp.geniusLabel}</span>
           <h3>${pick(tier.title)}</h3>
-          <p>${pick({ tanglish: 'Why this works, pro hack, swap & earn idea — ellaam oru idathula!', tamil: 'ஏன் வேலை செய்யும், ப்ரோ ஹேக், மாற்று யோசனை — எல்லாம் ஒரே இடத்தில்!', english: 'Why it works, pro upgrade, easy swaps & earn spark — all in one view!' })}</p>
+          <p>${pick({ tanglish: 'Why this works, pro hack, swap & earn idea — level-ku yethamathiri deep guidance!', tamil: 'உங்கள் நிலைக்கு ஏற்ப ஆழமான யோசனை, ப்ரோ ஹேக், மாற்று பொருள் & வருமான வழி!', english: 'Why it works, pro upgrade, swaps & earn spark — tailored to your mastery level!' })}</p>
         </div>
       </div>
       <div class="gb-meters">
@@ -559,6 +571,21 @@
             <p>${c.body}</p>
           </div>
         `).join('')}
+      </div>
+      ${bp.masterBrief ? `
+        <div class="gb-master-brief">
+          <strong>${bp.masterBrief.title}</strong>
+          <p>${bp.masterBrief.body}</p>
+        </div>
+      ` : ''}
+      <div class="gb-req-box">
+        <div class="gb-req-title">
+          <span>📋 ${pick(tm.label)} Mastery Criteria (${reqs.length} checks)</span>
+          <span style="color:var(--primary)">+${tm.stepXp} XP/step • +${tm.completeXp} XP Trophy</span>
+        </div>
+        <ul class="gb-req-list">
+          ${reqs.map((r) => `<li class="gb-req-item"><span>◆</span><span>${r}</span></li>`).join('')}
+        </ul>
       </div>
       <div class="gb-safety">🛡️ ${bp.safetyTip}</div>
     `;
@@ -580,23 +607,24 @@
     banner.style.animation = '';
   }
 
-  function openCongratsModal(totalSteps) {
+  function openCongratsModal(totalSteps, bonusXp) {
     const item = state.currentItem;
     const modal = $('congratsModal');
     if (!item || !modal || !GN) return;
     const tier = item.tiers[state.tierIdx] || item.tiers[0];
-    const geo = state.currentGeo || syntheticGeoForItem(item);
+    const tm = G.getTierMeta(state.tierIdx);
+    const reward = typeof bonusXp === 'number' ? bonusXp : tm.completeXp;
     const savedTxt = formatMoney(tier.savings);
-    const copy = GN.getCongratsCopy(state.lang, pick(item.name), pick(tier.title), 50, savedTxt);
+    const copy = GN.getCongratsCopy(state.lang, pick(item.name), pick(tier.title), reward, savedTxt);
 
     $('congratsTrophySlot').innerHTML = GN.getTrophySvg();
-    $('congratsKicker').textContent = copy.kicker;
+    $('congratsKicker').textContent = `${tm.stars} ${tm.band} • ${copy.kicker}`;
     $('congratsTitle').textContent = copy.title;
     $('congratsSub').textContent = copy.sub;
     $('congratsStats').innerHTML = `
       <div class="congrats-stat"><span>STEPS DONE</span><strong>${totalSteps}/${totalSteps} ✅</strong></div>
       <div class="congrats-stat"><span>VALUE SAVED</span><strong>${savedTxt}</strong></div>
-      <div class="congrats-stat"><span>BONUS XP</span><strong>+50 XP 🎉</strong></div>
+      <div class="congrats-stat"><span>BONUS XP</span><strong>+${reward} XP 🎉</strong></div>
     `;
     modal.hidden = false;
   }
@@ -606,12 +634,13 @@
     if (!item) return;
     const tier = item.tiers[state.tierIdx];
     if (!tier) return;
+    const tm = G.getTierMeta(state.tierIdx);
 
     renderGeniusBrainCard();
 
     $('tierTitle').textContent = pick(tier.title);
     $('tierTimePill').textContent = `⏱️ ${getTimeLabel(tier)}`;
-    $('tierDiffPill').textContent = `⚡ ${getDiffLabel(tier.difficulty)}`;
+    $('tierDiffPill').textContent = `${tm.stars} ${pick(tm.label)}`;
     $('tierSavePill').textContent = `💰 ${formatMoney(tier.savings)}`;
 
     const mats = (tier.materials && tier.materials[state.lang]) || (tier.materials && tier.materials.english) || [];
@@ -654,7 +683,7 @@
             $('resultMascotSlot').innerHTML = G.getMascotSvg('wow');
             setTimeout(() => { $('resultMascotSlot').innerHTML = G.getMascotSvg(state.mode === 'comedy' ? 'wink' : 'cool'); }, 900);
           }
-          grantXp(15, G.skillForScale(item.scale), li);
+          grantXp(tm.stepXp, G.skillForScale(item.scale), li);
           if (allDone) {
             const firstWin = !state.completedTiers[tierKey];
             state.completedTiers[tierKey] = true;
@@ -662,9 +691,9 @@
               G.playSfx('congrats');
               triggerConfetti(58);
               if (firstWin) {
-                grantXp(50, G.skillForScale(item.scale), $('checklistProgressBar'));
+                grantXp(tm.completeXp, G.skillForScale(item.scale), $('checklistProgressBar'));
               }
-              openCongratsModal(steps.length);
+              openCongratsModal(steps.length, tm.completeXp);
             }, 340);
           } else {
             triggerConfetti(10);
@@ -746,7 +775,9 @@
     G.playSfx('win');
     triggerConfetti(38);
     showToast(t().builtDone);
-    const xpGain = item.scale === 'macro' ? 120 : item.scale === 'midi' ? 80 : 60;
+    const tm = G.getTierMeta(state.tierIdx);
+    const baseXp = item.scale === 'macro' ? 120 : item.scale === 'midi' ? 80 : 60;
+    const xpGain = Math.round(baseXp * tm.xpMult);
     grantXp(xpGain, G.skillForScale(item.scale), $('saveBuildBtn'), 'save');
   });
 
@@ -760,6 +791,24 @@
     $('profileXpBar').style.width = `${info.pct}%`;
     $('profileXpText').textContent = info.next ? `${info.xp} / ${info.next.minXp} XP` : `${info.xp} XP • MAX!`;
     $('profileScoreVal').textContent = Number(d.score || 0).toLocaleString('en-IN');
+
+    if ($('masteryRoadmap')) {
+      $('masteryRoadmap').innerHTML = G.SCORE_LEVELS.map((lv) => {
+        const unlocked = info.xp >= lv.minXp;
+        const isCurrent = info.curr.level === lv.level;
+        return `
+          <div class="mr-node ${unlocked ? 'unlocked' : ''} ${isCurrent ? 'current' : ''}">
+            <div class="mr-top">
+              <span>${lv.badge} Lv.${lv.level}</span>
+              <span class="mr-band" style="background:${lv.color}">${lv.band}</span>
+            </div>
+            <div class="mr-title">${pick(lv.title)}</div>
+            <div class="mr-unlock">${pick(lv.unlock)}</div>
+            <div class="mr-xp">${unlocked ? (isCurrent ? '🔥 Current Rank' : '✅ Mastered') : `🔒 ${lv.minXp.toLocaleString('en-IN')} XP`}</div>
+          </div>
+        `;
+      }).join('');
+    }
 
     $('skillsGrid').innerHTML = G.getAllSkills().map((sk) => `
       <div class="skill-card">

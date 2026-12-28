@@ -107,7 +107,7 @@ window.SG_GENIUS = (function () {
     return list[stepIdx % list.length];
   }
 
-  function getGeniusBlueprint(item, tier, tierIdx, geo, lang, cond, goal) {
+  function getGeniusBlueprint(item, tier, tierIdx, geo, lang, cond, goal, playerLv = 1) {
     const scale = (item && item.scale) || 'micro';
     const pot = Math.min(99, Math.max(62, Number((item && item.potentialScore) || 80)));
     const conf = geo && geo.confidence ? geo.confidence : 82;
@@ -115,6 +115,9 @@ window.SG_GENIUS = (function () {
     const strength = Math.min(98, Math.round((scale === 'macro' ? 86 : scale === 'midi' ? 80 : 74) + (cond === 'broken' ? -4 : 6) + tierIdx * 4));
     const eco = Math.min(99, Math.round(pot * 0.85 + (scale === 'macro' ? 14 : scale === 'midi' ? 9 : 6)));
     const value = Math.min(99, Math.round(62 + tierIdx * 12 + (conf > 80 ? 8 : 2)));
+    const isMasterTier = tierIdx === 2;
+    const isInterTier = tierIdx === 1;
+    const masterUnlocked = playerLv >= 6 || isMasterTier;
 
     const whyMap = {
       micro: {
@@ -212,8 +215,37 @@ window.SG_GENIUS = (function () {
       }
     };
 
+    const masterBrief = isMasterTier
+      ? {
+          title: pick({ tanglish: '👑 Master Challenge Brief (Pro Level)', tamil: '👑 மாஸ்டர் சவால் குறிப்பு', english: '👑 Master Challenge Brief' }, lang),
+          body: pick({
+            tanglish: scale === 'macro'
+              ? 'Phase 1 pilot (30 days) → measure footfall, drainage slope & payback months. Compare cost vs fresh construction before scaling!'
+              : 'Build a repeatable modular system (min 2–3 units). Verify load stability, edge finish tolerance (±1.5 mm) & cost payback!',
+            tamil: scale === 'macro'
+              ? '30 நாள் சோதனை ஓட்டம் → மக்கள் பயன்பாடு, மழைநீர் ஓட்டம் & முதலீட்டு திரும்பல் மாதங்களை கணக்கிட்டு விரிவாக்கம் செய்யுங்க!'
+              : 'மீண்டும் உருவாக்கக்கூடிய 2–3 யூனிட் செட் பண்ணுங்க. ±1.5 மிமீ துல்லியம், எடை உறுதி & சேமிப்பை சரிபாருங்க!',
+            english: scale === 'macro'
+              ? 'Run a 30-day low-cost pilot first: track footfall, drainage slope, and payback months before scaling up.'
+              : 'Design a repeatable 2–3 unit modular system. Check ±1.5 mm edge tolerance, load stability, and cost payback!'
+          }, lang)
+        }
+      : isInterTier
+      ? {
+          title: pick({ tanglish: '📐 Intermediate Precision Target', tamil: '📐 இடைநிலை துல்லிய இலக்கு', english: '📐 Intermediate Precision Target' }, lang),
+          body: pick({
+            tanglish: 'Measure twice before cutting (±2 mm). Add at least 1 smart swap material and test durability before marking complete!',
+            tamil: 'வெட்டுவதற்கு முன் 2 முறை அளவிடுங்க (±2 மிமீ). 1 மாற்று பொருள் சேர்த்து உறுதியை சோதனை பண்ணுங்க!',
+            english: 'Measure twice before cutting (±2 mm). Use 1 smart material swap and run a quick durability test before finishing!'
+          }, lang)
+        }
+      : null;
+
     return {
       iqScore: Math.round((creativity + strength + eco + value) / 4),
+      precisionTarget: isMasterTier ? '±1.5 mm / QA Verified' : isInterTier ? '±2.0 mm / Balanced' : 'Neat & Safe Finish',
+      masterUnlocked,
+      masterBrief,
       meters: [
         { key: 'creativity', icon: '💡', label: { tanglish: 'Smart Idea', tamil: 'புத்திசாலி யோசனை', english: 'Genius Idea' }, val: creativity, color: '#F5A623' },
         { key: 'strength', icon: '🧱', label: { tanglish: 'Strength', tamil: 'உறுதி', english: 'Durability' }, val: strength, color: '#2B7BB9' },
