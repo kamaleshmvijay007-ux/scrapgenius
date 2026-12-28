@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=12" />
+  <link rel="stylesheet" href="./styles.css?v=13" />
 </head>
 <body>
   <div class="app-shell">
@@ -59,6 +59,9 @@
           <button id="netStatusPill" class="net-pill" type="button" title="Connection status — tap to reconnect">
             <span class="net-dot" aria-hidden="true"></span>
             <span id="netStatusText" class="net-label">Online</span>
+          </button>
+          <button id="authNavBtn" class="auth-nav-btn" type="button" title="Account Login / Logout">
+            <span id="authNavLabel">🔐 Login</span>
           </button>
           <button id="themeBtn" class="icon-btn" type="button" aria-label="Toggle dark mode" title="Toggle theme">
             <span id="themeIcon" aria-hidden="true">🌙</span>
@@ -419,6 +422,35 @@
 
         <h3 class="sub-heading badges-heading">🏆 Beginner → Master Roadmap (Lv.1–Lv.8)</h3>
         <div id="masteryRoadmap" class="mastery-roadmap"></div>
+
+        <!-- Step 1: Eco Accountability & Hash-Chained Security Audit Log -->
+        <section id="accountAuditCard" class="account-audit-card" aria-label="Accountability and Security Audit Log">
+          <div class="analytics-head">
+            <div>
+              <h3 class="geo-title">🛡️ Account, Eco Accountability & Audit Log</h3>
+              <p class="geo-sub">Salted <code>PBKDF2-SHA-256</code> demo auth • SHA-256 hash-chained log • Accountability unlocks fair subscription options (Step 2).</p>
+            </div>
+            <div class="analytics-export-btns">
+              <button id="openAuthFromProfileBtn" class="btn btn-primary btn-sm" type="button">🔐 Manage Account</button>
+              <button id="verifyAuditBtn" class="btn btn-secondary btn-sm" type="button">✅ Verify Log</button>
+              <button id="exportAuditCsvBtn" class="btn btn-ghost btn-sm" type="button">⬇️ CSV</button>
+              <button id="exportAuditJsonBtn" class="btn btn-ghost btn-sm" type="button">⬇️ JSON</button>
+            </div>
+          </div>
+
+          <div id="accountabilityScoreBox" class="acct-score-row"></div>
+
+          <div class="audit-toolbar">
+            <div class="audit-filters" role="group" aria-label="Audit log filters">
+              <button class="audit-filter-btn active" data-audit-cat="ALL" type="button">All</button>
+              <button class="audit-filter-btn" data-audit-cat="AUTH" type="button">Auth</button>
+              <button class="audit-filter-btn" data-audit-cat="ECO" type="button">Eco Actions</button>
+              <button class="audit-filter-btn" data-audit-cat="SECURITY" type="button">Security</button>
+            </div>
+            <span id="auditIntegrityBadge" class="audit-integrity-badge">🔗 Chain Ready</span>
+          </div>
+          <div id="auditLogList" class="audit-log-list"></div>
+        </section>
 
         <h3 class="sub-heading badges-heading">Skill Levels (5 Tracks • Lv.1–Lv.8)</h3>
         <div id="skillsGrid" class="skills-grid"></div>
@@ -851,20 +883,74 @@
     </div>
   </div>
 
+  <!-- Secure-Structured Login / Sign Up / Logout Modal (Step 1) -->
+  <div id="authModal" class="modal-backdrop" hidden>
+    <div class="dialog-card auth-dialog">
+      <div class="dialog-head">
+        <div>
+          <h3>🔐 ScrapGenius Account</h3>
+          <span class="guide-step-badge">Beginner Lv.1–Lv.2 Always Free</span>
+        </div>
+        <button id="closeAuthBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <!-- Signed-in Session View -->
+      <div id="authSessionView" hidden>
+        <div class="auth-session-box">
+          <strong id="authUserName">User</strong>
+          <span id="authUserEmail">email</span>
+          <span id="authUserPlan">Plan: Beginner Free (Lv.1–Lv.2)</span>
+          <span id="authSessionExp">Session expires in 24h</span>
+        </div>
+        <div class="dialog-foot" style="justify-content:space-between;margin-top:12px">
+          <button id="authViewLogBtn" class="btn btn-secondary btn-sm" type="button">🛡️ View Audit Log</button>
+          <button id="authLogoutBtn" class="btn btn-danger-live btn-sm" type="button">🚪 Sign Out</button>
+        </div>
+      </div>
+
+      <!-- Signed-out Login / Sign Up Forms -->
+      <div id="authFormsView">
+        <div class="auth-tabs" role="tablist">
+          <button id="authTabLogin" class="auth-tab active" type="button">Sign In</button>
+          <button id="authTabSignup" class="auth-tab" type="button">Create Account</button>
+        </div>
+        <p id="authErrorMsg" class="auth-error" hidden></p>
+
+        <form id="loginForm" class="auth-form">
+          <input id="loginEmailInput" type="email" class="text-input" placeholder="Email address" required autocomplete="email" />
+          <input id="loginPassInput" type="password" class="text-input" placeholder="Password (min 6 chars)" required autocomplete="current-password" />
+          <button class="btn btn-primary btn-lg" type="submit">🔐 Sign In</button>
+        </form>
+
+        <form id="signupForm" class="auth-form" hidden>
+          <input id="signupNameInput" type="text" class="text-input" placeholder="Your name (e.g. Karthik)" required autocomplete="name" />
+          <input id="signupEmailInput" type="email" class="text-input" placeholder="Email address" required autocomplete="email" />
+          <input id="signupPassInput" type="password" class="text-input" placeholder="Create password (min 6 chars)" required minlength="6" autocomplete="new-password" />
+          <button class="btn btn-primary btn-lg" type="submit">🌱 Create Free Beginner Account</button>
+        </form>
+      </div>
+
+      <p class="auth-demo-note">
+        <strong>Honest Demo Mode:</strong> Passwords are hashed with <code>PBKDF2-SHA-256</code> + random salt and stored locally on this device (never plaintext). Every login, logout, failed attempt, scan & clean-up is recorded in a SHA-256 hash-chained Audit Log. Multi-device sync & real payment webhooks connect in Backend Step 4.
+      </p>
+    </div>
+  </div>
+
   <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
   <div id="toast" class="toast" hidden role="status"></div>
   <button id="updateReadyBtn" class="update-banner" type="button" hidden>✨ New update ready — Tap to refresh</button>
 
-  <script src="./data.js?v=12"></script>
-  <script src="./data-scales.js?v=12"></script>
-  <script src="./vision-engine.js?v=12"></script>
-  <script src="./ai-vision.js?v=12"></script>
-  <script src="./anti-fraud.js?v=12"></script>
-  <script src="./step-auditor.js?v=12"></script>
-  <script src="./reconnect-manager.js?v=12"></script>
-  <script src="./gamification.js?v=12"></script>
-  <script src="./social.js?v=12"></script>
-  <script src="./genius-coach.js?v=12"></script>
-  <script src="./app.js?v=12"></script>
+  <script src="./data.js?v=13"></script>
+  <script src="./data-scales.js?v=13"></script>
+  <script src="./vision-engine.js?v=13"></script>
+  <script src="./ai-vision.js?v=13"></script>
+  <script src="./anti-fraud.js?v=13"></script>
+  <script src="./step-auditor.js?v=13"></script>
+  <script src="./reconnect-manager.js?v=13"></script>
+  <script src="./auth-audit.js?v=13"></script>
+  <script src="./gamification.js?v=13"></script>
+  <script src="./social.js?v=13"></script>
+  <script src="./genius-coach.js?v=13"></script>
+  <script src="./app.js?v=13"></script>
 </body>
 </html>

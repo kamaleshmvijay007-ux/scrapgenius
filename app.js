@@ -12,12 +12,14 @@
   const GD = window.SG_GUARD;
   const SA = window.SG_AUDIT;
   const NET = window.SG_NET;
+  const AU = window.SG_AUTH;
 
   const state = {
     lang: 'tanglish',
     mode: 'comedy',
     scaleFilter: 'all',
     feedFilter: 'all',
+    auditFilter: 'ALL',
     cleanupPhoto: null,
     cleanupLoc: null,
     cleanupDup: null,
@@ -850,6 +852,7 @@
     const baseXp = item.scale === 'macro' ? 120 : item.scale === 'midi' ? 80 : 60;
     const xpGain = Math.round(baseXp * tm.xpMult);
     grantXp(xpGain, G.skillForScale(item.scale), $('saveBuildBtn'), 'save');
+    if (AU) AU.logEvent('BUILD_SAVED', 'ECO', `${pick(item.name)} — ${pick(tier.title)} (${tm.band}, +${xpGain} XP)`);
   });
 
   function renderSavedView() {
@@ -862,6 +865,7 @@
     $('profileXpBar').style.width = `${info.pct}%`;
     $('profileXpText').textContent = info.next ? `${info.xp} / ${info.next.minXp} XP` : `${info.xp} XP • MAX!`;
     $('profileScoreVal').textContent = Number(d.score || 0).toLocaleString('en-IN');
+    renderAccountAuditPanel();
 
     if ($('masteryRoadmap')) {
       $('masteryRoadmap').innerHTML = G.SCORE_LEVELS.map((lv) => {
@@ -2639,6 +2643,7 @@
     switchView('social');
     grantXp(80, 'cleanup', $('openCleanupBtn'));
     triggerDailyTask('cleanup', $('dailyBonusBadge'));
+    if (AU) AU.logEvent('CLEANUP_POST', 'ECO', `${title} @ ${area}${state.cleanupLoc ? ' (GPS tagged)' : ''}`);
     showToast('🌍 Live Street Clean-Up Posted! +80 XP!');
   });
 
@@ -2650,6 +2655,200 @@
     });
   });
 
+  // ========================================================
+  // Step 1: Secure-Structured Auth, Eco Accountability & Audit Log
+  // ========================================================
+  function syncAuthHeader() {
+    if (!AU || !$('authNavBtn') || !$('authNavLabel')) return;
+    const user = AU.getCurrentUser();
+    $('authNavBtn').classList.toggle('signed-in', Boolean(user));
+    $('authNavLabel').textContent = user ? `👤 ${user.name.split(' ')[0]}` : '🔐 Login';
+  }
+
+  function openAuthModal() {
+    if (!AU || !$('authModal')) return;
+    const user = AU.getCurrentUser();
+    const sess = AU.getSession();
+    $('authErrorMsg').hidden = true;
+    $('authSessionView').hidden = !user;
+    $('authFormsView').hidden = Boolean(user);
+
+    if (user && sess) {
+      $('authUserName').textContent = `👤 ${user.name}`;
+      $('authUserEmail').textContent = user.email;
+      $('authUserPlan').textContent = 'Plan: Beginner Free (Lv.1–Lv.2 Always Free)';
+      const hrsLeft = Math.max(1, Math.round((sess.expiresAt - Date.now()) / 3600000));
+      $('authSessionExp').textContent = `Session active • expires in ~${hrsLeft}h`;
+    }
+    $('authModal').hidden = false;
+  }
+
+  function switchAuthTab(mode) {
+    const isLogin = mode === 'login';
+    $('authTabLogin').classList.toggle('active', isLogin);
+    $('authTabSignup').classList.toggle('active', !isLogin);
+    $('loginForm').hidden = !isLogin;
+    $('signupForm').hidden = isLogin;
+    $('authErrorMsg').hidden = true;
+  }
+
+  if ($('authNavBtn')) $('authNavBtn').addEventListener('click', openAuthModal);
+  if ($('openAuthFromProfileBtn')) $('openAuthFromProfileBtn').addEventListener('click', openAuthModal);
+  if ($('closeAuthBtn')) $('closeAuthBtn').addEventListener('click', () => { $('authModal').hidden = true; });
+  if ($('authTabLogin')) $('authTabLogin').addEventListener('click', () => switchAuthTab('login'));
+  if ($('authTabSignup')) $('authTabSignup').addEventListener('click', () => switchAuthTab('signup'));
+
+  if ($('loginForm')) {
+    $('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!AU) return;
+      const res = await AU.signIn({
+        email: $('loginEmailInput').value,
+        password: $('loginPassInput').value
+      });
+      if (!res.ok) {
+        G.playSfx('roast');
+        $('authErrorMsg').textContent = res.error;
+        $('authErrorMsg').hidden = false;
+        renderAccountAuditPanel();
+        return;
+      }
+      G.playSfx('win');
+      $('loginPassInput').value = '';
+      $('authModal').hidden = true;
+      syncAuthHeader();
+      renderAccountAuditPanel();
+      showToast(`👋 Welcome back, ${res.user.name}!`);
+    });
+  }
+
+  if ($('signupForm')) {
+    $('signupForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!AU) return;
+      const res = await AU.signUp({
+        name: $('signupNameInput').value,
+        email: $('signupEmailInput').value,
+        password: $('signupPassInput').value
+      });
+      if (!res.ok) {
+        G.playSfx('roast');
+        $('authErrorMsg').textContent = res.error;
+        $('authErrorMsg').hidden = false;
+        return;
+      }
+      G.playSfx('congrats');
+      triggerConfetti(32);
+      $('signupPassInput').value = '';
+      $('authModal').hidden = true;
+      syncAuthHeader();
+      renderAccountAuditPanel();
+      showToast(`🎉 Account ready, ${res.user.name}! Beginner Lv.1–Lv.2 is Free!`);
+    });
+  }
+
+  if ($('authLogoutBtn')) {
+    $('authLogoutBtn').addEventListener('click', async () => {
+      if (!AU) return;
+      await AU.signOut();
+      $('authModal').hidden = true;
+      syncAuthHeader();
+      renderAccountAuditPanel();
+      G.playSfx('pop');
+      showToast('🚪 Signed out securely.');
+    });
+  }
+
+  if ($('authViewLogBtn')) {
+    $('authViewLogBtn').addEventListener('click', () => {
+      $('authModal').hidden = true;
+      switchView('saved');
+      if ($('accountAuditCard')) $('accountAuditCard').scrollIntoView({ behavior: 'smooth' });
+    });
+  }
+
+  function renderAccountAuditPanel() {
+    if (!AU || !$('accountabilityScoreBox') || !$('auditLogList')) return;
+    const guardStats = GD ? GD.getAnalytics() : null;
+    const acct = AU.getAccountability(guardStats, state.saved.length);
+    const user = AU.getCurrentUser();
+
+    $('accountabilityScoreBox').innerHTML = `
+      <div class="acct-score-circle">
+        <span>${acct.score}</span>
+        <small>/100</small>
+      </div>
+      <div class="acct-meta">
+        <strong>${acct.badge} ${acct.tierName} ${user ? `• ${user.name}` : '(Guest)'}</strong>
+        <p>${acct.optionNote}</p>
+        <p style="font-size:0.71rem;margin-top:3px">Scans: ${acct.breakdown.uniqueScans} • Audited Steps: ${acct.breakdown.auditedSteps} • Clean-Ups: ${acct.breakdown.cleanups} • Saves: ${acct.breakdown.savedCount} • Dup Blocked: ${acct.breakdown.dupBlocked}</p>
+      </div>
+      <span class="acct-discount-pill">${acct.discountPct > 0 ? `🎉 ${acct.discountPct}% Eco Discount` : 'Beginner Free Tier'}</span>
+    `;
+
+    const allLogs = AU.getLogs().slice().reverse();
+    const filtered = state.auditFilter === 'ALL'
+      ? allLogs
+      : allLogs.filter((l) => l.category === state.auditFilter);
+
+    $('auditLogList').innerHTML = filtered.length
+      ? filtered.slice(0, 60).map((e) => `
+          <div class="audit-row">
+            <div>
+              <span class="audit-cat ${e.category}">${e.category}</span>
+              <strong>${e.action}</strong>
+              <div class="an-log-meta">${e.detail} • ${e.userEmail} • ${e.timeStr}</div>
+            </div>
+            <span class="an-hash" title="Hash-chained integrity tag">#${(e.hash || '').slice(0, 6)}</span>
+          </div>
+        `).join('')
+      : `<p class="an-log-meta" style="padding:8px">No audit events recorded for this filter yet.</p>`;
+
+    document.querySelectorAll('.audit-filter-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.auditCat === state.auditFilter);
+    });
+  }
+
+  document.querySelectorAll('.audit-filter-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      G.playSfx('pop');
+      state.auditFilter = btn.dataset.auditCat;
+      renderAccountAuditPanel();
+    });
+  });
+
+  if ($('verifyAuditBtn')) {
+    $('verifyAuditBtn').addEventListener('click', async () => {
+      if (!AU) return;
+      const res = await AU.verifyChain();
+      const badge = $('auditIntegrityBadge');
+      if (badge) {
+        badge.className = `audit-integrity-badge ${res.ok ? '' : 'tampered'}`;
+        badge.textContent = res.ok
+          ? `✅ Chain Verified (${res.count} intact)`
+          : `⛔ Tamper detected at row #${res.brokenAt + 1}`;
+      }
+      G.playSfx(res.ok ? 'cheer' : 'roast');
+      showToast(res.ok ? `✅ Audit log intact (${res.count} events)` : '⛔ Audit log integrity mismatch!');
+    });
+  }
+
+  if ($('exportAuditCsvBtn')) {
+    $('exportAuditCsvBtn').addEventListener('click', () => {
+      if (!AU) return;
+      downloadTextFile(AU.exportAuditCsv(), 'scrapgenius-audit-log.csv', 'text/csv;charset=utf-8');
+      showToast('🛡️ Audit Log CSV exported!');
+    });
+  }
+  if ($('exportAuditJsonBtn')) {
+    $('exportAuditJsonBtn').addEventListener('click', () => {
+      if (!AU) return;
+      downloadTextFile(AU.exportAuditJson(), 'scrapgenius-audit-log.json', 'application/json');
+      showToast('🛡️ Audit Log JSON exported!');
+    });
+  }
+
   // Init
+  syncAuthHeader();
   applyI18N();
 })();

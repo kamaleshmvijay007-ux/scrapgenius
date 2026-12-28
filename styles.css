@@ -2828,3 +2828,210 @@ body.dark {
   .hero-banner-scrim { padding: 10px 12px; }
   .net-pill .net-label { display: none; }
 }
+
+/* ========================================================
+   v13: LOGIN / LOGOUT, ACCOUNTABILITY & AUDIT LOG
+   ======================================================== */
+.auth-nav-btn {
+  border: 2px solid var(--primary);
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 6px 11px;
+  border-radius: 999px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.auth-nav-btn.signed-in {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.auth-dialog { max-width: 440px; }
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 12px;
+  background: var(--bg);
+  padding: 4px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+}
+.auth-tab {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 800;
+  font-size: 0.84rem;
+  padding: 8px;
+  border-radius: 10px;
+}
+.auth-tab.active {
+  background: var(--primary);
+  color: #fff;
+}
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.auth-error {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1.5px solid var(--danger);
+  border-radius: 12px;
+  padding: 8px 11px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin: 0;
+}
+.auth-demo-note {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  background: var(--bg);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin: 10px 0 0;
+  line-height: 1.4;
+}
+.auth-session-box {
+  background: var(--primary-soft);
+  border: 2px solid var(--primary);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.auth-session-box strong { font-size: 0.96rem; }
+.auth-session-box span { font-size: 0.78rem; color: var(--text-muted); }
+
+/* Accountability & Audit Log Card in Profile */
+.account-audit-card {
+  background: var(--card);
+  border: 2px solid var(--border);
+  border-radius: 22px;
+  padding: 16px;
+  margin: 14px 0 18px;
+  box-shadow: var(--shadow-sm);
+}
+.acct-score-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 14px;
+  align-items: center;
+  background: linear-gradient(135deg, var(--primary-soft), var(--accent-soft));
+  border: 2px solid var(--primary);
+  border-radius: 18px;
+  padding: 12px 14px;
+  margin: 10px 0 14px;
+}
+.acct-score-circle {
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 3.5px solid var(--primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  color: var(--primary);
+  line-height: 1;
+}
+.acct-score-circle small { font-size: 0.6rem; color: var(--text-muted); }
+.acct-meta strong { display: block; font-size: 0.96rem; }
+.acct-meta p { margin: 2px 0 0; font-size: 0.78rem; color: var(--text-muted); }
+.acct-discount-pill {
+  background: var(--accent);
+  color: #241A08;
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1.5px solid var(--accent-dark);
+  white-space: nowrap;
+}
+
+.audit-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.audit-filters {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.audit-filter-btn {
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.audit-filter-btn.active {
+  background: var(--primary);
+  border-color: var(--primary-dark);
+  color: #fff;
+}
+.audit-integrity-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1.5px solid var(--primary);
+}
+.audit-integrity-badge.tampered {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.audit-log-list {
+  max-height: 290px;
+  overflow-y: auto;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  padding: 6px 10px;
+}
+.audit-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 2px;
+  border-bottom: 1px dashed var(--border);
+  font-size: 0.74rem;
+}
+.audit-row:last-child { border-bottom: 0; }
+.audit-cat {
+  display: inline-block;
+  font-size: 0.62rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--card-subtle);
+  margin-right: 4px;
+}
+.audit-cat.AUTH { background: #DFEFFC; color: #1E5A8A; }
+.audit-cat.SECURITY { background: #FFE7E2; color: #A63623; }
+.audit-cat.ECO { background: #DFF3E8; color: #155A3D; }
+
+@media (max-width: 720px) {
+  .acct-score-row { grid-template-columns: auto 1fr; }
+  .acct-discount-pill { grid-column: 1 / -1; justify-self: start; }
+}
