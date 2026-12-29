@@ -930,7 +930,11 @@
   function renderSavedView() {
     const info = G.getScoreLevelInfo();
     const d = G.getData();
-    $('profileMascot').innerHTML = `<img src="./assets/genius-emblem.jpg" alt="ScrapGenius mascot" class="emblem-img" />`;
+    if (window.SG_PROFILE && typeof window.SG_PROFILE.renderProfileHero === 'function') {
+      window.SG_PROFILE.renderProfileHero();
+    } else {
+      $('profileMascot').innerHTML = `<img src="./assets/genius-emblem.jpg" alt="ScrapGenius mascot" class="emblem-img" />`;
+    }
     $('profileLvBadge').textContent = `Lv.${info.curr.level}`;
     $('profileStreakBadge').textContent = `🔥 ${d.streak} Day Streak`;
     $('profileRankName').textContent = `${info.curr.badge} ${pick(info.curr.title)}`;
