@@ -248,6 +248,19 @@ window.SG_PROFILE = (function () {
     if (openBtn) openBtn.addEventListener('click', open);
     if (closeBtn) closeBtn.addEventListener('click', () => { modal.hidden = true; });
     if (cancelBtn) cancelBtn.addEventListener('click', () => { modal.hidden = true; });
+    const logoutBtn = document.getElementById('profLogoutBtn');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', () => {
+        modal.hidden = true;
+        if (window.SG_AUTH && typeof window.SG_AUTH.signOut === 'function') {
+          window.SG_AUTH.signOut();
+        }
+        const gate = document.getElementById('loginGateScreen');
+        if (gate) gate.hidden = false;
+        const navAuth = document.getElementById('authNavBtn');
+        if (navAuth && !gate) navAuth.click();
+      });
+    }
 
     if (photoInput) {
       photoInput.addEventListener('change', (e) => {

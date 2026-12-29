@@ -4340,6 +4340,67 @@ body.on-saved-view .player-strip {
   border-color: var(--primary);
   background: var(--primary-soft);
 }
+/* v30: App-Wide Related Eco/Craft Animations */
+@keyframes sgFadeSlideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes sgGentleFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes sgBadgePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+@keyframes sgIconWiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-10deg); }
+  75% { transform: rotate(10deg); }
+}
+.view.active {
+  animation: sgFadeSlideUp 0.28s ease-out;
+}
+.profile-avatar-emoji,
+.mascot-slot svg {
+  animation: sgGentleFloat 3.2s ease-in-out infinite;
+}
+.avatar-corner-patch {
+  animation: sgBadgePulse 2.6s ease-in-out infinite;
+}
+.btn {
+  transition: transform 0.16s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+.btn:active {
+  transform: scale(0.95);
+}
+.nav-tab:hover span:first-child,
+.bnav-btn:hover span:first-child,
+.prof-icon-btn:hover {
+  display: inline-block;
+  animation: sgIconWiggle 0.45s ease-in-out;
+}
+.prof-icon-btn,
+.prof-patch-btn,
+.quick-chip,
+.ai-guess-chip {
+  transition: transform 0.16s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+.prof-icon-btn:hover,
+.prof-patch-btn:hover,
+.quick-chip:hover {
+  transform: translateY(-2px) scale(1.04);
+}
+@media (prefers-reduced-motion: reduce) {
+  .view.active,
+  .profile-avatar-emoji,
+  .mascot-slot svg,
+  .avatar-corner-patch,
+  .nav-tab:hover span:first-child,
+  .bnav-btn:hover span:first-child {
+    animation: none !important;
+  }
+}
 @media (max-width: 480px) {
   .mastery-roadmap {
     grid-template-columns: repeat(2, minmax(0, 1fr));
