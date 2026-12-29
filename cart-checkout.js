@@ -107,6 +107,23 @@ window.SG_CART = (function () {
         }
         addItem({ id: btn.dataset.mktBuy, title, priceInr: rawPrice });
       });
+
+      const buyNowBtn = document.createElement('button');
+      buyNowBtn.type = 'button';
+      buyNowBtn.className = 'btn btn-primary btn-sm';
+      buyNowBtn.style.marginLeft = '6px';
+      buyNowBtn.textContent = '⚡ Buy Now';
+      buyNowBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (window.SG_AUTH && window.SG_AUTH.isLoggedIn && !window.SG_AUTH.isLoggedIn()) {
+          toast('🔐 Please sign in to buy now!');
+          return;
+        }
+        addItem({ id: btn.dataset.mktBuy, title, priceInr: rawPrice });
+        openModal();
+      });
+
+      btn.insertAdjacentElement('afterend', buyNowBtn);
       btn.insertAdjacentElement('afterend', addBtn);
     });
   }
@@ -171,13 +188,22 @@ window.SG_CART = (function () {
         </div>
         ${orders.length ? `
           <hr style="border:none;border-top:1px solid var(--border)" />
-          <strong style="font-size:0.86rem">📦 My Paid Escrow Orders (${orders.length})</strong>
-          ${orders.slice(0, 5).map((o) => `
-            <div style="padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--border);font-size:0.8rem">
-              <strong>${o.title}</strong> • ${PR ? PR.formatInr(o.settlement.buyerTotalInr) : '₹' + o.settlement.buyerTotalInr}<br>
-              <small style="color:var(--text-muted)">ID: ${o.id} • Status: <strong>${o.status}</strong></small>
-            </div>
-          `).join('')}
+          <strong style="font-size:0.86rem">📦 My Paid Orders &amp; Delivery Tracker (${orders.length})</strong>
+          ${orders.slice(0, 6).map((o) => {
+            const stages = ['ESCROW_HOLD', 'CONFIRMED', 'PACKED', 'SHIPPED', 'DELIVERED', 'RELEASED'];
+            const labels = ['Paid', 'Confirmed', 'Packed', 'Shipped', 'Delivered', 'Done'];
+            const idx = Math.max(0, stages.indexOf(o.status || 'ESCROW_HOLD'));
+            const bar = labels.map((lb, i) => `<span style="font-size:0.66rem;padding:2px 5px;border-radius:999px;font-weight:700;background:${i <= idx ? '#2ecc71' : 'rgba(0,0,0,0.08)'};color:${i <= idx ? '#062614' : 'var(--text-muted)'}">${i <= idx ? '✓' : '•'} ${lb}</span>`).join(' ');
+            return `
+            <div style="padding:10px;border-radius:12px;background:var(--bg);border:1px solid var(--border);font-size:0.8rem">
+              <div style="display:flex;justify-content:space-between;gap:6px">
+                <strong>${o.title}</strong>
+                <strong>${PR ? PR.formatInr(o.settlement.buyerTotalInr) : '₹' + o.settlement.buyerTotalInr}</strong>
+              </div>
+              <small style="color:var(--text-muted);display:block;margin:2px 0 6px">ID: ${o.id} • Status: <strong>${o.status}</strong></small>
+              <div style="display:flex;flex-wrap:wrap;gap:4px">${o.status === 'CANCELLED' ? '<span style="color:#c0392b;font-weight:800">❌ Cancelled & Refunded</span>' : bar}</div>
+            </div>`;
+          }).join('')}
         ` : ''}`;
       return;
     }

@@ -197,24 +197,45 @@
   }
 
   function renderPayments(snap) {
+    const ledger = window.SG_PRICING ? window.SG_PRICING.loadLedger() : [];
+    const totalVol = ledger.reduce((s, o) => s + Number((o.settlement && o.settlement.buyerTotalInr) || 0), 0);
     $('paymentsSummaryGrid').innerHTML = `
       <div class="kpi-card"><span>Free Tier (Lv.1–5)</span><strong>${snap.planCounts.free}</strong></div>
       <div class="kpi-card blue"><span>Pro Plan (₹99/mo)</span><strong>${snap.planCounts.pro}</strong></div>
       <div class="kpi-card amber"><span>Master Plan (₹249/mo)</span><strong>${snap.planCounts.master}</strong></div>
-      <div class="kpi-card"><span>Market Order Vol</span><strong>₹${snap.orderVolumeInr}</strong></div>
+      <div class="kpi-card"><span>Escrow Orders (${ledger.length})</span><strong>₹${totalVol.toFixed(2)}</strong></div>
     `;
-    if (!snap.orders.length) {
-      $('ordersTableBody').innerHTML = '<tr><td colspan="4" class="empty-msg">No marketplace orders recorded yet.</td></tr>';
+    if (!ledger.length) {
+      $('ordersTableBody').innerHTML = '<tr><td colspan="4" class="empty-msg">No paid Escrow orders yet.</td></tr>';
       return;
     }
-    $('ordersTableBody').innerHTML = snap.orders.slice(0, 20).map((o) => `
+    const opts = ['ESCROW_HOLD', 'CONFIRMED', 'PACKED', 'SHIPPED', 'DELIVERED', 'RELEASED', 'CANCELLED'];
+    $('ordersTableBody').innerHTML = ledger.slice(0, 25).map((o) => `
       <tr>
-        <td>${esc(o.title || o.itemTitle || 'Craft Item')}</td>
-        <td>${esc(o.buyer || o.user || 'User')}</td>
-        <td><strong>₹${Number(o.priceInr || o.amount || 0)}</strong></td>
-        <td><span class="prop-tag">${esc(o.status || 'RESERVED')}</span></td>
+        <td><strong>${esc(o.title || 'Craft Item')}</strong><br><small style="color:var(--muted)">${esc(o.id)}</small></td>
+        <td>${esc(o.buyer || 'User')}</td>
+        <td><strong>₹${Number((o.settlement && o.settlement.buyerTotalInr) || 0).toFixed(2)}</strong></td>
+        <td>
+          <select class="dev-input" data-ord-status="${esc(o.id)}" style="margin:0;padding:4px 6px;font-size:0.74rem;width:auto">
+            ${opts.map((st) => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+          </select>
+        </td>
       </tr>
     `).join('');
+
+    $('ordersTableBody').querySelectorAll('[data-ord-status]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const list = window.SG_PRICING ? window.SG_PRICING.loadLedger() : [];
+        const ord = list.find((x) => x.id === sel.dataset.ordStatus);
+        if (!ord) return;
+        ord.status = sel.value;
+        ord.updatedAt = new Date().toISOString();
+        try { localStorage.setItem('scrapgenius_payment_ledger_v1', JSON.stringify(list)); } catch (_) {}
+        if (window.SG_DEV_CTRL) window.SG_DEV_CTRL.logAction('ORDER_STATUS', `${ord.id} → ${sel.value}`);
+        showToast(`📦 ${ord.id} updated to ${sel.value}!`);
+        renderPayments(snap);
+      });
+    });
   }
 
   function renderCharts(snap) {
