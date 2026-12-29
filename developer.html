@@ -50,6 +50,7 @@
       <button class="dev-tab" data-tab="payments" type="button">💳 Payments</button>
       <button class="dev-tab" data-tab="charts" type="button">📈 Score Charts</button>
       <button class="dev-tab" data-tab="audit" type="button">🛡️ Audit Reports</button>
+      <button class="dev-tab" data-tab="controls" type="button">🎛️ Control Center</button>
     </nav>
 
     <main class="dev-main">
@@ -224,13 +225,49 @@
           <div id="devAuditList"></div>
         </div>
       </section>
+      <!-- TAB 6: WHOLE-APP CONTROL CENTER (v36) -->
+      <section id="panel-controls" class="dev-panel">
+        <div class="section-card">
+          <div class="section-head">
+            <div>
+              <h2>🎛️ Emergency Kill Switches &amp; Feature Toggles</h2>
+              <p>Instant whole-app controls — every change is recorded in the Control Action Log.</p>
+            </div>
+            <button id="dcBackupBtn" class="btn btn-primary btn-sm" type="button">💾 Export Full Backup</button>
+          </div>
+          <div id="dcTogglesGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px"></div>
+        </div>
+        <div class="section-card">
+          <div class="section-head">
+            <div>
+              <h2>📢 Broadcast Announcement Bar</h2>
+              <p>Shows a live banner at the top of the User App for all users.</p>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input id="dcBroadcastInput" class="dev-input" style="flex:1;margin:0;min-width:200px" type="text" maxlength="120" placeholder="e.g. Weekend Auction starts Sunday 8 PM IST!" />
+            <button id="dcBroadcastOnBtn" class="btn btn-primary btn-sm" type="button">📢 Show Banner</button>
+            <button id="dcBroadcastOffBtn" class="btn btn-danger btn-sm" type="button">✕ Hide</button>
+          </div>
+        </div>
+        <div class="section-card">
+          <div class="section-head">
+            <div>
+              <h2>📜 Developer Control Action Log</h2>
+              <p>Immutable record of toggles, broadcasts, and emergency actions.</p>
+            </div>
+          </div>
+          <div id="dcActionLog"></div>
+        </div>
+      </section>
     </main>
   </div>
 
   <div id="devToast" class="dev-toast" hidden></div>
-  <script src="./ai-monitor.js?v=35"></script>
-  <script src="./pricing-engine.js?v=35"></script>
-  <script src="./payment-guardian.js?v=35"></script>
-  <script src="./developer.js?v=35"></script>
+  <script src="./ai-monitor.js?v=36"></script>
+  <script src="./pricing-engine.js?v=36"></script>
+  <script src="./payment-guardian.js?v=36"></script>
+  <script src="./dev-controls.js?v=36"></script>
+  <script src="./developer.js?v=36"></script>
 </body>
 </html>

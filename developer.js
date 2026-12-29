@@ -414,7 +414,79 @@
     });
   }
 
+  const DC = window.SG_DEV_CTRL;
+  function renderControlCenter() {
+    if (!DC || !$('dcTogglesGrid')) return;
+    const ctrl = DC.getControls();
+    const defs = [
+      { key: 'maintenanceMode', label: '🚧 Maintenance Mode', isMaint: true, on: Boolean(ctrl.maintenanceMode) },
+      { key: 'marketplace', label: '🛒 Marketplace', on: Boolean(ctrl.features.marketplace) },
+      { key: 'auction', label: '🔨 Weekly Auction', on: Boolean(ctrl.features.auction) },
+      { key: 'signups', label: '👤 New Sign-Ups', on: Boolean(ctrl.features.signups) },
+      { key: 'funTree', label: '🌳 Fun & Tree Zone', on: Boolean(ctrl.features.funTree) },
+      { key: 'aiCamera', label: '📷 AI Camera Scan', on: Boolean(ctrl.features.aiCamera) }
+    ];
+    $('dcTogglesGrid').innerHTML = defs.map((d) => `
+      <button type="button" class="btn ${d.on ? (d.isMaint ? 'btn-danger' : 'btn-primary') : ''}" data-dc-toggle="${d.key}" data-dc-maint="${d.isMaint ? '1' : '0'}" style="justify-content:space-between">
+        <span>${d.label}</span>
+        <strong>${d.on ? 'ON' : 'OFF'}</strong>
+      </button>
+    `).join('');
+    $('dcTogglesGrid').querySelectorAll('[data-dc-toggle]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.dcToggle;
+        if (btn.dataset.dcMaint === '1') {
+          const next = !DC.getControls().maintenanceMode;
+          DC.saveControls({ maintenanceMode: next }, `Maintenance Mode → ${next ? 'ON' : 'OFF'}`);
+        } else {
+          const next = !DC.getControls().features[k];
+          DC.setFeature(k, next);
+        }
+        renderControlCenter();
+        showToast(`🎛️ ${k} updated & logged!`);
+      });
+    });
+    if ($('dcBroadcastInput')) $('dcBroadcastInput').value = (ctrl.broadcast && ctrl.broadcast.text) || '';
+    const logs = DC.getActionLog();
+    $('dcActionLog').innerHTML = logs.length
+      ? logs.slice(0, 40).map((l) => `
+          <div class="audit-row">
+            <div class="audit-row-top">
+              <div><span class="audit-cat AUTH">${esc(l.action)}</span></div>
+              <span style="color:var(--muted);font-size:0.72rem">${esc(l.ts ? new Date(l.ts).toLocaleString() : '')}</span>
+            </div>
+            <div style="color:var(--muted);margin-top:4px">${esc(l.detail)}</div>
+          </div>
+        `).join('')
+      : '<div class="empty-msg">No control actions logged yet.</div>';
+  }
+  if ($('dcBroadcastOnBtn') && DC) {
+    $('dcBroadcastOnBtn').addEventListener('click', () => {
+      const txt = ($('dcBroadcastInput').value || '').trim();
+      if (!txt) { showToast('Enter a banner message first.'); return; }
+      DC.saveControls({ broadcast: { enabled: true, text: txt } }, `Broadcast ON: "${txt}"`);
+      renderControlCenter();
+      showToast('📢 Broadcast banner is LIVE on User App!');
+    });
+  }
+  if ($('dcBroadcastOffBtn') && DC) {
+    $('dcBroadcastOffBtn').addEventListener('click', () => {
+      DC.saveControls({ broadcast: { enabled: false, text: '' } }, 'Broadcast hidden');
+      renderControlCenter();
+      showToast('✕ Broadcast banner hidden.');
+    });
+  }
+  if ($('dcBackupBtn') && DC) {
+    $('dcBackupBtn').addEventListener('click', () => {
+      downloadFile(DC.exportBackupSnapshot(), 'scrapgenius-full-backup.json', 'application/json');
+      DC.logAction('BACKUP_EXPORT', 'Exported full app backup snapshot JSON');
+      renderControlCenter();
+      showToast('💾 Full backup exported!');
+    });
+  }
+
   if (sessionStorage.getItem(SESSION_KEY) === '1') unlock();
   renderPricingRulesEditor();
   renderPayGuardian();
+  renderControlCenter();
 })();
