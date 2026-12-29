@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=28" />
+  <link rel="stylesheet" href="./styles.css?v=29" />
 </head>
 <body class="auth-locked">
   <!-- Dynamic Anti-Leak Watermark Overlay (active on every page) -->
@@ -652,11 +652,15 @@
             <div class="tag-row">
               <span id="profileLvBadge" class="scale-chip scale-micro">Lv.1</span>
               <span id="profileStreakBadge" class="demo-chip">🔥 1 Day Streak</span>
+              <span id="profileTagChip" class="profile-tag-chip" hidden># Eco Maker</span>
             </div>
             <h2 id="profileRankName" class="section-title">Good Starter</h2>
             <div class="xp-row wide">
               <div class="xp-track"><div id="profileXpBar" class="xp-fill"></div></div>
               <span id="profileXpText" class="xp-text">0 / 100 XP</span>
+            </div>
+            <div style="margin-top:8px">
+              <button id="openProfileEditBtn" class="btn btn-secondary btn-sm" type="button">⚙️ Edit Profile</button>
             </div>
           </div>
           <div class="profile-score-box">
@@ -1562,30 +1566,77 @@
     </div>
   </div>
 
+  <!-- User Profile Settings Modal (v29) -->
+  <div id="profileSettingsModal" class="modal-backdrop" hidden>
+    <div class="dialog-card intake-dialog">
+      <div class="dialog-head">
+        <div>
+          <h3>⚙️ Profile &amp; Account Settings</h3>
+          <span class="guide-step-badge">Tag • Reference Icon or Own Photo • Won-Tree Patch • Contact</span>
+        </div>
+        <button id="closeProfileModalBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="cleanup-body" style="gap:12px">
+        <label class="field-label" for="profTagInput">🏷️ Profile Tag</label>
+        <input id="profTagInput" type="text" class="text-input" maxlength="24" placeholder="e.g. Street Hero, Eco Builder..." />
+
+        <label class="field-label">😊 Choose Profile Icon (App Library)</label>
+        <div id="profIconGrid" class="prof-icon-grid"></div>
+
+        <div class="cleanup-media-btns">
+          <label for="profPhotoInput" class="btn btn-secondary btn-sm file-btn">📸 Upload Own Profile Photo</label>
+          <input id="profPhotoInput" type="file" accept="image/*" hidden />
+        </div>
+        <div id="profAuditBanner" class="photo-audit-banner" hidden></div>
+
+        <label class="field-label">🌳 Won Tree / Badge Corner Patch</label>
+        <div id="profPatchGrid" class="prof-patch-grid"></div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:4px 0" />
+        <label class="field-label" for="profEmailInput">📧 Email Address</label>
+        <input id="profEmailInput" type="email" class="text-input" placeholder="you@example.com" />
+        <label class="field-label" for="profPhoneInput">📱 Phone Number</label>
+        <input id="profPhoneInput" type="tel" class="text-input" placeholder="+91 9876543210" />
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:4px 0" />
+        <label class="field-label">🔐 Change Password</label>
+        <input id="profCurrPwInput" type="password" class="text-input" placeholder="Current password" autocomplete="current-password" />
+        <input id="profNewPwInput" type="password" class="text-input" placeholder="New password (min 6 chars)" autocomplete="new-password" />
+        <button id="profChangePwBtn" class="btn btn-secondary btn-sm" type="button" style="align-self:flex-start">🔄 Update Password</button>
+        <p id="profPwMsg" style="font-size:0.82rem;margin:0;font-weight:700" hidden></p>
+      </div>
+      <div class="dialog-foot">
+        <button id="cancelProfileModalBtn" class="btn btn-ghost" type="button">Cancel</button>
+        <button id="saveProfileBtn" class="btn btn-primary btn-lg" type="button">💾 Save Profile</button>
+      </div>
+    </div>
+  </div>
+
   <div id="confettiLayer" class="confetti-layer" aria-hidden="true"></div>
   <div id="toast" class="toast" hidden role="status"></div>
   <button id="updateReadyBtn" class="update-banner" type="button" hidden>✨ New update ready — Tap to refresh</button>
 
-  <script src="./data.js?v=28"></script>
-  <script src="./data-scales.js?v=28"></script>
-  <script src="./vision-engine.js?v=28"></script>
-  <script src="./ai-vision.js?v=28"></script>
-  <script src="./anti-fraud.js?v=28"></script>
-  <script src="./photo-auditor.js?v=28"></script>
-  <script src="./ai-monitor.js?v=28"></script>
-  <script src="./step-auditor.js?v=28"></script>
-  <script src="./reconnect-manager.js?v=28"></script>
-  <script src="./auth-audit.js?v=28"></script>
-  <script src="./billing.js?v=28"></script>
-  <script src="./voice-coach.js?v=28"></script>
-  <script src="./marketplace.js?v=28"></script>
-  <script src="./fun-zone.js?v=28"></script>
-  <script src="./tree-garden.js?v=28"></script>
-  <script src="./login-showcase.js?v=28"></script>
-  <script src="./privacy-shield.js?v=28"></script>
-  <script src="./gamification.js?v=28"></script>
-  <script src="./social.js?v=28"></script>
-  <script src="./genius-coach.js?v=28"></script>
-  <script src="./app.js?v=28"></script>
+  <script src="./data.js?v=29"></script>
+  <script src="./data-scales.js?v=29"></script>
+  <script src="./vision-engine.js?v=29"></script>
+  <script src="./ai-vision.js?v=29"></script>
+  <script src="./anti-fraud.js?v=29"></script>
+  <script src="./photo-auditor.js?v=29"></script>
+  <script src="./ai-monitor.js?v=29"></script>
+  <script src="./user-profile.js?v=29"></script>
+  <script src="./step-auditor.js?v=29"></script>
+  <script src="./reconnect-manager.js?v=29"></script>
+  <script src="./auth-audit.js?v=29"></script>
+  <script src="./billing.js?v=29"></script>
+  <script src="./voice-coach.js?v=29"></script>
+  <script src="./marketplace.js?v=29"></script>
+  <script src="./fun-zone.js?v=29"></script>
+  <script src="./tree-garden.js?v=29"></script>
+  <script src="./login-showcase.js?v=29"></script>
+  <script src="./privacy-shield.js?v=29"></script>
+  <script src="./gamification.js?v=29"></script>
+  <script src="./social.js?v=29"></script>
+  <script src="./genius-coach.js?v=29"></script>
+  <script src="./app.js?v=29"></script>
 </body>
 </html>

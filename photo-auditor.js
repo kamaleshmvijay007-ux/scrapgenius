@@ -287,7 +287,7 @@ window.SG_PHOTO_AUDIT = (function () {
       if (metrics.sharpnessVar < MIN_SHARPNESS_VAR) {
         pass1Reasons.push('Photo is blurry or shaky. Hold steady & take a sharp photo!');
       }
-      if (metrics.skinRatio > MAX_SKIN_RATIO) {
+      if (purpose !== 'avatar' && metrics.skinRatio > MAX_SKIN_RATIO) {
         pass1Reasons.push('Person / selfie / sensitive photo blocked. Show only the item or spot!');
       }
       // Synthetic smooth oversaturated render heuristic (AI art clue)
@@ -346,11 +346,13 @@ window.SG_PHOTO_AUDIT = (function () {
           const predLabels = (det.predictions || []).map((p) => ({ label: p.label || '', score: Number(p.score || 0) / 100 }));
           labels = [...boxLabels, ...predLabels];
 
-          // Strict NO PERSON / SELFIE check
-          const personHit = boxLabels.find((b) => b.label.toLowerCase() === 'person' && b.score >= 0.36)
-            || predLabels.find((p) => p.score >= 0.22 && hasAnyTerm(p.label, PERSON_TERMS));
-          if (personHit) {
-            pass2Reasons.push('Person / selfie detected — strictly not allowed! Capture only the object, tree, or clean-up spot.');
+          // Strict NO PERSON / SELFIE check (relaxed only for user's own profile avatar)
+          if (purpose !== 'avatar') {
+            const personHit = boxLabels.find((b) => b.label.toLowerCase() === 'person' && b.score >= 0.36)
+              || predLabels.find((p) => p.score >= 0.22 && hasAnyTerm(p.label, PERSON_TERMS));
+            if (personHit) {
+              pass2Reasons.push('Person / selfie detected — strictly not allowed! Capture only the object, tree, or clean-up spot.');
+            }
           }
 
           // Strict UNWANTED / UNSAFE / SCREEN-PHOTO check
