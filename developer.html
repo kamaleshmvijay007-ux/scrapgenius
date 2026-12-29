@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#0c1411" />
   <title>ScrapGenius — Developer Console & AI Monitor</title>
   <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="manifest" href="./developer-manifest.json" />
   <link rel="stylesheet" href="./developer.css?v=31" />
 </head>
 <body>
@@ -286,6 +288,11 @@
   <script src="./dev-controls.js?v=51"></script>
   <script src="./api-client.js?v=51"></script>
   <script src="./delivery-automation.js?v=51"></script>
-  <script src="./developer.js?v=51"></script>
+  <script src="./developer.js?v=54"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
 </body>
 </html>
