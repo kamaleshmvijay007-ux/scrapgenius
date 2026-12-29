@@ -35,6 +35,8 @@ async function sbInsert(table, row) {
 // In-memory store (synced to Supabase REST tables when SUPABASE_URL & SUPABASE_ANON_KEY are configured)
 const orders = new Map();
 const idempotency = new Map();
+const profiles = new Map();
+const posts = new Map();
 const auditLogs = [];
 const devControls = {
   maintenanceMode: false,
@@ -198,6 +200,50 @@ const server = http.createServer(async (req, res) => {
       logEvent('DEV_CONTROLS_UPDATED', 'Developer updated live controls/rules');
       return sendJson(res, 200, { ok: true, controls: devControls });
     }
+  }
+
+  if (req.method === 'POST' && url === '/api/sync/profile') {
+    const body = await readBody(req);
+    const id = String(body.userId || body.id || '').trim();
+    if (!id) return sendJson(res, 400, { ok: false, error: 'userId required.' });
+    const record = {
+      id,
+      name: String(body.name || 'Eco Maker').slice(0, 60),
+      tag: String(body.tag || '# Eco Maker').slice(0, 40),
+      level: Math.max(1, Number(body.level || 1)),
+      xp: Math.max(0, Number(body.xp || 0)),
+      score: Math.max(0, Number(body.score || 0)),
+      updatedAt: new Date().toISOString()
+    };
+    profiles.set(id, record);
+    sbInsert('sg_profiles', { id, data: record });
+    return sendJson(res, 200, { ok: true, profile: record });
+  }
+
+  if (req.method === 'GET' && url === '/api/sync/profiles') {
+    const list = Array.from(profiles.values()).sort((a, b) => b.score - a.score).slice(0, 100);
+    return sendJson(res, 200, { ok: true, profiles: list });
+  }
+
+  if (req.method === 'POST' && url === '/api/sync/post') {
+    const body = await readBody(req);
+    const id = String(body.id || ('POST-' + Date.now().toString(36).toUpperCase()));
+    const record = {
+      id,
+      kind: String(body.kind || 'live'),
+      author: String(body.author || 'Eco Maker').slice(0, 60),
+      title: String(body.title || 'Eco Update').slice(0, 140),
+      data: body.data || {},
+      createdAt: new Date().toISOString()
+    };
+    posts.set(id, record);
+    sbInsert('sg_posts', { id, kind: record.kind, data: record });
+    return sendJson(res, 201, { ok: true, post: record });
+  }
+
+  if (req.method === 'GET' && url === '/api/sync/posts') {
+    const list = Array.from(posts.values()).sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1)).slice(0, 100);
+    return sendJson(res, 200, { ok: true, posts: list });
   }
 
   return sendJson(res, 404, { ok: false, error: 'Not found' });
