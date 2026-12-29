@@ -101,7 +101,7 @@ window.SG_AI = (function () {
         );
         jobs.push(
           loadScript(CDN.mobilenet)
-            .then(() => window.mobilenet ? window.mobilenet.load({ version: 2, alpha: 0.5 }) : null)
+            .then(() => window.mobilenet ? window.mobilenet.load({ version: 2, alpha: 1.0 }) : null)
             .then((m) => { state.mobileModel = m; })
             .catch(() => {})
         );
@@ -178,32 +178,63 @@ window.SG_AI = (function () {
       } catch (_) {}
     }
 
+    // Full-frame + 70% Center-Crop ensemble for much higher object accuracy
     if (state.mobileModel) {
-      try {
-        const cls = await state.mobileModel.classify(el, 5);
+      const scoreMap = new Map();
+      const addCls = (cls, weight) => {
         (cls || []).forEach((c) => {
           const lbl = cleanLabel(c.className);
           const sc = Math.round((c.probability || 0) * 100);
-          if (sc >= 8) {
-            predictions.push({
-              label: lbl,
-              score: sc,
-              source: 'MobileNet',
-              mappedItemId: mapLabelToItemId(lbl)
-            });
-          }
+          if (sc < 10) return;
+          const key = lbl.toLowerCase();
+          const prev = scoreMap.get(key) || { label: lbl, score: 0, mappedItemId: mapLabelToItemId(lbl), hits: 0 };
+          prev.score = Math.min(99, Math.round(prev.score + sc * weight));
+          prev.hits += 1;
+          scoreMap.set(key, prev);
         });
+      };
+
+      try {
+        const clsFull = await state.mobileModel.classify(el, 6);
+        addCls(clsFull, 0.7);
       } catch (_) {}
+
+      // Center crop removes background clutter (walls, beds, desks)
+      try {
+        const cw = Math.max(120, Math.round(srcW * 0.7));
+        const ch = Math.max(120, Math.round(srcH * 0.7));
+        const sx = Math.round((srcW - cw) / 2);
+        const sy = Math.round((srcH - ch) / 2);
+        const crop = document.createElement('canvas');
+        crop.width = 224;
+        crop.height = 224;
+        crop.getContext('2d').drawImage(el, sx, sy, cw, ch, 0, 0, 224, 224);
+        const clsCrop = await state.mobileModel.classify(crop, 6);
+        addCls(clsCrop, 0.65);
+      } catch (_) {}
+
+      scoreMap.forEach((v) => {
+        // Bonus when both full frame and center crop agree
+        const boost = v.hits >= 2 ? 12 : 0;
+        predictions.push({
+          label: v.label,
+          score: Math.min(99, v.score + boost),
+          source: v.hits >= 2 ? 'Ensemble (Full+Crop)' : 'MobileNet v2',
+          mappedItemId: v.mappedItemId
+        });
+      });
     }
 
-    // Deduplicate and sort predictions (prefer non-person waste items with high confidence)
+    // Deduplicate and rank (boost mapped ScrapGenius waste/craft items, penalize ignored background noise)
     const seen = new Set();
     const dedup = [];
     predictions
       .sort((a, b) => {
-        const aIgn = IGNORE_LABELS.has(a.label.toLowerCase()) ? -40 : 0;
-        const bIgn = IGNORE_LABELS.has(b.label.toLowerCase()) ? -40 : 0;
-        return (b.score + bIgn) - (a.score + aIgn);
+        const aIgn = IGNORE_LABELS.has(a.label.toLowerCase()) ? -50 : 0;
+        const bIgn = IGNORE_LABELS.has(b.label.toLowerCase()) ? -50 : 0;
+        const aMap = a.mappedItemId ? 15 : 0;
+        const bMap = b.mappedItemId ? 15 : 0;
+        return (b.score + bIgn + bMap) - (a.score + aIgn + aMap);
       })
       .forEach((p) => {
         const key = p.label.toLowerCase();
@@ -212,13 +243,15 @@ window.SG_AI = (function () {
         dedup.push(p);
       });
 
-    const top = dedup[0] || null;
+    // Confidence gate: hide random ultra-low guesses like "nematode (14%)" unless mapped to a real item
+    const strong = dedup.filter((p) => p.score >= 22 || (p.mappedItemId && p.score >= 16));
+    const top = strong[0] || null;
     const engine = state.cocoModel && state.mobileModel
-      ? 'COCO-SSD + MobileNet'
+      ? 'COCO-SSD + MobileNet Ensemble'
       : state.cocoModel
       ? 'COCO-SSD'
       : state.mobileModel
-      ? 'MobileNet'
+      ? 'MobileNet Ensemble'
       : 'offline';
 
     return {
@@ -227,8 +260,28 @@ window.SG_AI = (function () {
       confidence: top ? top.score : 0,
       mappedItemId: top ? top.mappedItemId : null,
       boxes,
-      predictions: dedup.slice(0, 5)
+      predictions: (strong.length ? strong : dedup).slice(0, 5)
     };
+  }
+
+  // Goal-Lock Check: verify that a follow-up / proof upload stays on the active goal item
+  function verifyGoalMatch(targetItemId, aiRes) {
+    if (!targetItemId || !aiRes || aiRes.engine === 'offline') {
+      return { matched: true, reason: 'Offline check skipped' };
+    }
+    const preds = aiRes.predictions || [];
+    if (!preds.length) return { matched: true, reason: 'No strong conflicting object detected' };
+    const direct = preds.some((p) => p.mappedItemId === targetItemId);
+    if (direct) return { matched: true, reason: 'Proof matches your active goal item!' };
+    const conflicting = preds.find((p) => p.mappedItemId && p.mappedItemId !== targetItemId && p.score >= 45);
+    if (conflicting) {
+      return {
+        matched: false,
+        detected: conflicting.label,
+        reason: `Looks like "${conflicting.label}" (${conflicting.score}%) instead of your active goal! Stay on the same item to finish the task.`
+      };
+    }
+    return { matched: true, reason: 'Compatible with active goal' };
   }
 
   function detectDataUrl(dataUrl) {
@@ -281,6 +334,7 @@ window.SG_AI = (function () {
     detectElement,
     detectDataUrl,
     mapLabelToItemId,
+    verifyGoalMatch,
     drawAiBoxes
   };
 })();

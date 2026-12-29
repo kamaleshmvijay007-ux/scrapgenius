@@ -2186,6 +2186,17 @@
             showToast(`🚫 ${audit.blockedReason}`);
             return;
           }
+          // Goal-Lock Check: ensure user didn't drift to a different item/goal!
+          if (AI && state.currentItem && typeof AI.detectDataUrl === 'function' && typeof AI.verifyGoalMatch === 'function') {
+            const proofAi = await AI.detectDataUrl(dataUrl).catch(() => null);
+            const gm = AI.verifyGoalMatch(state.currentItem.id, proofAi);
+            if (gm && !gm.matched) {
+              G.playSfx('roast');
+              $('guideFeedbackText').textContent = `🎯 Goal Lock: ${gm.reason}`;
+              showToast(`🎯 Stay on "${pick(state.currentItem.name)}"! Upload proof of the same item.`);
+              return;
+            }
+          }
           if (GD && audit.fp) {
             GD.recordSubmission({
               fp: audit.fp,
