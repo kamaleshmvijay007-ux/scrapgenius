@@ -233,7 +233,10 @@
               <h2>🎛️ Emergency Kill Switches &amp; Feature Toggles</h2>
               <p>Instant whole-app controls — every change is recorded in the Control Action Log.</p>
             </div>
-            <button id="dcBackupBtn" class="btn btn-primary btn-sm" type="button">💾 Export Full Backup</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button id="dcBackupBtn" class="btn btn-primary btn-sm" type="button">💾 Export Full Backup</button>
+              <button id="dcResetUserBtn" class="btn btn-danger btn-sm" type="button">♻️ Reset User Account</button>
+            </div>
           </div>
           <div id="dcTogglesGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px"></div>
         </div>
@@ -264,10 +267,10 @@
   </div>
 
   <div id="devToast" class="dev-toast" hidden></div>
-  <script src="./ai-monitor.js?v=37"></script>
-  <script src="./pricing-engine.js?v=37"></script>
-  <script src="./payment-guardian.js?v=37"></script>
-  <script src="./dev-controls.js?v=37"></script>
-  <script src="./developer.js?v=37"></script>
+  <script src="./ai-monitor.js?v=38"></script>
+  <script src="./pricing-engine.js?v=38"></script>
+  <script src="./payment-guardian.js?v=38"></script>
+  <script src="./dev-controls.js?v=38"></script>
+  <script src="./developer.js?v=38"></script>
 </body>
 </html>

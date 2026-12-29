@@ -484,6 +484,23 @@
       showToast('💾 Full backup exported!');
     });
   }
+  if ($('dcResetUserBtn') && DC) {
+    $('dcResetUserBtn').addEventListener('click', () => {
+      if (!confirm('Reset all local ScrapGenius user data (account, XP, score, trees, saves) back to Day 1 / Lv.1?')) return;
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('scrapgenius_')) toRemove.push(k);
+      }
+      toRemove.forEach((k) => localStorage.removeItem(k));
+      DC.logAction('USER_ACCOUNT_RESET', `Cleared ${toRemove.length} local user data keys to Day 1 / Lv.1`);
+      renderAll();
+      renderPricingRulesEditor();
+      renderPayGuardian();
+      renderControlCenter();
+      showToast('♻️ User account reset! Refresh User App to start fresh.');
+    });
+  }
 
   if (sessionStorage.getItem(SESSION_KEY) === '1') unlock();
   renderPricingRulesEditor();
