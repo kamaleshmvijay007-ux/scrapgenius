@@ -216,6 +216,13 @@
   }
 
   function grantXp(amount, skillKey, anchorEl, challengeType) {
+    if (window.SG_MONITOR && AU && AU.isLoggedIn()) {
+      const cur = AU.getCurrentUser();
+      if (cur && window.SG_MONITOR.isUserFrozen(cur.email || cur.userId)) {
+        showToast('🧊 Account is under Developer review — points paused.');
+        return null;
+      }
+    }
     const res = G.addXp(amount, skillKey, anchorEl);
     if (challengeType) {
       const ch = G.progressChallenge(challengeType);
@@ -801,17 +808,13 @@
             $('resultMascotSlot').innerHTML = G.getMascotSvg('wow');
             setTimeout(() => { $('resultMascotSlot').innerHTML = G.getMascotSvg(state.mode === 'comedy' ? 'wink' : 'cool'); }, 900);
           }
-          grantXp(tm.stepXp, G.skillForScale(item.scale), li);
+          // Anti-cheat: Manual checkbox ticks give 0 XP — use Live/Photo Audited Guide for real step XP!
           if (allDone) {
-            const firstWin = !state.completedTiers[tierKey];
             state.completedTiers[tierKey] = true;
             setTimeout(() => {
               G.playSfx('congrats');
               triggerConfetti(58);
-              if (firstWin) {
-                grantXp(tm.completeXp, G.skillForScale(item.scale), $('checklistProgressBar'));
-              }
-              openCongratsModal(steps.length, tm.completeXp);
+              openCongratsModal(steps.length, 0);
             }, 340);
           } else {
             triggerConfetti(10);
@@ -2403,7 +2406,6 @@
     renderShareCard();
     $('shareModal').hidden = false;
     G.playSfx('pop');
-    grantXp(20, 'comedy', $('openShareBtn'));
   });
   $('closeShareBtn').addEventListener('click', () => { $('shareModal').hidden = true; });
   $('downloadShareBtn').addEventListener('click', () => {
@@ -2483,7 +2485,6 @@
       G.playSfx('pop');
       $('resultMascotSlot').innerHTML = G.getMascotSvg('wow');
       setTimeout(() => { $('resultMascotSlot').innerHTML = G.getMascotSvg(state.mode === 'comedy' ? 'wink' : 'cool'); }, 900);
-      grantXp(5, 'comedy', btn, 'react');
     });
   });
 
@@ -2551,7 +2552,6 @@
     G.playSfx('roast');
     state.roastIdx += 1;
     renderResult();
-    grantXp(5, 'comedy', $('roastAgainBtn'));
   });
 
   document.querySelectorAll('.tier-tab').forEach((btn) => {
@@ -3336,7 +3336,6 @@
       mktJokeIdx = (mktJokeIdx + 1) % MKT_JOKES.length;
       refreshMktComedy();
       G.playSfx('pop');
-      if (AU && AU.isLoggedIn()) grantXp(3, 'comedy', $('mktComedyNextBtn'));
     });
   }
 
@@ -4570,17 +4569,16 @@
           ? `<div class="fun-result-box"><strong style="font-size:1rem">${pickLangText(j.a)}</strong></div>`
           : `<button id="revealKadiBtn" class="btn btn-primary" type="button" style="align-self:flex-start">😂 Reveal Punchline!</button>`}
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button id="laughKadiBtn" class="btn btn-fun btn-sm" type="button">🤣 HaHa! (+5 Smile XP)</button>
+          <button id="laughKadiBtn" class="btn btn-fun btn-sm" type="button">🤣 HaHa!</button>
           <button id="nextKadiBtn" class="btn btn-secondary btn-sm" type="button">Next Joke →</button>
         </div>
       `;
       if ($('revealKadiBtn')) $('revealKadiBtn').addEventListener('click', () => { kadiRevealed = true; G.playSfx('cheer'); renderFunZone(); });
       $('laughKadiBtn').addEventListener('click', () => {
         FN.recordJokeLaugh();
-        grantXp(5, 'comedy', $('laughKadiBtn'));
         G.playSfx('cheer');
         renderFunStatsPill();
-        showToast('🤣 +5 Smile Points!');
+        showToast('🤣 Glad you laughed!');
       });
       $('nextKadiBtn').addEventListener('click', () => { kadiIdx += 1; kadiRevealed = false; G.playSfx('pop'); renderFunZone(); });
       return;
