@@ -4986,6 +4986,26 @@
       });
     });
   }
+  if ($('ciSelfieInput')) {
+    $('ciSelfieInput').addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!f || !window.SG_TREE_VERIFY) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const res = await window.SG_TREE_VERIFY.verifyOwnerSelfie(reader.result);
+        ciSelfieVerified = Boolean(res.ok);
+        if ($('ciSelfieStatus')) {
+          $('ciSelfieStatus').textContent = res.ok ? `✅ ${res.reason}` : `🚫 ${res.reason}`;
+          $('ciSelfieStatus').style.color = res.ok ? '#1E8449' : '#C0392B';
+        }
+        G.playSfx(res.ok ? 'win' : 'roast');
+        if (!res.ok) showToast(`🚫 ${res.reason}`);
+      };
+      reader.readAsDataURL(f);
+    });
+  }
+
   ['ciCameraInput', 'ciUploadInput'].forEach((id) => {
     if ($(id)) {
       $(id).addEventListener('change', (e) => {
@@ -5007,6 +5027,16 @@
       if (!TR || !ciActiveTreeId) return;
       if (!ciPendingPhoto || (state.ciPendingAudit && !state.ciPendingAudit.ok)) {
         const msg = (state.ciPendingAudit && state.ciPendingAudit.blockedReason) || '🌱 Please take a fresh real tree photo that passes 2-Pass Audit!';
+        G.playSfx('roast');
+        if ($('ciErrorMsg')) {
+          $('ciErrorMsg').textContent = msg;
+          $('ciErrorMsg').hidden = false;
+        }
+        showToast(msg);
+        return;
+      }
+      if (window.SG_TREE_VERIFY && !ciSelfieVerified) {
+        const msg = '🤳 Owner Selfie match required! Tap "Verify Owner Selfie (Required)" first.';
         G.playSfx('roast');
         if ($('ciErrorMsg')) {
           $('ciErrorMsg').textContent = msg;
