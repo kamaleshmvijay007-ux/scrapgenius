@@ -332,5 +332,45 @@
     showToast('⬇️ Full Developer JSON exported!');
   });
 
+  const PR = window.SG_PRICING;
+  function renderPricingRulesEditor() {
+    if (!PR || !$('ruleMinPrice')) return;
+    const r = PR.getRules();
+    $('ruleMinPrice').value = r.minPriceInr.toFixed(2);
+    $('ruleBuyerFee').value = r.buyerFeePct;
+    $('ruleSellerFee').value = r.sellerFeePct;
+    $('ruleBuyerPlat').value = r.buyerPlatformFeeInr.toFixed(2);
+    $('ruleSellerPlat').value = r.sellerPlatformFeeInr.toFixed(2);
+    $('ruleMaxDisc').value = r.maxAiDiscountPct;
+    $('ruleCourierBuf').value = r.courierBufferInr.toFixed(2);
+    $('ruleTaxPct').value = r.nonGreenDefaultTaxPct;
+    const ex = PR.calculateSettlement({ itemPriceInr: 1000, isGreen: true, courierSize: 'small', paymentMethod: 'upi' });
+    $('pricingPreviewText').textContent = `Ex ₹1,000 Green: Buyer ${PR.formatInr(ex.buyerTotalInr)} • Seller ${PR.formatInr(ex.sellerPayoutInr)} • Dev Profit ${PR.formatInr(ex.devProfitInr)} ✅`;
+  }
+  if ($('savePricingRulesBtn') && PR) {
+    $('savePricingRulesBtn').addEventListener('click', () => {
+      PR.saveRules({
+        minPriceInr: Number($('ruleMinPrice').value || 150),
+        buyerFeePct: Number($('ruleBuyerFee').value || 5),
+        sellerFeePct: Number($('ruleSellerFee').value || 5),
+        buyerPlatformFeeInr: Number($('ruleBuyerPlat').value || 0),
+        sellerPlatformFeeInr: Number($('ruleSellerPlat').value || 0),
+        maxAiDiscountPct: Number($('ruleMaxDisc').value || 10),
+        courierBufferInr: Number($('ruleCourierBuf').value || 0),
+        nonGreenDefaultTaxPct: Number($('ruleTaxPct').value || 12)
+      });
+      renderPricingRulesEditor();
+      showToast('💰 Pricing & Profit rules saved (exact paisa)!');
+    });
+  }
+  if ($('resetPricingRulesBtn') && PR) {
+    $('resetPricingRulesBtn').addEventListener('click', () => {
+      PR.resetRules();
+      renderPricingRulesEditor();
+      showToast('↺ Pricing rules reset to safe defaults.');
+    });
+  }
+
   if (sessionStorage.getItem(SESSION_KEY) === '1') unlock();
+  renderPricingRulesEditor();
 })();

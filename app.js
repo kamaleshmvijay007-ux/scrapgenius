@@ -3909,8 +3909,9 @@
       }
       const forSale = Boolean($('mktForSaleCheck').checked && BL && BL.canListForSale());
       const priceInr = forSale ? Number($('mktPriceInput').value || 0) : 0;
-      if (forSale && priceInr < 10) {
-        showToast('Please enter a valid selling price (₹10 or more).');
+      const minPrice = window.SG_PRICING ? window.SG_PRICING.getRules().minPriceInr : 150;
+      if (forSale && priceInr < minPrice) {
+        showToast(`Minimum selling price is ₹${minPrice.toFixed(2)}!`);
         return;
       }
       const user = AU ? AU.getCurrentUser() : null;
