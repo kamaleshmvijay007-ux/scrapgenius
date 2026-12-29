@@ -160,6 +160,20 @@
             </table>
           </div>
         </div>
+        <div class="section-card">
+          <div class="section-head">
+            <div>
+              <h2>🛡️ AI Payment Guardian &amp; Auto-Recovery Log</h2>
+              <p>Idempotency double-charge shield • Exact-paisa checksum • Safe retry → SAFE_HOLD • Hash-chained audit log.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button id="pgVerifyBtn" class="btn btn-sm" type="button">✅ Verify Chain</button>
+              <button id="pgSimErrorBtn" class="btn btn-danger btn-sm" type="button">🧪 Test Error Recovery</button>
+            </div>
+          </div>
+          <div id="pgKpiGrid" class="kpi-grid"></div>
+          <div id="pgAuditList"></div>
+        </div>
       </section>
 
       <!-- TAB 4: SCORE PROGRESS & CHARTS -->
@@ -214,8 +228,9 @@
   </div>
 
   <div id="devToast" class="dev-toast" hidden></div>
-  <script src="./ai-monitor.js?v=32"></script>
-  <script src="./pricing-engine.js?v=32"></script>
-  <script src="./developer.js?v=32"></script>
+  <script src="./ai-monitor.js?v=33"></script>
+  <script src="./pricing-engine.js?v=33"></script>
+  <script src="./payment-guardian.js?v=33"></script>
+  <script src="./developer.js?v=33"></script>
 </body>
 </html>

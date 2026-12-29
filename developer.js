@@ -371,6 +371,50 @@
     });
   }
 
+  const PG = window.SG_PAY_GUARD;
+  function renderPayGuardian() {
+    if (!PG || !$('pgKpiGrid')) return;
+    const st = PG.getStats();
+    $('pgKpiGrid').innerHTML = `
+      <div class="kpi-card"><span>Guarded OK</span><strong>${st.guardedOk}</strong></div>
+      <div class="kpi-card red"><span>Tamper / Dup Blocked</span><strong>${st.blockedTamper}</strong></div>
+      <div class="kpi-card amber"><span>Auto-Retried</span><strong>${st.autoRetried}</strong></div>
+      <div class="kpi-card blue"><span>SAFE_HOLD Queue</span><strong>${st.safeHold}</strong></div>
+      <div class="kpi-card ${st.integrity.ok ? '' : 'red'}"><span>Log Integrity</span><strong>${st.integrity.ok ? 'VERIFIED ✅' : 'BROKEN ❌'}</strong></div>
+    `;
+    const logs = PG.loadAudit();
+    $('pgAuditList').innerHTML = logs.length
+      ? logs.slice(0, 40).map((e) => `
+          <div class="audit-row">
+            <div class="audit-row-top">
+              <div><span class="audit-cat ${e.type.includes('BLOCK') || e.type === 'SAFE_HOLD' ? 'SECURITY' : 'ECO'}">${esc(e.type)}</span> <strong>${esc(e.orderId || '')}</strong></div>
+              <span style="color:var(--muted);font-size:0.72rem">#${esc(e.hash.slice(0, 8))} • ${esc(e.ts ? new Date(e.ts).toLocaleString() : '')}</span>
+            </div>
+            <div style="color:var(--muted);margin-top:4px">${esc(e.message)}</div>
+          </div>
+        `).join('')
+      : '<div class="empty-msg">No guarded payment events yet. Tap "Test Error Recovery" to see AI auto-retry → SAFE_HOLD live!</div>';
+  }
+  if ($('pgVerifyBtn') && PG) {
+    $('pgVerifyBtn').addEventListener('click', () => {
+      const v = PG.verifyIntegrity();
+      showToast(v.ok ? `✅ Payment log chain verified (${v.count} events intact)!` : `❌ Integrity break at ${v.brokenAt}!`);
+      renderPayGuardian();
+    });
+  }
+  if ($('pgSimErrorBtn') && PG) {
+    $('pgSimErrorBtn').addEventListener('click', () => {
+      const k = 'PAY-DEMO-' + new Date().toISOString().slice(11, 19).replace(/:/g, '');
+      PG.handlePaymentError(k, 'Simulated bank timeout');
+      PG.handlePaymentError(k, 'Simulated bank timeout');
+      const final = PG.handlePaymentError(k, 'Simulated bank timeout');
+      showToast(`🧪 AI Recovery ran: 2 safe retries → ${final.action}!`);
+      renderPayGuardian();
+      renderPaceAndLogs();
+    });
+  }
+
   if (sessionStorage.getItem(SESSION_KEY) === '1') unlock();
   renderPricingRulesEditor();
+  renderPayGuardian();
 })();
