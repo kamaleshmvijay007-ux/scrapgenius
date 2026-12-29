@@ -7,6 +7,7 @@ window.SG_CART = (function () {
   let courierSize = 'small';
   let payMethod = 'upi';
   let isGreenItem = true;
+  let lastReceipt = null;
 
   function safeParse(raw, fallback) {
     try { return raw ? JSON.parse(raw) : fallback; } catch (_) { return fallback; }
@@ -308,10 +309,16 @@ window.SG_CART = (function () {
     }
     const finalId = serverOrderId || rec.order.id;
     if (PG) PG.markEscrowHeld(idempKey, finalId, PR.formatInr(settlement.buyerTotalInr));
+    lastReceipt = {
+      id: finalId,
+      amount: PR.formatInr(settlement.buyerTotalInr),
+      method: payMethod.toUpperCase(),
+      syncLabel: serverSynced ? 'Live Server Synced ✅' : 'Local Escrow Saved'
+    };
     saveCart([]);
     renderModalBody();
     if (payBtn) payBtn.textContent = '🔒 Pay Securely';
-    toast(`✅ Paid ${PR.formatInr(settlement.buyerTotalInr)} (${payMethod.toUpperCase()}) • ${serverSynced ? 'Live Server Synced ✅' : 'Local Escrow Saved'} • ID: ${finalId}`);
+    toast(`✅ Paid ${lastReceipt.amount} (${lastReceipt.method}) • ID: ${finalId}`);
   }
 
   function openModal() {
