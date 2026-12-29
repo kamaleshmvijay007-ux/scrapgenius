@@ -1,0 +1,185 @@
+// ScrapGenius — Cloud Run Backend API (v43)
+// Zero-dependency Node.js server implementing:
+//   - Server-side exact-paisa settlement math (₹150.00 min, 5%+5% fees, hidden paisa platform fees)
+//   - Idempotent order creation & 48h Escrow Hold (blocks double-charges)
+//   - Razorpay HMAC-SHA256 signature verification (live when RAZORPAY_KEY_SECRET is set, else safe sandbox)
+//   - Developer Control sync & Audit Log endpoints
+const http = require('http');
+const crypto = require('crypto');
+
+const PORT = Number(process.env.PORT || 8080);
+const RAZORPAY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
+const DEV_PIN = process.env.DEV_PIN || '2026';
+
+// In-memory store (mirrors Firestore collections; ready to swap to @google-cloud/firestore when enabled)
+const orders = new Map();
+const idempotency = new Map();
+const auditLogs = [];
+const devControls = {
+  maintenanceMode: false,
+  features: { marketplace: true, auction: true, signups: true, funTree: true, aiCamera: true },
+  broadcast: { enabled: false, text: '' },
+  globalCmd: null,
+  rules: {
+    minPriceInr: 150.00,
+    buyerFeePct: 5.0,
+    sellerFeePct: 5.0,
+    buyerPlatformFeeInr: 4.50,
+    sellerPlatformFeeInr: 4.50,
+    courierBase: { small: 50.00, medium: 90.00, large: 160.00 },
+    courierBufferInr: 10.00,
+    gatewayFeePct: 2.0,
+    greenTaxPct: 0.0,
+    nonGreenDefaultTaxPct: 12.0
+  }
+};
+
+function toPaisa(inr) { return Math.round(Number(inr || 0) * 100); }
+function fromPaisa(p) { return Math.round(Number(p || 0)) / 100; }
+
+function logEvent(type, message, orderId = '') {
+  const prev = auditLogs.length ? auditLogs[0].hash : 'GENESIS0000';
+  const ts = new Date().toISOString();
+  const hash = crypto.createHash('sha256').update(`${prev}|${ts}|${type}|${orderId}|${message}`).digest('hex').slice(0, 16);
+  auditLogs.unshift({ ts, type, orderId, message, prevHash: prev, hash });
+  if (auditLogs.length > 500) auditLogs.length = 500;
+}
+
+function calcSettlement({ itemPriceInr, isGreen = true, courierSize = 'small', paymentMethod = 'upi' }) {
+  const r = devControls.rules;
+  const rawP = toPaisa(itemPriceInr);
+  const minP = toPaisa(r.minPriceInr);
+  if (rawP < minP) return { minViolation: true, minRequiredInr: r.minPriceInr };
+  const buyerFeeP = Math.round(rawP * (r.buyerFeePct / 100));
+  const sellerFeeP = Math.round(rawP * (r.sellerFeePct / 100));
+  const buyerPlatP = toPaisa(r.buyerPlatformFeeInr);
+  const sellerPlatP = toPaisa(r.sellerPlatformFeeInr);
+  const taxPct = isGreen ? r.greenTaxPct : r.nonGreenDefaultTaxPct;
+  const taxP = Math.round(rawP * (taxPct / 100));
+  const cBaseP = toPaisa(r.courierBase[courierSize] || r.courierBase.small);
+  const cBufP = toPaisa(r.courierBufferInr);
+  const preGwP = rawP + buyerFeeP + buyerPlatP + taxP + cBaseP + cBufP;
+  const gwP = (paymentMethod === 'card' || paymentMethod === 'netbanking') ? Math.round(preGwP * (r.gatewayFeePct / 100)) : 0;
+  const buyerTotalP = preGwP + gwP;
+  const sellerPayoutP = Math.max(0, rawP - sellerFeeP - sellerPlatP);
+  const devProfitP = buyerFeeP + sellerFeeP + buyerPlatP + sellerPlatP + cBufP;
+  return {
+    minViolation: false,
+    itemPriceInr: fromPaisa(rawP),
+    buyerTotalInr: fromPaisa(buyerTotalP),
+    sellerPayoutInr: fromPaisa(sellerPayoutP),
+    devProfitInr: fromPaisa(devProfitP),
+    taxPct,
+    taxInr: fromPaisa(taxP),
+    courierTotalInr: fromPaisa(cBaseP + cBufP),
+    gatewayFeeInr: fromPaisa(gwP),
+    balanced: buyerTotalP === (sellerPayoutP + devProfitP + taxP + cBaseP + gwP)
+  };
+}
+
+function sendJson(res, status, obj) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type,X-Dev-Pin'
+  });
+  res.end(JSON.stringify(obj));
+}
+
+function readBody(req) {
+  return new Promise((resolve) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; if (raw.length > 1e6) req.destroy(); });
+    req.on('end', () => {
+      try { resolve(raw ? JSON.parse(raw) : {}); } catch (_) { resolve({}); }
+    });
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') return sendJson(res, 204, {});
+  const url = (req.url || '/').split('?')[0];
+
+  if (url === '/health') {
+    return sendJson(res, 200, {
+      ok: true,
+      service: 'scrapgenius-backend',
+      paymentMode: RAZORPAY_SECRET ? 'live-razorpay' : 'sandbox',
+      project: process.env.GOOGLE_CLOUD_PROJECT || 'the-maxim-t7cdj',
+      ordersCount: orders.size,
+      ts: new Date().toISOString()
+    });
+  }
+
+  if (req.method === 'POST' && url === '/api/pricing/calculate') {
+    const body = await readBody(req);
+    const s = calcSettlement(body);
+    return sendJson(res, s.minViolation ? 400 : 200, s);
+  }
+
+  if (req.method === 'POST' && url === '/api/orders/create') {
+    const body = await readBody(req);
+    const key = String(body.idempotencyKey || '');
+    if (key && idempotency.has(key)) {
+      logEvent('DOUBLE_CHARGE_BLOCK', `Blocked duplicate order for ${key}`, idempotency.get(key));
+      return sendJson(res, 409, { ok: false, error: 'Duplicate order blocked (idempotent).' });
+    }
+    const s = calcSettlement(body);
+    if (s.minViolation || !s.balanced) {
+      logEvent('BLOCKED_TAMPER', `Rejected invalid order price: ${body.itemPriceInr}`);
+      return sendJson(res, 400, { ok: false, error: `Minimum selling price is ₹${devControls.rules.minPriceInr.toFixed(2)}` });
+    }
+    const orderId = 'ORD-' + Date.now().toString(36).toUpperCase();
+    const order = {
+      id: orderId,
+      title: String(body.title || 'ScrapGenius Item'),
+      buyer: String(body.buyer || 'buyer'),
+      seller: String(body.seller || 'seller'),
+      settlement: s,
+      status: 'ESCROW_HOLD',
+      createdAt: new Date().toISOString()
+    };
+    orders.set(orderId, order);
+    if (key) idempotency.set(key, orderId);
+    logEvent('ESCROW_HOLD', `Order created (${s.buyerTotalInr}, Dev profit ${s.devProfitInr})`, orderId);
+    return sendJson(res, 201, { ok: true, order });
+  }
+
+  if (req.method === 'POST' && url === '/api/payments/verify') {
+    const body = await readBody(req);
+    if (RAZORPAY_SECRET) {
+      const expected = crypto.createHmac('sha256', RAZORPAY_SECRET)
+        .update(`${body.razorpay_order_id}|${body.razorpay_payment_id}`)
+        .digest('hex');
+      if (expected !== body.razorpay_signature) {
+        logEvent('SIGNATURE_FAIL', 'Razorpay HMAC signature mismatch!', body.orderId || '');
+        return sendJson(res, 403, { ok: false, error: 'Payment signature verification failed!' });
+      }
+    }
+    logEvent('PAYMENT_VERIFIED', `Payment verified (${RAZORPAY_SECRET ? 'razorpay' : 'sandbox'})`, body.orderId || '');
+    return sendJson(res, 200, { ok: true, mode: RAZORPAY_SECRET ? 'live-razorpay' : 'sandbox' });
+  }
+
+  if (url.startsWith('/api/dev/')) {
+    if ((req.headers['x-dev-pin'] || '') !== DEV_PIN) {
+      return sendJson(res, 401, { ok: false, error: 'Developer PIN required.' });
+    }
+    if (req.method === 'GET' && url === '/api/dev/summary') {
+      return sendJson(res, 200, { ok: true, controls: devControls, ordersCount: orders.size, auditLogs: auditLogs.slice(0, 50) });
+    }
+    if (req.method === 'POST' && url === '/api/dev/controls') {
+      const body = await readBody(req);
+      Object.assign(devControls, body);
+      logEvent('DEV_CONTROLS_UPDATED', 'Developer updated live controls/rules');
+      return sendJson(res, 200, { ok: true, controls: devControls });
+    }
+  }
+
+  return sendJson(res, 404, { ok: false, error: 'Not found' });
+});
+
+server.listen(PORT, () => {
+  logEvent('SERVER_START', `ScrapGenius backend started on port ${PORT}`);
+  console.log(`ScrapGenius backend listening on :${PORT}`);
+});

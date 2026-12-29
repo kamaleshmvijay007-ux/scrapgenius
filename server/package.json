@@ -1,0 +1,10 @@
+{
+  "name": "scrapgenius-backend",
+  "version": "1.0.0",
+  "description": "ScrapGenius Cloud Run backend API for exact-paisa pricing, escrow orders, Razorpay signature verification, and Developer Control sync",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {}
+}
