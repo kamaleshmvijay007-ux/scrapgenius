@@ -119,8 +119,59 @@ window.SG_DEV_CTRL = (function () {
     bar.hidden = false;
   }
 
+  const APPLIED_CMD_KEY = 'scrapgenius_last_dev_cmd_v1';
+
+  function issueGlobalCommand(type, delta = 0, note = '') {
+    const curr = getControls();
+    const cmd = {
+      id: 'GCMD-' + Date.now().toString(36).toUpperCase(),
+      type, // 'RESET_ALL' | 'LEVEL_DELTA'
+      delta: Number(delta || 0),
+      note: note || type,
+      at: new Date().toISOString()
+    };
+    curr.globalCmd = cmd;
+    try { localStorage.setItem(CTRL_KEY, JSON.stringify(curr)); } catch (_) {}
+    logAction('GLOBAL_CMD_' + type, `Applied to ALL customers: ${note || type} (delta: ${cmd.delta})`);
+    return cmd;
+  }
+
+  function applyGlobalCommandIfPending() {
+    if (typeof localStorage === 'undefined') return null;
+    const ctrl = getControls();
+    const cmd = ctrl.globalCmd;
+    if (!cmd || !cmd.id) return null;
+    if (localStorage.getItem(APPLIED_CMD_KEY) === cmd.id) return null;
+
+    if (cmd.type === 'RESET_ALL') {
+      const keepKeys = new Set([CTRL_KEY, LOG_KEY, APPLIED_CMD_KEY]);
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('scrapgenius_') && !keepKeys.has(k)) toRemove.push(k);
+      }
+      toRemove.forEach((k) => localStorage.removeItem(k));
+    } else if (cmd.type === 'LEVEL_DELTA') {
+      const game = safeParse(localStorage.getItem('scrapgenius_game_v2'), null);
+      if (game && typeof game === 'object') {
+        const currXp = Number(game.xp || 0);
+        const currLv = Math.min(25, Math.max(1, Math.floor(Math.sqrt(currXp / 40)) + 1));
+        const targetLv = Math.max(1, Math.min(25, currLv + Number(cmd.delta || 0)));
+        const targetXp = targetLv <= 1 ? 0 : Math.pow(targetLv - 1, 2) * 40;
+        game.xp = targetXp;
+        game.score = Math.min(Number(game.score || 0), targetXp * 2);
+        try { localStorage.setItem('scrapgenius_game_v2', JSON.stringify(game)); } catch (_) {}
+      }
+    }
+    try { localStorage.setItem(APPLIED_CMD_KEY, cmd.id); } catch (_) {}
+    return cmd;
+  }
+
   if (typeof document !== 'undefined') {
-    document.addEventListener('DOMContentLoaded', renderUserBroadcast);
+    document.addEventListener('DOMContentLoaded', () => {
+      applyGlobalCommandIfPending();
+      renderUserBroadcast();
+    });
   }
 
   return {
@@ -128,6 +179,8 @@ window.SG_DEV_CTRL = (function () {
     getControls,
     saveControls,
     setFeature,
+    issueGlobalCommand,
+    applyGlobalCommandIfPending,
     logAction,
     getActionLog,
     exportBackupSnapshot,

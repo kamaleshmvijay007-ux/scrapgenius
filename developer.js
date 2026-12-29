@@ -502,6 +502,37 @@
     });
   }
 
+  if ($('dcGlobalDec1Btn') && DC) {
+    $('dcGlobalDec1Btn').addEventListener('click', () => {
+      if (!confirm('Decrease ALL customers by 1 Level?')) return;
+      DC.issueGlobalCommand('LEVEL_DELTA', -1, 'Global -1 Level decrease');
+      DC.applyGlobalCommandIfPending();
+      renderAll();
+      renderControlCenter();
+      showToast('⬇️ Global -1 Level queued for all customers!');
+    });
+  }
+  if ($('dcGlobalDec5Btn') && DC) {
+    $('dcGlobalDec5Btn').addEventListener('click', () => {
+      if (!confirm('Decrease ALL customers by 5 Levels?')) return;
+      DC.issueGlobalCommand('LEVEL_DELTA', -5, 'Global -5 Levels decrease');
+      DC.applyGlobalCommandIfPending();
+      renderAll();
+      renderControlCenter();
+      showToast('⏬ Global -5 Levels queued for all customers!');
+    });
+  }
+  if ($('dcGlobalResetAllBtn') && DC) {
+    $('dcGlobalResetAllBtn').addEventListener('click', () => {
+      if (!confirm('Reset ALL customers back to Day 1 / Lv.1?')) return;
+      DC.issueGlobalCommand('RESET_ALL', 0, 'Global Reset to Day 1 / Lv.1');
+      DC.applyGlobalCommandIfPending();
+      renderAll();
+      renderControlCenter();
+      showToast('♻️ Global Reset issued for ALL customers!');
+    });
+  }
+
   if (sessionStorage.getItem(SESSION_KEY) === '1') unlock();
   renderPricingRulesEditor();
   renderPayGuardian();
