@@ -63,7 +63,7 @@ window.SG_AI = (function () {
       const timer = setTimeout(() => {
         s.remove();
         reject(new Error('CDN timeout'));
-      }, 12000);
+      }, 25000);
       s.onload = () => {
         clearTimeout(timer);
         s.dataset.loaded = '1';
@@ -101,7 +101,11 @@ window.SG_AI = (function () {
         );
         jobs.push(
           loadScript(CDN.mobilenet)
-            .then(() => window.mobilenet ? window.mobilenet.load({ version: 2, alpha: 1.0 }) : null)
+            .then(async () => {
+              if (!window.mobilenet) return null;
+              try { return await window.mobilenet.load({ version: 2, alpha: 0.75 }); }
+              catch (_) { return await window.mobilenet.load({ version: 2, alpha: 0.5 }); }
+            })
             .then((m) => { state.mobileModel = m; })
             .catch(() => {})
         );
