@@ -5320,3 +5320,118 @@ html, body {
 .photo-audit-banner strong {
   font-size: 0.8rem;
 }
+
+/* v57: Mobile 390px Horizontal Overflow Fixes (Login Showcase, Top Header, Live Feed Cards) */
+@media (max-width: 640px) {
+  html,
+  body,
+  .app-shell,
+  .main-content,
+  .view,
+  #loginGateScreen {
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
+    box-sizing: border-box;
+  }
+
+  /* 1. Login Showcase Card & Forms */
+  #loginGateScreen *,
+  .gate-grid,
+  .gate-showcase,
+  .gate-auth-card,
+  .gate-showcase article,
+  .gate-visitor-btn {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .gate-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    padding: 10px !important;
+    gap: 12px !important;
+  }
+  .gate-showcase-foot,
+  .gate-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  .gate-visitor-btn {
+    width: 100% !important;
+    white-space: normal !important;
+    text-align: center !important;
+  }
+
+  /* 2. Global Top Header wrapping so Plans, User & Theme never clip right */
+  .topbar {
+    width: 100% !important;
+    max-width: 100vw !important;
+    overflow: hidden !important;
+  }
+  .topbar-inner {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    padding: 8px 10px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .topbar-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 5px !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .plans-nav-chip,
+  .auth-nav-btn,
+  .net-pill {
+    padding: 4px 8px !important;
+    font-size: 0.72rem !important;
+    max-width: 100% !important;
+  }
+
+  /* 3. Live Feed Cards & Filter Rows */
+  .social-feed-list,
+  .post-card,
+  .post-card article,
+  .post-head,
+  .post-foot,
+  .post-actions {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .post-card {
+    overflow: hidden !important;
+    padding: 12px !important;
+  }
+  .post-head {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  .feed-filters,
+  .filter-pills,
+  .scale-filter-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    max-width: 100% !important;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+  .feed-filters > *,
+  .filter-pills > *,
+  .scale-filter-row > * {
+    flex-shrink: 0 !important;
+  }
+}
