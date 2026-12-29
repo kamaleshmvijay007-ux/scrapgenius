@@ -135,9 +135,16 @@
         <td><strong>${snap.acctScore}/100</strong></td>
         <td><span class="prop-tag">${frozen ? 'FROZEN' : 'ACTIVE'}</span></td>
         <td>
-          <button class="btn ${frozen ? 'btn-primary' : 'btn-danger'} btn-sm" data-toggle-freeze="${esc(key)}" type="button">
-            ${frozen ? 'Unfreeze' : 'Freeze'}
-          </button>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+            <button class="btn ${frozen ? 'btn-primary' : 'btn-danger'} btn-sm" data-toggle-freeze="${esc(key)}" type="button">${frozen ? 'Unfreeze' : 'Freeze'}</button>
+            <button class="btn btn-sm" data-user-dec="${esc(key)}" type="button" title="Decrease 1 level">-1 Lv</button>
+            <button class="btn btn-danger btn-sm" data-user-reset="${esc(key)}" type="button" title="Reset this user to Lv.1">Reset</button>
+            <select class="dev-input" data-user-plan="${esc(key)}" style="width:auto;margin:0;padding:4px 6px;font-size:0.74rem">
+              <option value="free" ${(u.plan || snap.activePlan) === 'free' ? 'selected' : ''}>Free</option>
+              <option value="pro" ${(u.plan || snap.activePlan) === 'pro' ? 'selected' : ''}>Pro</option>
+              <option value="master" ${(u.plan || snap.activePlan) === 'master' ? 'selected' : ''}>Master</option>
+            </select>
+          </div>
         </td>
       </tr>`;
     }).join('');
@@ -147,8 +154,44 @@
         const key = btn.dataset.toggleFreeze;
         const next = !MON.isUserFrozen(key);
         MON.setUserFrozen(key, next, next ? 'Frozen by Developer' : '');
-        showToast(next ? '🧊 Account placed on Developer hold.' : '✅ Account restored.');
+        if (window.SG_DEV_CTRL) window.SG_DEV_CTRL.logAction(next ? 'USER_FREEZE' : 'USER_UNFREEZE', `${key}`);
+        showToast(next ? `🧊 ${key} placed on Developer hold.` : `✅ ${key} restored.`);
         renderAll();
+        if (typeof renderControlCenter === 'function') renderControlCenter();
+      });
+    });
+    $('usersTableBody').querySelectorAll('[data-user-dec]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.userDec;
+        if (!window.SG_DEV_CTRL) return;
+        window.SG_DEV_CTRL.issueUserCommand(key, 'LEVEL_DELTA', -1, 'Individual -1 Level decrease');
+        window.SG_DEV_CTRL.applyGlobalCommandIfPending();
+        showToast(`⬇️ -1 Level applied for ${key}!`);
+        renderAll();
+        if (typeof renderControlCenter === 'function') renderControlCenter();
+      });
+    });
+    $('usersTableBody').querySelectorAll('[data-user-reset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.userReset;
+        if (!confirm(`Reset ${key} back to Lv.1 / 0 XP?`)) return;
+        if (!window.SG_DEV_CTRL) return;
+        window.SG_DEV_CTRL.issueUserCommand(key, 'RESET_USER', 0, 'Individual reset to Lv.1');
+        window.SG_DEV_CTRL.applyGlobalCommandIfPending();
+        showToast(`♻️ ${key} reset to Lv.1!`);
+        renderAll();
+        if (typeof renderControlCenter === 'function') renderControlCenter();
+      });
+    });
+    $('usersTableBody').querySelectorAll('[data-user-plan]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const key = sel.dataset.userPlan;
+        if (!window.SG_DEV_CTRL) return;
+        window.SG_DEV_CTRL.issueUserCommand(key, 'SET_PLAN', sel.value, `Plan switched to ${sel.value.toUpperCase()}`);
+        window.SG_DEV_CTRL.applyGlobalCommandIfPending();
+        showToast(`💎 ${key} switched to ${sel.value.toUpperCase()}!`);
+        renderAll();
+        if (typeof renderControlCenter === 'function') renderControlCenter();
       });
     });
   }

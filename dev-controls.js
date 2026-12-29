@@ -136,15 +136,29 @@ window.SG_DEV_CTRL = (function () {
     return cmd;
   }
 
-  function applyGlobalCommandIfPending() {
-    if (typeof localStorage === 'undefined') return null;
-    const ctrl = getControls();
-    const cmd = ctrl.globalCmd;
-    if (!cmd || !cmd.id) return null;
-    if (localStorage.getItem(APPLIED_CMD_KEY) === cmd.id) return null;
+  const USER_CMD_KEY = 'scrapgenius_user_cmds_v1';
 
-    if (cmd.type === 'RESET_ALL') {
-      const keepKeys = new Set([CTRL_KEY, LOG_KEY, APPLIED_CMD_KEY]);
+  function issueUserCommand(userKey, type, value = 0, note = '') {
+    const key = String(userKey || '').trim().toLowerCase();
+    if (!key) return null;
+    const map = safeParse(localStorage.getItem(USER_CMD_KEY), {});
+    const cmd = {
+      id: 'UCMD-' + Date.now().toString(36).toUpperCase(),
+      userKey: key,
+      type, // 'RESET_USER' | 'LEVEL_DELTA' | 'SET_PLAN'
+      value,
+      note: note || type,
+      at: new Date().toISOString()
+    };
+    map[key] = cmd;
+    try { localStorage.setItem(USER_CMD_KEY, JSON.stringify(map)); } catch (_) {}
+    logAction('USER_CMD_' + type, `Target ${key}: ${note || type} (${value})`);
+    return cmd;
+  }
+
+  function applyCommandPayload(cmd) {
+    if (cmd.type === 'RESET_ALL' || cmd.type === 'RESET_USER') {
+      const keepKeys = new Set([CTRL_KEY, LOG_KEY, APPLIED_CMD_KEY, USER_CMD_KEY]);
       const toRemove = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
@@ -156,15 +170,38 @@ window.SG_DEV_CTRL = (function () {
       if (game && typeof game === 'object') {
         const currXp = Number(game.xp || 0);
         const currLv = Math.min(25, Math.max(1, Math.floor(Math.sqrt(currXp / 40)) + 1));
-        const targetLv = Math.max(1, Math.min(25, currLv + Number(cmd.delta || 0)));
+        const targetLv = Math.max(1, Math.min(25, currLv + Number(cmd.delta !== undefined ? cmd.delta : cmd.value || 0)));
         const targetXp = targetLv <= 1 ? 0 : Math.pow(targetLv - 1, 2) * 40;
         game.xp = targetXp;
         game.score = Math.min(Number(game.score || 0), targetXp * 2);
         try { localStorage.setItem('scrapgenius_game_v2', JSON.stringify(game)); } catch (_) {}
       }
+    } else if (cmd.type === 'SET_PLAN') {
+      const billing = safeParse(localStorage.getItem('scrapgenius_billing_v1'), { plan: 'free', history: [] });
+      billing.plan = String(cmd.value || 'free').toLowerCase();
+      try { localStorage.setItem('scrapgenius_billing_v1', JSON.stringify(billing)); } catch (_) {}
     }
-    try { localStorage.setItem(APPLIED_CMD_KEY, cmd.id); } catch (_) {}
-    return cmd;
+  }
+
+  function applyGlobalCommandIfPending() {
+    if (typeof localStorage === 'undefined') return null;
+    const ctrl = getControls();
+    const cmd = ctrl.globalCmd;
+    if (cmd && cmd.id && localStorage.getItem(APPLIED_CMD_KEY) !== cmd.id) {
+      applyCommandPayload(cmd);
+      try { localStorage.setItem(APPLIED_CMD_KEY, cmd.id); } catch (_) {}
+    }
+    // Check per-user command for currently signed-in user
+    const auth = safeParse(localStorage.getItem('scrapgenius_auth_v1'), {});
+    const activeKey = String(auth.currentEmail || 'local').trim().toLowerCase();
+    const userCmds = safeParse(localStorage.getItem(USER_CMD_KEY), {});
+    const uCmd = userCmds[activeKey];
+    if (uCmd && uCmd.id && localStorage.getItem(APPLIED_CMD_KEY + '_' + activeKey) !== uCmd.id) {
+      applyCommandPayload(uCmd);
+      try { localStorage.setItem(APPLIED_CMD_KEY + '_' + activeKey, uCmd.id); } catch (_) {}
+      return uCmd;
+    }
+    return cmd || null;
   }
 
   if (typeof document !== 'undefined') {
@@ -180,6 +217,7 @@ window.SG_DEV_CTRL = (function () {
     saveControls,
     setFeature,
     issueGlobalCommand,
+    issueUserCommand,
     applyGlobalCommandIfPending,
     logAction,
     getActionLog,
