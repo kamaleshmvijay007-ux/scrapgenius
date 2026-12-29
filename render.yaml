@@ -6,7 +6,7 @@ services:
     runtime: node
     plan: free
     rootDir: server
-    buildCommand: ""
+    buildCommand: node -v
     startCommand: node index.js
     healthCheckPath: /health
     envVars:
