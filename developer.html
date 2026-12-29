@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0c1411" />
+  <title>ScrapGenius — Developer Console & AI Monitor</title>
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./developer.css?v=26" />
+</head>
+<body>
+  <!-- Developer Login Gate -->
+  <div id="devGate" class="dev-gate">
+    <div class="dev-gate-card">
+      <div class="dev-logo">🛠️</div>
+      <h1>ScrapGenius Developer App</h1>
+      <p>Private console for AI Monitor, User DB, Payments, Eco Accountability, Score Charts & Audit Reports.</p>
+      <form id="devLoginForm">
+        <input id="devPinInput" class="dev-input" type="password" inputmode="numeric" maxlength="12" placeholder="Enter Developer PIN" autocomplete="off" required />
+        <p id="devGateErr" class="dev-err" hidden>Incorrect PIN. Please try again.</p>
+        <button class="btn btn-primary btn-block" type="submit">🔓 Unlock Developer Console</button>
+      </form>
+      <p class="dev-hint">Demo Preview PIN: <strong>2026</strong> • In live online launch, move this behind server admin login.</p>
+      <div style="margin-top:14px">
+        <a href="./index.html" class="btn btn-sm">← Back to User App</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Developer App Shell -->
+  <div id="devShell" hidden>
+    <header class="dev-topbar">
+      <div class="dev-brand">
+        <span style="font-size:1.5rem">🛠️</span>
+        <div>
+          <strong>ScrapGenius Developer Console</strong>
+          <span>AI Monitor • Permission-First Governance • Private View</span>
+        </div>
+      </div>
+      <div class="dev-top-actions">
+        <button id="devScanBtn" class="btn btn-primary btn-sm" type="button">🤖 Run AI Monitor Scan</button>
+        <a href="./index.html" class="btn btn-sm">📱 User App</a>
+        <button id="devLockBtn" class="btn btn-danger btn-sm" type="button">🔒 Lock</button>
+      </div>
+    </header>
+
+    <nav class="dev-tabs" role="tablist" aria-label="Developer sections">
+      <button class="dev-tab active" data-tab="monitor" type="button">🤖 AI Monitor <span id="pendingTabBadge" class="badge-pill" hidden>0</span></button>
+      <button class="dev-tab" data-tab="users" type="button">👥 Users DB</button>
+      <button class="dev-tab" data-tab="payments" type="button">💳 Payments</button>
+      <button class="dev-tab" data-tab="charts" type="button">📈 Score Charts</button>
+      <button class="dev-tab" data-tab="audit" type="button">🛡️ Audit Reports</button>
+    </nav>
+
+    <main class="dev-main">
+      <!-- KPI Overview -->
+      <section class="kpi-grid" id="devKpiGrid"></section>
+
+      <!-- TAB 1: AI MONITOR (Permission-First Approval Queue) -->
+      <section id="panel-monitor" class="dev-panel active">
+        <div class="section-card">
+          <div class="section-head">
+            <div>
+              <h2>🤖 AI Monitor — Developer Permission Queue</h2>
+              <p>AI monitors users, payments, scores & security continuously, and <strong>never acts without your permission</strong>.</p>
+            </div>
+            <span id="lastScanLabel" style="font-size:0.76rem;color:var(--muted)">Not scanned yet</span>
+          </div>
+          <div id="proposalList" class="proposal-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: USERS DATABASE & ECO ACCOUNTABILITY -->
+      <section id="panel-users" class="dev-panel">
+        <div class="section-card">
+          <div class="section-head">
+            <div>
+              <h2>👥 User Database & Eco Accountability</h2>
+              <p>Developer-only view: Eco Accountability score, plan status, and manual account hold controls.</p>
+            </div>
+            <input id="userSearchInput" class="dev-input" style="max-width:240px;margin:0" type="search" placeholder="Search name, email, ID..." />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>User ID</th>
+                  <th>Plan</th>
+                  <th>Level / Score</th>
+                  <th>Eco Score</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PAYMENTS & SUBSCRIPTIONS -->
+      <section id="panel-payments" class="dev-panel">
+        <div class="section-card">
+          <div class="section-head">
+            <div>
+              <h2>💳 Payments, Plans & Marketplace Revenue</h2>
+              <p>Subscription tiers (Free Lv.1–5, Pro Lv.6–12, Master Lv.13–25), eco discounts & orders.</p>
+            </div>
+          </div>
+          <div id="paymentsSummaryGrid" class="kpi-grid"></div>
+          <h3 style="margin:12px 0 8px;font-size:0.92rem">Recent Marketplace Orders</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Buyer</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="ordersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SCORE PROGRESS & CHARTS -->
+      <section id="panel-charts" class="dev-panel">
+        <div class="section-card">
+          <div class="section-head">
+            <div>
+              <h2>📈 Score Progress & Activity Monitoring Charts</h2>
+              <p>Live visual tracking of score growth, skill tracks, and eco activity across ScrapGenius.</p>
+            </div>
+          </div>
+          <div class="chart-grid">
+            <div class="chart-box">
+              <h3>Score Progress Trend</h3>
+              <div id="scoreTrendChart"></div>
+            </div>
+            <div class="chart-box">
+              <h3>Skill Track Levels (5 Tracks)</h3>
+              <div id="skillsChart"></div>
+            </div>
+            <div class="chart-box">
+              <h3>Eco Activity Breakdown</h3>
+              <div id="activityChart"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: AUDIT REPORTS & SECURITY LOG -->
+      <section id="panel-audit" class="dev-panel">
+        <div class="section-card">
+          <div class="section-head">
+            <div>
+              <h2>🛡️ Account, Eco Accountability & Security Audit Reports</h2>
+              <p>Moved out of user view — strictly for Developer auditing & verification.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button id="devExportCsvBtn" class="btn btn-sm" type="button">⬇️ Export CSV</button>
+              <button id="devExportJsonBtn" class="btn btn-sm" type="button">⬇️ Export JSON</button>
+            </div>
+          </div>
+          <div id="devAuditFilters" class="audit-filters">
+            <button class="filter-btn active" data-cat="ALL" type="button">All</button>
+            <button class="filter-btn" data-cat="AUTH" type="button">Auth</button>
+            <button class="filter-btn" data-cat="ECO" type="button">Eco Actions</button>
+            <button class="filter-btn" data-cat="SECURITY" type="button">Security</button>
+          </div>
+          <div id="devAuditList"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="devToast" class="dev-toast" hidden></div>
+  <script src="./ai-monitor.js?v=26"></script>
+  <script src="./developer.js?v=26"></script>
+</body>
+</html>

@@ -337,6 +337,7 @@
       return;
     }
     state.view = name;
+    document.body.classList.toggle('on-saved-view', name === 'saved');
     document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
     const targetId = name === 'home' ? 'viewHome'
       : name === 'result' ? 'viewResult'

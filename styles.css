@@ -4249,6 +4249,10 @@ body.visitor-mode .nav-tab:not([data-view="market"])::after {
     gap: 8px;
   }
 }
+/* Prevent duplicate Design Hacker / Level card on My Saves view */
+body.on-saved-view .player-strip {
+  display: none !important;
+}
 @media (max-width: 480px) {
   .mastery-roadmap {
     grid-template-columns: repeat(2, minmax(0, 1fr));

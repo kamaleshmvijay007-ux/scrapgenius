@@ -1,0 +1,311 @@
+// ScrapGenius — Standalone Developer Console Controller
+(function () {
+  const DEV_PIN = '2026'; // Demo preview PIN; enforce server-side admin auth at online launch
+  const SESSION_KEY = 'sg_dev_unlocked_v1';
+  const MON = window.SG_MONITOR;
+  const $ = (id) => document.getElementById(id);
+
+  let currentCat = 'ALL';
+  let userQuery = '';
+
+  function showToast(msg) {
+    const el = $('devToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { el.hidden = true; }, 2600);
+  }
+
+  function downloadFile(content, filename, type) {
+    const blob = new Blob([content], { type });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  }
+
+  function esc(str) {
+    return String(str || '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+
+  function unlock() {
+    sessionStorage.setItem(SESSION_KEY, '1');
+    $('devGate').hidden = true;
+    $('devShell').hidden = false;
+    MON.runFullScan();
+    renderAll();
+  }
+
+  function lock() {
+    sessionStorage.removeItem(SESSION_KEY);
+    $('devShell').hidden = true;
+    $('devGate').hidden = false;
+    if ($('devPinInput')) $('devPinInput').value = '';
+  }
+
+  function renderKpis(snap, mon) {
+    $('devKpiGrid').innerHTML = `
+      <div class="kpi-card"><span>Registered Users</span><strong>${Math.max(1, snap.users.length)}</strong></div>
+      <div class="kpi-card amber"><span>Pending AI Approvals</span><strong>${mon.pendingCount}</strong></div>
+      <div class="kpi-card blue"><span>Eco Accountability</span><strong>${snap.acctScore}/100</strong></div>
+      <div class="kpi-card"><span>Est. Monthly Rev</span><strong>₹${snap.estMrrInr}</strong></div>
+      <div class="kpi-card red"><span>Security / Dup Flags</span><strong>${snap.securityEvents.length + snap.dupBlocked}</strong></div>
+      <div class="kpi-card"><span>Current Score / Lv</span><strong>${snap.score} (Lv.${snap.level})</strong></div>
+    `;
+    const badge = $('pendingTabBadge');
+    if (mon.pendingCount > 0) {
+      badge.textContent = String(mon.pendingCount);
+      badge.hidden = false;
+    } else {
+      badge.hidden = true;
+    }
+  }
+
+  function renderMonitor(mon) {
+    $('lastScanLabel').textContent = mon.lastScanAt
+      ? `Last scan: ${new Date(mon.lastScanAt).toLocaleString()} • Total scans: ${mon.totalScans}`
+      : 'Not scanned yet';
+    if (!mon.proposals.length) {
+      $('proposalList').innerHTML = '<div class="empty-msg">All clear! Tap "Run AI Monitor Scan" to check the whole app.</div>';
+      return;
+    }
+    $('proposalList').innerHTML = mon.proposals.map((p) => `
+      <article class="proposal-card ${esc(p.status === 'PENDING' ? p.severity : p.status)}">
+        <div class="prop-top">
+          <div>
+            <span class="prop-tag">${esc(p.category)}</span>
+            <span class="prop-tag">${esc(p.severity)}</span>
+            <span class="prop-tag">${esc(p.status)}</span>
+          </div>
+          <span style="font-size:0.74rem;color:var(--muted)">Target: ${esc(p.targetUser)}</span>
+        </div>
+        <div class="prop-title">${esc(p.title)}</div>
+        <p class="prop-detail">${esc(p.detail)}</p>
+        <p class="prop-rec"><strong>AI Proposal (Permission Required):</strong> ${esc(p.recommendedAction)}</p>
+        <div class="prop-actions">
+          ${p.status === 'PENDING'
+            ? `<button class="btn btn-primary btn-sm" data-decide="APPROVE" data-id="${esc(p.id)}" type="button">✅ Approve Action</button>
+               <button class="btn btn-danger btn-sm" data-decide="REJECT" data-id="${esc(p.id)}" type="button">❌ Reject</button>`
+            : `<span style="font-size:0.78rem;color:var(--muted)">${p.status === 'APPROVED' ? '✅ Approved' : '❌ Rejected'} • ${p.decidedAt ? new Date(p.decidedAt).toLocaleString() : ''}</span>`
+          }
+        </div>
+      </article>
+    `).join('');
+
+    $('proposalList').querySelectorAll('[data-decide]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const res = MON.decideProposal(btn.dataset.id, btn.dataset.decide);
+        if (res.ok) {
+          showToast(btn.dataset.decide === 'APPROVE'
+            ? '✅ Approved by Developer — action logged!'
+            : '❌ Rejected by Developer — no action taken.');
+          renderAll();
+        }
+      });
+    });
+  }
+
+  function renderUsers(snap) {
+    const rows = snap.users.length ? snap.users : [{
+      name: 'Active Local User',
+      email: snap.currentEmail || 'local-device',
+      userId: 'SG-LOCAL',
+      plan: snap.activePlan || 'free'
+    }];
+    const filtered = rows.filter((u) => {
+      const hay = `${u.name || ''} ${u.email || ''} ${u.userId || ''}`.toLowerCase();
+      return !userQuery || hay.includes(userQuery);
+    });
+    if (!filtered.length) {
+      $('usersTableBody').innerHTML = '<tr><td colspan="7" class="empty-msg">No matching users.</td></tr>';
+      return;
+    }
+    $('usersTableBody').innerHTML = filtered.map((u) => {
+      const key = (u.email || u.userId || 'local').toLowerCase();
+      const frozen = MON.isUserFrozen(key);
+      return `<tr>
+        <td><strong>${esc(u.name || 'User')}</strong><br><small style="color:var(--muted)">${esc(u.email || '-')}</small></td>
+        <td>${esc(u.userId || 'SG-AUTO')}</td>
+        <td><span class="prop-tag">${esc((u.plan || snap.activePlan || 'free').toUpperCase())}</span></td>
+        <td>Lv.${snap.level} • ${snap.score} pts</td>
+        <td><strong>${snap.acctScore}/100</strong></td>
+        <td><span class="prop-tag">${frozen ? 'FROZEN' : 'ACTIVE'}</span></td>
+        <td>
+          <button class="btn ${frozen ? 'btn-primary' : 'btn-danger'} btn-sm" data-toggle-freeze="${esc(key)}" type="button">
+            ${frozen ? 'Unfreeze' : 'Freeze'}
+          </button>
+        </td>
+      </tr>`;
+    }).join('');
+
+    $('usersTableBody').querySelectorAll('[data-toggle-freeze]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.toggleFreeze;
+        const next = !MON.isUserFrozen(key);
+        MON.setUserFrozen(key, next, next ? 'Frozen by Developer' : '');
+        showToast(next ? '🧊 Account placed on Developer hold.' : '✅ Account restored.');
+        renderAll();
+      });
+    });
+  }
+
+  function renderPayments(snap) {
+    $('paymentsSummaryGrid').innerHTML = `
+      <div class="kpi-card"><span>Free Tier (Lv.1–5)</span><strong>${snap.planCounts.free}</strong></div>
+      <div class="kpi-card blue"><span>Pro Plan (₹99/mo)</span><strong>${snap.planCounts.pro}</strong></div>
+      <div class="kpi-card amber"><span>Master Plan (₹249/mo)</span><strong>${snap.planCounts.master}</strong></div>
+      <div class="kpi-card"><span>Market Order Vol</span><strong>₹${snap.orderVolumeInr}</strong></div>
+    `;
+    if (!snap.orders.length) {
+      $('ordersTableBody').innerHTML = '<tr><td colspan="4" class="empty-msg">No marketplace orders recorded yet.</td></tr>';
+      return;
+    }
+    $('ordersTableBody').innerHTML = snap.orders.slice(0, 20).map((o) => `
+      <tr>
+        <td>${esc(o.title || o.itemTitle || 'Craft Item')}</td>
+        <td>${esc(o.buyer || o.user || 'User')}</td>
+        <td><strong>₹${Number(o.priceInr || o.amount || 0)}</strong></td>
+        <td><span class="prop-tag">${esc(o.status || 'RESERVED')}</span></td>
+      </tr>
+    `).join('');
+  }
+
+  function renderCharts(snap) {
+    // 1. Score Progress SVG Line Chart (synthesized trajectory ending at real live score)
+    const pts = [0.12, 0.28, 0.41, 0.56, 0.72, 0.85, 1].map((f) => Math.round(snap.score * f));
+    const maxP = Math.max(100, ...pts);
+    const poly = pts.map((v, i) => `${24 + i * 44},${130 - Math.round((v / maxP) * 100)}`).join(' ');
+    $('scoreTrendChart').innerHTML = `
+      <svg viewBox="0 0 310 155" aria-label="Score trend">
+        <line x1="24" y1="130" x2="294" y2="130" stroke="rgba(255,255,255,0.18)" />
+        <polyline fill="none" stroke="#2ecc71" stroke-width="3" stroke-linecap="round" points="${poly}" />
+        ${pts.map((v, i) => `<circle cx="${24 + i * 44}" cy="${130 - Math.round((v / maxP) * 100)}" r="4" fill="#2ecc71" />`).join('')}
+        <text x="24" y="148" fill="#93b3a2" font-size="10">Start</text>
+        <text x="255" y="148" fill="#2ecc71" font-size="10" font-weight="700">${snap.score} pts</text>
+      </svg>`;
+
+    // 2. Skill Tracks SVG Bar Chart
+    const trackNames = ['craft', 'build', 'comedy', 'cleanup', 'genius'];
+    const labels = ['Craft', 'Build', 'Fun', 'Clean', 'Genius'];
+    const vals = trackNames.map((k) => Math.max(1, Number((snap.skills && snap.skills[k]) || 1)));
+    const maxV = Math.max(25, ...vals);
+    $('skillsChart').innerHTML = `
+      <svg viewBox="0 0 310 155" aria-label="Skill tracks">
+        ${vals.map((v, i) => {
+          const h = Math.round((v / maxV) * 95);
+          const x = 22 + i * 56;
+          return `<rect x="${x}" y="${125 - h}" width="34" height="${h}" rx="6" fill="#5dade2" />
+                  <text x="${x + 17}" y="${119 - h}" text-anchor="middle" fill="#ecf7f1" font-size="10">${v}</text>
+                  <text x="${x + 17}" y="143" text-anchor="middle" fill="#93b3a2" font-size="10">${labels[i]}</text>`;
+        }).join('')}
+      </svg>`;
+
+    // 3. Eco Activity Breakdown
+    const items = [
+      { label: 'Scans', val: snap.scansCount, color: '#2ecc71' },
+      { label: 'Clean-Ups', val: snap.cleanupCount, color: '#f5b041' },
+      { label: 'Market', val: snap.postsCount, color: '#5dade2' },
+      { label: 'Trees', val: snap.realTreesCount, color: '#58d68d' },
+      { label: 'Dup Block', val: snap.dupBlocked, color: '#e74c3c' }
+    ];
+    const maxA = Math.max(5, ...items.map((x) => x.val));
+    $('activityChart').innerHTML = `
+      <svg viewBox="0 0 310 155" aria-label="Activity chart">
+        ${items.map((it, i) => {
+          const h = Math.max(4, Math.round((it.val / maxA) * 95));
+          const x = 18 + i * 56;
+          return `<rect x="${x}" y="${125 - h}" width="34" height="${h}" rx="6" fill="${it.color}" />
+                  <text x="${x + 17}" y="${119 - h}" text-anchor="middle" fill="#ecf7f1" font-size="10">${it.val}</text>
+                  <text x="${x + 17}" y="143" text-anchor="middle" fill="#93b3a2" font-size="9">${it.label}</text>`;
+        }).join('')}
+      </svg>`;
+  }
+
+  function renderAudit(snap) {
+    const filtered = snap.auditLog.filter((e) => currentCat === 'ALL' || e.category === currentCat);
+    if (!filtered.length) {
+      $('devAuditList').innerHTML = '<div class="empty-msg">No audit events in this category yet.</div>';
+      return;
+    }
+    $('devAuditList').innerHTML = filtered.slice(0, 80).map((e) => `
+      <div class="audit-row">
+        <div class="audit-row-top">
+          <div>
+            <span class="audit-cat ${esc(e.category)}">${esc(e.category || 'LOG')}</span>
+            <strong>${esc(e.action || 'EVENT')}</strong>
+          </div>
+          <span style="color:var(--muted);font-size:0.74rem">${esc(e.ts ? new Date(e.ts).toLocaleString() : '')}</span>
+        </div>
+        <div style="color:var(--muted);margin-top:4px">${esc(e.detail || '')} ${e.actor ? `• ${esc(e.actor)}` : ''}</div>
+      </div>
+    `).join('');
+  }
+
+  function renderAll() {
+    const snap = MON.collectSnapshot();
+    const mon = MON.getStatus();
+    renderKpis(snap, mon);
+    renderMonitor(mon);
+    renderUsers(snap);
+    renderPayments(snap);
+    renderCharts(snap);
+    renderAudit(snap);
+  }
+
+  // Events
+  $('devLoginForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (($('devPinInput').value || '').trim() === DEV_PIN) {
+      $('devGateErr').hidden = true;
+      unlock();
+    } else {
+      $('devGateErr').hidden = false;
+    }
+  });
+  $('devLockBtn').addEventListener('click', lock);
+  $('devScanBtn').addEventListener('click', () => {
+    const res = MON.runFullScan();
+    renderAll();
+    showToast(`🤖 AI Monitor scan complete! ${res.addedCount} new approval item(s) added.`);
+  });
+  document.querySelectorAll('.dev-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.dev-tab').forEach((t) => t.classList.remove('active'));
+      document.querySelectorAll('.dev-panel').forEach((p) => p.classList.remove('active'));
+      btn.classList.add('active');
+      $('panel-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+  $('userSearchInput').addEventListener('input', (e) => {
+    userQuery = (e.target.value || '').trim().toLowerCase();
+    renderUsers(MON.collectSnapshot());
+  });
+  $('devAuditFilters').querySelectorAll('.filter-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      currentCat = btn.dataset.cat;
+      $('devAuditFilters').querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderAudit(MON.collectSnapshot());
+    });
+  });
+  $('devExportCsvBtn').addEventListener('click', () => {
+    const snap = MON.collectSnapshot();
+    const header = 'timestamp,category,action,actor,detail\n';
+    const body = snap.auditLog.map((e) =>
+      [e.ts || '', e.category || '', e.action || '', e.actor || '', `"${String(e.detail || '').replace(/"/g, '""')}"`].join(',')
+    ).join('\n');
+    downloadFile(header + body, 'scrapgenius-audit-report.csv', 'text/csv');
+    showToast('⬇️ Audit CSV exported!');
+  });
+  $('devExportJsonBtn').addEventListener('click', () => {
+    const payload = { exportedAt: new Date().toISOString(), snapshot: MON.collectSnapshot(), aiMonitor: MON.getStatus() };
+    downloadFile(JSON.stringify(payload, null, 2), 'scrapgenius-developer-report.json', 'application/json');
+    showToast('⬇️ Full Developer JSON exported!');
+  });
+
+  if (sessionStorage.getItem(SESSION_KEY) === '1') unlock();
+})();
