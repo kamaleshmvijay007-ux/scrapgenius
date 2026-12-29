@@ -13,6 +13,7 @@ const DEV_PIN = process.env.DEV_PIN || '2026';
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
 const SUPABASE_ENABLED = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 
 async function sbInsert(table, row) {
   if (!SUPABASE_ENABLED) return;
@@ -131,6 +132,7 @@ const server = http.createServer(async (req, res) => {
       service: 'scrapgenius-backend',
       paymentMode: RAZORPAY_SECRET ? 'live-razorpay' : 'sandbox',
       dbMode: SUPABASE_ENABLED ? 'supabase' : 'memory',
+      visionMode: GEMINI_API_KEY ? 'gemini-flash' : 'edge-fallback',
       project: process.env.GOOGLE_CLOUD_PROJECT || 'the-maxim-t7cdj',
       ordersCount: orders.size,
       ts: new Date().toISOString()
@@ -244,6 +246,55 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url === '/api/sync/posts') {
     const list = Array.from(posts.values()).sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1)).slice(0, 100);
     return sendJson(res, 200, { ok: true, posts: list });
+  }
+
+  if (req.method === 'POST' && url === '/api/vision/analyze') {
+    const body = await readBody(req);
+    if (!GEMINI_API_KEY) {
+      return sendJson(res, 200, {
+        ok: false,
+        mode: 'needs-api-key',
+        tip: 'Add GEMINI_API_KEY in Render Environment to enable multimodal Vision AI. Using on-device edge guide for now.'
+      });
+    }
+    const raw = String(body.imageBase64 || '');
+    const m = raw.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    if (!m) return sendJson(res, 400, { ok: false, error: 'Valid base64 image data URL required.' });
+    const mimeType = m[1];
+    const data = m[2];
+    const lang = body.lang === 'tamil' ? 'Tamil' : (body.lang === 'en' ? 'English' : 'Tanglish');
+    const goal = String(body.goal || '').slice(0, 120);
+    const step = String(body.step || '').slice(0, 120);
+
+    const prompt = [
+      'You are ScrapGenius Precision Vision & DIY Audit Coach.',
+      'Analyze the photo carefully. Return ONLY valid JSON with keys:',
+      'detectedObject (string), confidence (0-100 integer), edgeScore (0-100 integer),',
+      'materialsFound (array of strings), auditPass (boolean), reason (string), nextStepTip (string).',
+      goal ? `User DIY goal: ${goal}.` : 'Identify the exact waste item, craft, or empty space.',
+      step ? `Current step: ${step}.` : '',
+      `Write reason and nextStepTip in simple friendly ${lang}.`
+    ].filter(Boolean).join(' ');
+
+    try {
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+      const gRes = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data } }] }],
+          generationConfig: { temperature: 0.2, response_mime_type: 'application/json' }
+        })
+      });
+      if (!gRes.ok) throw new Error('Gemini HTTP ' + gRes.status);
+      const gJson = await gRes.json();
+      const text = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const parsed = JSON.parse(text);
+      return sendJson(res, 200, { ok: true, mode: 'gemini-flash', result: parsed });
+    } catch (err) {
+      logEvent('VISION_API_ERR', String(err && err.message || err));
+      return sendJson(res, 502, { ok: false, mode: 'fallback', error: 'Vision AI temporarily unavailable.' });
+    }
   }
 
   return sendJson(res, 404, { ok: false, error: 'Not found' });
