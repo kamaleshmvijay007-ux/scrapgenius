@@ -10,8 +10,29 @@ const crypto = require('crypto');
 const PORT = Number(process.env.PORT || 8080);
 const RAZORPAY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 const DEV_PIN = process.env.DEV_PIN || '2026';
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
+const SUPABASE_ENABLED = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
-// In-memory store (mirrors Firestore collections; ready to swap to @google-cloud/firestore when enabled)
+async function sbInsert(table, row) {
+  if (!SUPABASE_ENABLED) return;
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        Prefer: 'return=minimal'
+      },
+      body: JSON.stringify(row)
+    });
+  } catch (_) {
+    // Non-fatal fallback: keep in-memory store authoritative if DB is unreachable
+  }
+}
+
+// In-memory store (synced to Supabase REST tables when SUPABASE_URL & SUPABASE_ANON_KEY are configured)
 const orders = new Map();
 const idempotency = new Map();
 const auditLogs = [];
@@ -43,6 +64,7 @@ function logEvent(type, message, orderId = '') {
   const hash = crypto.createHash('sha256').update(`${prev}|${ts}|${type}|${orderId}|${message}`).digest('hex').slice(0, 16);
   auditLogs.unshift({ ts, type, orderId, message, prevHash: prev, hash });
   if (auditLogs.length > 500) auditLogs.length = 500;
+  sbInsert('sg_audit_logs', { hash, type, order_id: orderId, message, prev_hash: prev, ts });
 }
 
 function calcSettlement({ itemPriceInr, isGreen = true, courierSize = 'small', paymentMethod = 'upi' }) {
@@ -106,6 +128,7 @@ const server = http.createServer(async (req, res) => {
       ok: true,
       service: 'scrapgenius-backend',
       paymentMode: RAZORPAY_SECRET ? 'live-razorpay' : 'sandbox',
+      dbMode: SUPABASE_ENABLED ? 'supabase' : 'memory',
       project: process.env.GOOGLE_CLOUD_PROJECT || 'the-maxim-t7cdj',
       ordersCount: orders.size,
       ts: new Date().toISOString()
@@ -142,6 +165,7 @@ const server = http.createServer(async (req, res) => {
     };
     orders.set(orderId, order);
     if (key) idempotency.set(key, orderId);
+    sbInsert('sg_orders', { id: orderId, data: order });
     logEvent('ESCROW_HOLD', `Order created (${s.buyerTotalInr}, Dev profit ${s.devProfitInr})`, orderId);
     return sendJson(res, 201, { ok: true, order });
   }
