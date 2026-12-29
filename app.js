@@ -371,7 +371,21 @@
     });
 
     if (name === 'saved') renderSavedView();
-    if (name === 'social') renderSocialView();
+    if (name === 'social') {
+      renderSocialView();
+      if (window.SG_ECO_MAP) {
+        setTimeout(() => window.SG_ECO_MAP.renderMap('ecoHaloMapCanvas'), 80);
+        document.querySelectorAll('[data-halo-filter]').forEach((btn) => {
+          if (btn.dataset.haloBound === '1') return;
+          btn.dataset.haloBound = '1';
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('[data-halo-filter]').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            window.SG_ECO_MAP.setFilter(btn.dataset.haloFilter);
+          });
+        });
+      }
+    }
     if (name === 'market') renderMarketView();
     if (name === 'fun' && typeof renderFunAndTree === 'function') renderFunAndTree();
     window.scrollTo({ top: 0, behavior: 'smooth' });

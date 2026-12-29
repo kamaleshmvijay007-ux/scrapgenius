@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=36" />
+  <link rel="stylesheet" href="./styles.css?v=37" />
 </head>
 <body class="auth-locked">
   <!-- Dynamic Anti-Leak Watermark Overlay (active on every page) -->
@@ -727,6 +727,21 @@
 
       <!-- SOCIAL LIVE FEED & DAILY CLEAN-UP VIEW -->
       <section id="viewSocial" class="view">
+        <div class="eco-map-card" style="margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <div>
+              <h3 class="geo-title" style="margin:0">🗺️ Eco Halo Map</h3>
+              <p class="geo-sub" style="margin:2px 0 0">Glowing privacy-safe zones (~110m fuzzy): 🔵 Clean-Ups • 🟢 Trees • 🟡 Hot Eco Areas</p>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="quick-chip active" data-halo-filter="all" type="button">All</button>
+              <button class="quick-chip" data-halo-filter="cleanup" type="button">🔵 Clean-Ups</button>
+              <button class="quick-chip" data-halo-filter="tree" type="button">🟢 Trees</button>
+              <button class="quick-chip" data-halo-filter="hot" type="button">🟡 Hot Zones</button>
+            </div>
+          </div>
+          <div id="ecoHaloMapCanvas" class="eco-halo-map-canvas"></div>
+        </div>
         <div class="social-hero">
           <div class="social-hero-copy">
             <span class="live-dot-badge">● LIVE COMMUNITY</span>
@@ -1625,31 +1640,32 @@
   <div id="toast" class="toast" hidden role="status"></div>
   <button id="updateReadyBtn" class="update-banner" type="button" hidden>✨ New update ready — Tap to refresh</button>
 
-  <script src="./data.js?v=36"></script>
-  <script src="./data-scales.js?v=36"></script>
-  <script src="./vision-engine.js?v=36"></script>
-  <script src="./ai-vision.js?v=36"></script>
-  <script src="./anti-fraud.js?v=36"></script>
-  <script src="./photo-auditor.js?v=36"></script>
-  <script src="./ai-monitor.js?v=36"></script>
-  <script src="./pricing-engine.js?v=36"></script>
-  <script src="./payment-guardian.js?v=36"></script>
-  <script src="./tree-verify.js?v=36"></script>
-  <script src="./dev-controls.js?v=36"></script>
-  <script src="./user-profile.js?v=36"></script>
-  <script src="./step-auditor.js?v=36"></script>
-  <script src="./reconnect-manager.js?v=36"></script>
-  <script src="./auth-audit.js?v=36"></script>
-  <script src="./billing.js?v=36"></script>
-  <script src="./voice-coach.js?v=36"></script>
-  <script src="./marketplace.js?v=36"></script>
-  <script src="./fun-zone.js?v=36"></script>
-  <script src="./tree-garden.js?v=36"></script>
-  <script src="./login-showcase.js?v=36"></script>
-  <script src="./privacy-shield.js?v=36"></script>
-  <script src="./gamification.js?v=36"></script>
-  <script src="./social.js?v=36"></script>
-  <script src="./genius-coach.js?v=36"></script>
-  <script src="./app.js?v=36"></script>
+  <script src="./data.js?v=37"></script>
+  <script src="./data-scales.js?v=37"></script>
+  <script src="./vision-engine.js?v=37"></script>
+  <script src="./ai-vision.js?v=37"></script>
+  <script src="./anti-fraud.js?v=37"></script>
+  <script src="./photo-auditor.js?v=37"></script>
+  <script src="./ai-monitor.js?v=37"></script>
+  <script src="./pricing-engine.js?v=37"></script>
+  <script src="./payment-guardian.js?v=37"></script>
+  <script src="./tree-verify.js?v=37"></script>
+  <script src="./dev-controls.js?v=37"></script>
+  <script src="./eco-map.js?v=37"></script>
+  <script src="./user-profile.js?v=37"></script>
+  <script src="./step-auditor.js?v=37"></script>
+  <script src="./reconnect-manager.js?v=37"></script>
+  <script src="./auth-audit.js?v=37"></script>
+  <script src="./billing.js?v=37"></script>
+  <script src="./voice-coach.js?v=37"></script>
+  <script src="./marketplace.js?v=37"></script>
+  <script src="./fun-zone.js?v=37"></script>
+  <script src="./tree-garden.js?v=37"></script>
+  <script src="./login-showcase.js?v=37"></script>
+  <script src="./privacy-shield.js?v=37"></script>
+  <script src="./gamification.js?v=37"></script>
+  <script src="./social.js?v=37"></script>
+  <script src="./genius-coach.js?v=37"></script>
+  <script src="./app.js?v=37"></script>
 </body>
 </html>
