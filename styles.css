@@ -5399,7 +5399,19 @@ html, body {
     max-width: 100% !important;
   }
 
-  /* 3. Live Feed Cards & Filter Rows */
+  /* 3. Live Feed Layout, Cards & Filter Rows */
+  .social-layout {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 14px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .social-feed-col,
+  .feed-header,
+  .leaderboard-card,
+  .leaderboard-list,
   .social-feed-list,
   .post-card,
   .post-card article,
@@ -5411,7 +5423,14 @@ html, body {
     min-width: 0 !important;
     box-sizing: border-box !important;
   }
-  .post-card {
+  .feed-header {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+  .post-card,
+  .leaderboard-card {
     overflow: hidden !important;
     padding: 12px !important;
   }
@@ -5419,16 +5438,20 @@ html, body {
     flex-wrap: wrap !important;
     gap: 6px !important;
   }
+  .scale-filters,
   .feed-filters,
   .filter-pills,
   .scale-filter-row {
     display: flex !important;
     flex-wrap: nowrap !important;
     overflow-x: auto !important;
+    width: 100% !important;
     max-width: 100% !important;
+    min-width: 0 !important;
     -webkit-overflow-scrolling: touch;
     padding-bottom: 4px;
   }
+  .scale-filters > *,
   .feed-filters > *,
   .filter-pills > *,
   .scale-filter-row > * {
