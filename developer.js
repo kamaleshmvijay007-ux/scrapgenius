@@ -209,19 +209,44 @@
       $('ordersTableBody').innerHTML = '<tr><td colspan="4" class="empty-msg">No paid Escrow orders yet.</td></tr>';
       return;
     }
-    const opts = ['ESCROW_HOLD', 'CONFIRMED', 'PACKED', 'SHIPPED', 'DELIVERED', 'RELEASED', 'CANCELLED'];
-    $('ordersTableBody').innerHTML = ledger.slice(0, 25).map((o) => `
+    const opts = ['ESCROW_HOLD', 'DISPATCH_VERIFYING', 'CONFIRMED', 'PACKED', 'SHIPPED', 'DELIVERED', 'RELEASED', 'CANCELLED'];
+    $('ordersTableBody').innerHTML = ledger.slice(0, 25).map((o) => {
+      const dispInfo = o.dispatch
+        ? `<small style="display:block;color:var(--primary)">${esc(o.dispatch.partner)} • #${esc(o.dispatch.trackingNo)}${o.status === 'DISPATCH_VERIFYING' && window.SG_DELIVERY ? ' (' + esc(window.SG_DELIVERY.formatRemaining(o.dispatch.verifyUntil)) + ')' : ''}</small>`
+        : `<small style="display:block;color:var(--amber)">Dispatch proof pending</small>`;
+      return `
       <tr>
-        <td><strong>${esc(o.title || 'Craft Item')}</strong><br><small style="color:var(--muted)">${esc(o.id)}</small></td>
+        <td><strong>${esc(o.title || 'Craft Item')}</strong><br><small style="color:var(--muted)">${esc(o.id)}</small>${dispInfo}</td>
         <td>${esc(o.buyer || 'User')}</td>
         <td><strong>₹${Number((o.settlement && o.settlement.buyerTotalInr) || 0).toFixed(2)}</strong></td>
         <td>
-          <select class="dev-input" data-ord-status="${esc(o.id)}" style="margin:0;padding:4px 6px;font-size:0.74rem;width:auto">
-            ${opts.map((st) => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`).join('')}
-          </select>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">
+            <select class="dev-input" data-ord-status="${esc(o.id)}" style="margin:0;padding:4px 6px;font-size:0.74rem;width:auto">
+              ${opts.map((st) => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+            </select>
+            <button class="btn btn-primary btn-sm" data-ord-approve="${esc(o.id)}" type="button" title="Force Approve & Ship">✓ Ship</button>
+            <button class="btn btn-danger btn-sm" data-ord-reject="${esc(o.id)}" type="button" title="Reject & Re-Lock Seller">✕ Re-Lock</button>
+          </div>
         </td>
-      </tr>
-    `).join('');
+      </tr>`;
+    }).join('');
+
+    $('ordersTableBody').querySelectorAll('[data-ord-approve]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!window.SG_DELIVERY) return;
+        window.SG_DELIVERY.devForceApprove(btn.dataset.ordApprove);
+        showToast(`✅ ${btn.dataset.ordApprove} force-approved → SHIPPED!`);
+        renderPayments(snap);
+      });
+    });
+    $('ordersTableBody').querySelectorAll('[data-ord-reject]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!window.SG_DELIVERY) return;
+        window.SG_DELIVERY.devRejectAndRelock(btn.dataset.ordReject, 'Developer rejected dispatch proof');
+        showToast(`❌ ${btn.dataset.ordReject} rejected — seller re-locked!`);
+        renderPayments(snap);
+      });
+    });
 
     $('ordersTableBody').querySelectorAll('[data-ord-status]').forEach((sel) => {
       sel.addEventListener('change', () => {
