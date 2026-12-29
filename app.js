@@ -384,6 +384,11 @@
             window.SG_ECO_MAP.setFilter(btn.dataset.haloFilter);
           });
         });
+        const locBtn = $('ecoMapLocateBtn');
+        if (locBtn && locBtn.dataset.locBound !== '1') {
+          locBtn.dataset.locBound = '1';
+          locBtn.addEventListener('click', () => window.SG_ECO_MAP.locateUserLive(true));
+        }
       }
     }
     if (name === 'market') renderMarketView();

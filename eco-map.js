@@ -8,7 +8,67 @@ window.SG_ECO_MAP = (function () {
 
   let mapInstance = null;
   let layerGroup = null;
+  let userLocLayer = null;
+  let locWatchId = null;
   let activeFilter = 'all';
+
+  function updateLiveUserMarker(lat, lng, accuracy = 50) {
+    if (!mapInstance || !window.L) return;
+    if (!userLocLayer) userLocLayer = window.L.layerGroup().addTo(mapInstance);
+    userLocLayer.clearLayers();
+    window.L.circle([lat, lng], {
+      radius: Math.min(300, Math.max(20, Number(accuracy || 50))),
+      color: '#2563eb',
+      fillColor: '#3b82f6',
+      fillOpacity: 0.16,
+      weight: 1.5
+    }).addTo(userLocLayer);
+    const dot = window.L.circleMarker([lat, lng], {
+      radius: 8,
+      color: '#ffffff',
+      weight: 3,
+      fillColor: '#2563eb',
+      fillOpacity: 1
+    }).addTo(userLocLayer);
+    dot.bindPopup(`<strong>📍 You are here (Live)</strong><br><small>Accuracy: ±${Math.round(accuracy)}m</small>`);
+  }
+
+  function locateUserLive(recenter = true) {
+    const statusEl = document.getElementById('ecoMapLiveStatus');
+    if (!navigator.geolocation) {
+      if (statusEl) statusEl.textContent = '⚠️ GPS not supported on this browser.';
+      return;
+    }
+    if (statusEl) statusEl.textContent = '📡 Getting live GPS...';
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+        updateLiveUserMarker(latitude, longitude, accuracy);
+        if (recenter && mapInstance) mapInstance.setView([latitude, longitude], 14);
+        if (statusEl) statusEl.textContent = `📍 Live GPS active (±${Math.round(accuracy)}m)`;
+      },
+      (err) => {
+        if (statusEl) {
+          statusEl.textContent = err && err.code === 1
+            ? '⚠️ Allow Location permission to show your live dot.'
+            : '⚠️ Could not get live GPS — try outdoors.';
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+    );
+
+    if (locWatchId === null && typeof navigator.geolocation.watchPosition === 'function') {
+      locWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          updateLiveUserMarker(latitude, longitude, accuracy);
+          if (statusEl) statusEl.textContent = `📍 Live GPS active (±${Math.round(accuracy)}m)`;
+        },
+        () => {},
+        { enableHighAccuracy: true, maximumAge: 5000 }
+      );
+    }
+  }
 
   function fuzzyCoord(val) {
     // Round to 3 decimal places (~110m grid) for user privacy
@@ -141,7 +201,10 @@ window.SG_ECO_MAP = (function () {
         layerGroup = window.L.layerGroup().addTo(mapInstance);
       }
       paintMarkers();
-      setTimeout(() => mapInstance && mapInstance.invalidateSize(), 200);
+      setTimeout(() => {
+        if (mapInstance) mapInstance.invalidateSize();
+        locateUserLive(false);
+      }, 250);
     } catch (_) {
       renderOfflineGrid(el, spots);
     }
@@ -156,6 +219,7 @@ window.SG_ECO_MAP = (function () {
   return {
     collectSpots,
     renderMap,
-    setFilter
+    setFilter,
+    locateUserLive
   };
 })();
