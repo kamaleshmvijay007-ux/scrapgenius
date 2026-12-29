@@ -238,10 +238,18 @@
       const ch = G.progressChallenge(challengeType);
       if (ch && ch.completed) {
         setTimeout(() => {
+          let bonusAmt = ch.challenge.reward;
+          if (window.SG_MONITOR && typeof window.SG_MONITOR.evaluateXpGrant === 'function') {
+            const lvNow = G.getScoreLevelInfo();
+            const lvNum = (lvNow && lvNow.curr && lvNow.curr.level) || 1;
+            const paceBonus = window.SG_MONITOR.evaluateXpGrant(bonusAmt, lvNum, 'challenge_bonus');
+            if (!paceBonus.allow) return;
+            bonusAmt = paceBonus.granted;
+          }
           G.playSfx('win');
           triggerConfetti(28);
-          showToast(`🎯 Challenge Complete! +${ch.challenge.reward} Bonus XP`);
-          const bonus = G.addXp(ch.challenge.reward, 'comedy', $('challengeChip'));
+          showToast(`🎯 Challenge Complete! +${bonusAmt} Bonus XP`);
+          const bonus = G.addXp(bonusAmt, 'comedy', $('challengeChip'));
           renderHud();
           if (bonus.leveledUp) openLevelUp(bonus.newLevel);
         }, 420);
@@ -282,8 +290,9 @@
     const ch = G.getChallenge();
     const chBtn = $('challengeChip');
     chBtn.classList.toggle('done', ch.claimed);
+    chBtn.disabled = !!ch.claimed;
     $('challengeText').textContent = ch.claimed
-      ? 'Done! +XP ✅'
+      ? 'Today’s Task Done ✅'
       : `${pick(ch.label)} (${ch.progress}/${ch.target})`;
 
     $('soundIcon').textContent = d.soundOn ? '🔊' : '🔇';
