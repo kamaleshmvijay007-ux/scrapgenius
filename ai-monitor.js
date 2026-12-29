@@ -279,6 +279,116 @@ window.SG_MONITOR = (function () {
     };
   }
 
+  // ===== v31: Silent 1-Year (365-Day) Pacing Engine & AI Event Log =====
+  // User never sees this rule. All pacing & tree-sync decisions are logged strictly to the Developer Console.
+  const TIME_KEY = 'scrapgenius_timescale_v1';
+  const AI_LOG_KEY = 'scrapgenius_ai_logs_v1';
+  const FULL_JOURNEY_DAYS = 365;
+  const MAX_LEVEL = 25;
+  const MAX_DAILY_XP = 280; // Keeps Lv.25 naturally at ~1 year of steady play
+
+  function loadTimeState() {
+    const today = new Date().toISOString().slice(0, 10);
+    const s = safeParse(localStorage.getItem(TIME_KEY), null);
+    if (!s || !s.startedAt) {
+      const fresh = { startedAt: new Date().toISOString(), day: today, dailyXp: 0, heldXp: 0 };
+      try { localStorage.setItem(TIME_KEY, JSON.stringify(fresh)); } catch (_) {}
+      return fresh;
+    }
+    if (s.day !== today) {
+      s.day = today;
+      s.dailyXp = 0;
+      try { localStorage.setItem(TIME_KEY, JSON.stringify(s)); } catch (_) {}
+    }
+    return s;
+  }
+
+  function saveTimeState(s) {
+    try { localStorage.setItem(TIME_KEY, JSON.stringify(s)); } catch (_) {}
+  }
+
+  function logAiEvent(type, message, meta = null) {
+    const logs = safeParse(localStorage.getItem(AI_LOG_KEY), []);
+    logs.unshift({
+      id: 'AIL-' + Date.now().toString(36).toUpperCase(),
+      ts: new Date().toISOString(),
+      type,
+      message,
+      meta
+    });
+    if (logs.length > 200) logs.length = 200;
+    try { localStorage.setItem(AI_LOG_KEY, JSON.stringify(logs)); } catch (_) {}
+    return logs[0];
+  }
+
+  function getAiLogs() {
+    return safeParse(localStorage.getItem(AI_LOG_KEY), []);
+  }
+
+  function getPaceInfo() {
+    const ts = loadTimeState();
+    const elapsedMs = Math.max(0, Date.now() - new Date(ts.startedAt).getTime());
+    const elapsedDays = Math.floor(elapsedMs / 86400000);
+    // Smooth 1-year pacing curve: Lv.1-2 on day 0, +1 allowed level roughly every 15 days, Lv.25 at ~365 days
+    const allowedMaxLevel = Math.min(MAX_LEVEL, Math.max(2, Math.floor((elapsedDays / FULL_JOURNEY_DAYS) * (MAX_LEVEL - 2)) + 2));
+    const remainingDailyXp = Math.max(0, MAX_DAILY_XP - Number(ts.dailyXp || 0));
+    return {
+      startedAt: ts.startedAt,
+      elapsedDays,
+      fullJourneyDays: FULL_JOURNEY_DAYS,
+      allowedMaxLevel,
+      dailyXp: Number(ts.dailyXp || 0),
+      maxDailyXp: MAX_DAILY_XP,
+      remainingDailyXp,
+      heldXp: Number(ts.heldXp || 0)
+    };
+  }
+
+  // Called silently before granting XP. Returns { allow, granted, held }
+  function evaluateXpGrant(requestedAmount, currentLevel, reason = 'task') {
+    const req = Math.max(0, Math.round(Number(requestedAmount || 0)));
+    if (req <= 0) return { allow: false, granted: 0, held: 0 };
+    const ts = loadTimeState();
+    const pace = getPaceInfo();
+
+    // If user already reached current time-window level ceiling, hold extra XP silently
+    if (currentLevel > pace.allowedMaxLevel) {
+      ts.heldXp = Number(ts.heldXp || 0) + req;
+      saveTimeState(ts);
+      logAiEvent('PACE_HOLD', `Silent pace cap active: Lv.${currentLevel} > allowed Lv.${pace.allowedMaxLevel} (day ${pace.elapsedDays}/${FULL_JOURNEY_DAYS}). Held ${req} XP for ${reason}.`);
+      return { allow: false, granted: 0, held: req };
+    }
+
+    if (pace.remainingDailyXp <= 0) {
+      ts.heldXp = Number(ts.heldXp || 0) + req;
+      saveTimeState(ts);
+      logAiEvent('DAILY_CAP', `Daily pace limit (${MAX_DAILY_XP} XP) reached on day ${pace.elapsedDays}. Held ${req} XP for ${reason}.`);
+      return { allow: false, granted: 0, held: req };
+    }
+
+    const granted = Math.min(req, pace.remainingDailyXp);
+    const held = req - granted;
+    ts.dailyXp = Number(ts.dailyXp || 0) + granted;
+    if (held > 0) ts.heldXp = Number(ts.heldXp || 0) + held;
+    saveTimeState(ts);
+    logAiEvent('XP_VERIFIED', `Granted ${granted} XP (${reason})${held > 0 ? `, held ${held} XP by pace rule` : ''}. Daily: ${ts.dailyXp}/${MAX_DAILY_XP}.`);
+    return { allow: granted > 0, granted, held };
+  }
+
+  // Sync check: Digital Eco Tree level vs Real-World Tree tracked months/growth
+  function checkTreeSync() {
+    const treeStore = safeParse(localStorage.getItem('scrapgenius_tree_v1'), { realTrees: [], stage: 1, totalTasks: 0 });
+    const realCount = Array.isArray(treeStore.realTrees) ? treeStore.realTrees.length : 0;
+    const monthsTracked = (treeStore.realTrees || []).reduce((acc, t) => acc + Number((t.checkIns || []).length || 1), 0);
+    const maxDigitalStage = Math.min(6, Math.max(1, realCount > 0 ? Math.min(6, 1 + Math.floor(monthsTracked / 2)) : 1));
+    const currentDigitalStage = Number(treeStore.stage || 1);
+    const synced = currentDigitalStage <= maxDigitalStage;
+    if (!synced) {
+      logAiEvent('TREE_SYNC_ALERT', `Digital tree stage (${currentDigitalStage}) ahead of real-world tree growth (${maxDigitalStage}, ${realCount} real tree(s), ${monthsTracked} mo).`);
+    }
+    return { realCount, monthsTracked, currentDigitalStage, maxDigitalStage, synced };
+  }
+
   return {
     collectSnapshot,
     runFullScan,
@@ -286,6 +396,11 @@ window.SG_MONITOR = (function () {
     getStatus,
     getFrozenUsers,
     setUserFrozen,
-    isUserFrozen
+    isUserFrozen,
+    getPaceInfo,
+    evaluateXpGrant,
+    checkTreeSync,
+    logAiEvent,
+    getAiLogs
   };
 })();

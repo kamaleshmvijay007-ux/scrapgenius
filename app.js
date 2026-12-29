@@ -216,14 +216,24 @@
   }
 
   function grantXp(amount, skillKey, anchorEl, challengeType) {
-    if (window.SG_MONITOR && AU && AU.isLoggedIn()) {
-      const cur = AU.getCurrentUser();
-      if (cur && window.SG_MONITOR.isUserFrozen(cur.email || cur.userId)) {
-        showToast('🧊 Account is under Developer review — points paused.');
-        return null;
+    let finalAmount = amount;
+    if (window.SG_MONITOR) {
+      if (AU && AU.isLoggedIn()) {
+        const cur = AU.getCurrentUser();
+        if (cur && window.SG_MONITOR.isUserFrozen(cur.email || cur.userId)) {
+          showToast('🧊 Account is under Developer review — points paused.');
+          return null;
+        }
+      }
+      if (typeof window.SG_MONITOR.evaluateXpGrant === 'function') {
+        const lvInfo = G.getScoreLevelInfo ? G.getScoreLevelInfo() : { curr: { level: 1 } };
+        const currLv = (lvInfo && lvInfo.curr && lvInfo.curr.level) || 1;
+        const paceRes = window.SG_MONITOR.evaluateXpGrant(amount, currLv, challengeType || skillKey || 'task');
+        if (!paceRes.allow) return null;
+        finalAmount = paceRes.granted;
       }
     }
-    const res = G.addXp(amount, skillKey, anchorEl);
+    const res = G.addXp(finalAmount, skillKey, anchorEl);
     if (challengeType) {
       const ch = G.progressChallenge(challengeType);
       if (ch && ch.completed) {

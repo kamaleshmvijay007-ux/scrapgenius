@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0c1411" />
   <title>ScrapGenius — Developer Console & AI Monitor</title>
   <link rel="icon" type="image/png" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./developer.css?v=26" />
+  <link rel="stylesheet" href="./developer.css?v=31" />
 </head>
 <body>
   <!-- Developer Login Gate -->
@@ -67,6 +67,24 @@
             <span id="lastScanLabel" style="font-size:0.76rem;color:var(--muted)">Not scanned yet</span>
           </div>
           <div id="proposalList" class="proposal-list"></div>
+        </div>
+        <div class="section-card">
+          <div class="section-head">
+            <div>
+              <h2>⏳ 1-Year Pacing Rule &amp; Tree Sync (Developer Only)</h2>
+              <p>Hidden from regular users — manages Lv.25 minimum 365-day journey &amp; real-to-digital tree parity.</p>
+            </div>
+          </div>
+          <div id="devPaceBox" class="kpi-grid"></div>
+        </div>
+        <div class="section-card">
+          <div class="section-head">
+            <div>
+              <h2>📜 Live AI Log (Time-Scale, XP Holds &amp; Tree Sync)</h2>
+              <p>Every silent AI decision recorded for Developer auditing.</p>
+            </div>
+          </div>
+          <div id="devAiLogList"></div>
         </div>
       </section>
 
@@ -178,7 +196,7 @@
   </div>
 
   <div id="devToast" class="dev-toast" hidden></div>
-  <script src="./ai-monitor.js?v=26"></script>
-  <script src="./developer.js?v=26"></script>
+  <script src="./ai-monitor.js?v=31"></script>
+  <script src="./developer.js?v=31"></script>
 </body>
 </html>

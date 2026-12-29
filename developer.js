@@ -245,11 +245,36 @@
     `).join('');
   }
 
+  function renderPaceAndLogs() {
+    if (!$('devPaceBox') || !MON.getPaceInfo) return;
+    const pace = MON.getPaceInfo();
+    const tree = MON.checkTreeSync ? MON.checkTreeSync() : { realCount: 0, monthsTracked: 0, currentDigitalStage: 1, maxDigitalStage: 1, synced: true };
+    $('devPaceBox').innerHTML = `
+      <div class="kpi-card"><span>Journey Day</span><strong>${pace.elapsedDays} / ${pace.fullJourneyDays}d</strong></div>
+      <div class="kpi-card blue"><span>Allowed Max Level</span><strong>Lv.${pace.allowedMaxLevel} / 25</strong></div>
+      <div class="kpi-card amber"><span>Daily XP / Held</span><strong>${pace.dailyXp}/${pace.maxDailyXp} (${pace.heldXp} held)</strong></div>
+      <div class="kpi-card ${tree.synced ? '' : 'red'}"><span>Tree Sync (Digital/Real)</span><strong>Stage ${tree.currentDigitalStage}/${tree.maxDigitalStage} (${tree.realCount}🌳)</strong></div>
+    `;
+    const logs = MON.getAiLogs ? MON.getAiLogs() : [];
+    $('devAiLogList').innerHTML = logs.length
+      ? logs.slice(0, 60).map((l) => `
+          <div class="audit-row">
+            <div class="audit-row-top">
+              <div><span class="audit-cat ${l.type === 'XP_VERIFIED' ? 'ECO' : 'SECURITY'}">${esc(l.type)}</span></div>
+              <span style="color:var(--muted);font-size:0.74rem">${esc(l.ts ? new Date(l.ts).toLocaleString() : '')}</span>
+            </div>
+            <div style="color:var(--text);margin-top:4px">${esc(l.message)}</div>
+          </div>
+        `).join('')
+      : '<div class="empty-msg">No AI pacing logs recorded yet.</div>';
+  }
+
   function renderAll() {
     const snap = MON.collectSnapshot();
     const mon = MON.getStatus();
     renderKpis(snap, mon);
     renderMonitor(mon);
+    renderPaceAndLogs();
     renderUsers(snap);
     renderPayments(snap);
     renderCharts(snap);
