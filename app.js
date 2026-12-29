@@ -1428,9 +1428,15 @@
         if (AI && state.lastAiBoxes && state.lastAiBoxes.length) {
           AI.drawAiBoxes(hud, state.lastAiBoxes);
         }
+        let edgeInfo = '';
+        if (window.SG_EDGE_GUIDE && typeof window.SG_EDGE_GUIDE.analyzeFrame === 'function') {
+          const er = window.SG_EDGE_GUIDE.analyzeFrame(vid);
+          window.SG_EDGE_GUIDE.drawGuideOverlay(hud, er);
+          edgeInfo = ` • Edge ${er.score}%`;
+        }
         const alignMsg = geo.alignmentStatus === 'centered' ? 'Centered ✅' : 'Center 🎯';
         const lightMsg = geo.lightingStatus === 'dark' ? 'More light 💡' : 'Light OK';
-        $('cameraLiveStatus').textContent = `${liveLabelText} • ${alignMsg} • ${lightMsg}`;
+        $('cameraLiveStatus').textContent = `${liveLabelText} • ${alignMsg} • ${lightMsg}${edgeInfo}`;
       }, 360);
 
       // Run real AI object recognition smoothly every ~1.2s on live frames
@@ -4634,7 +4640,27 @@
         renderFunStatsPill();
         showToast('🤣 Glad you laughed!');
       });
-      $('nextKadiBtn').addEventListener('click', () => { kadiIdx += 1; kadiRevealed = false; G.playSfx('pop'); renderFunZone(); });
+      $('nextKadiBtn').addEventListener('click', async () => {
+        G.playSfx('pop');
+        if (window.SG_FUN_ONLINE && typeof window.SG_FUN_ONLINE.fetchFreshJoke === 'function') {
+          try {
+            const fresh = await window.SG_FUN_ONLINE.fetchFreshJoke();
+            if (fresh && fresh.setup && fresh.punchline) {
+              FN.KADI_JOKES.push({
+                q: { tanglish: fresh.setup, tamil: fresh.setup, english: fresh.setup },
+                a: { tanglish: fresh.punchline, tamil: fresh.punchline, english: fresh.punchline }
+              });
+              kadiIdx = FN.KADI_JOKES.length - 1;
+              kadiRevealed = false;
+              renderFunZone();
+              return;
+            }
+          } catch (_) {}
+        }
+        kadiIdx += 1;
+        kadiRevealed = false;
+        renderFunZone();
+      });
       return;
     }
 
