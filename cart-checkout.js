@@ -241,9 +241,11 @@ window.SG_CART = (function () {
     if (gChk) gChk.addEventListener('change', (e) => { isGreenItem = e.target.checked; renderModalBody(); });
   }
 
-  function handleCheckout() {
+  async function handleCheckout() {
     const PR = window.SG_PRICING;
     const PG = window.SG_PAY_GUARD;
+    const API = window.SG_API;
+    const payBtn = document.getElementById('sgPayNowBtn');
     const cart = getCart();
     if (!cart.length || !PR) return;
     const cur = window.SG_AUTH && window.SG_AUTH.getCurrentUser ? window.SG_AUTH.getCurrentUser() : null;
@@ -256,36 +258,60 @@ window.SG_CART = (function () {
     const title = cart.length === 1 ? cart[0].title : `${cart[0].title} + ${cart.length - 1} more`;
     const { subtotal, settlement } = computeCartTotal();
 
+    if (payBtn) {
+      payBtn.disabled = true;
+      payBtn.textContent = '⏳ Processing...';
+    }
+
+    let idempKey = 'PAY-LOCAL-' + Date.now().toString(36).toUpperCase();
     if (PG) {
       const g = PG.guardPayment({ buyer, seller, itemPriceInr: subtotal, settlement });
       if (!g.ok) {
+        if (payBtn) { payBtn.disabled = false; payBtn.textContent = '🔒 Pay Securely'; }
         toast(`🚫 ${g.error}`);
         return;
       }
-      const rec = PR.recordOrder({
-        title, buyer, seller,
+      idempKey = g.idempotencyKey;
+    }
+
+    // Attempt live Render backend sync (falls back cleanly to local Escrow if cold/offline)
+    let serverSynced = false;
+    let serverOrderId = '';
+    if (API && typeof API.createOrder === 'function') {
+      const srv = await API.createOrder({
+        idempotencyKey: idempKey,
+        title,
+        buyer,
+        seller,
         itemPriceInr: subtotal,
         isGreen: isGreenItem,
         courierSize,
         paymentMethod: payMethod
       });
-      if (!rec.ok) {
-        toast(`⚠️ ${rec.error}`);
-        return;
+      if (srv && srv.ok && srv.data && srv.data.order) {
+        serverSynced = true;
+        serverOrderId = srv.data.order.id || '';
       }
-      PG.markEscrowHeld(g.idempotencyKey, rec.order.id, PR.formatInr(settlement.buyerTotalInr));
-      saveCart([]);
-      renderModalBody();
-      toast(`✅ Paid ${PR.formatInr(settlement.buyerTotalInr)} via ${payMethod.toUpperCase()}! Order ${rec.order.id} in 48h Escrow.`);
-      return;
     }
 
-    const rec = PR.recordOrder({ title, buyer, seller, itemPriceInr: subtotal, isGreen: isGreenItem, courierSize, paymentMethod: payMethod });
-    if (rec.ok) {
-      saveCart([]);
-      renderModalBody();
-      toast(`✅ Order ${rec.order.id} placed in Escrow!`);
+    const rec = PR.recordOrder({
+      title, buyer, seller,
+      itemPriceInr: subtotal,
+      isGreen: isGreenItem,
+      courierSize,
+      paymentMethod: payMethod
+    });
+    if (!rec.ok) {
+      if (payBtn) { payBtn.disabled = false; payBtn.textContent = '🔒 Pay Securely'; }
+      toast(`⚠️ ${rec.error}`);
+      return;
     }
+    const finalId = serverOrderId || rec.order.id;
+    if (PG) PG.markEscrowHeld(idempKey, finalId, PR.formatInr(settlement.buyerTotalInr));
+    saveCart([]);
+    renderModalBody();
+    if (payBtn) payBtn.textContent = '🔒 Pay Securely';
+    toast(`✅ Paid ${PR.formatInr(settlement.buyerTotalInr)} (${payMethod.toUpperCase()}) • ${serverSynced ? 'Live Server Synced ✅' : 'Local Escrow Saved'} • ID: ${finalId}`);
   }
 
   function openModal() {
