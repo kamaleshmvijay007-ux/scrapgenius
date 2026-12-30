@@ -53,7 +53,7 @@ window.SG_PRICE_HUB = (function () {
     return (window.SG_API && window.SG_API.BASE_URL) ? window.SG_API.BASE_URL : 'https://scrapgenius-backend.onrender.com';
   }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
-  function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function num(v, min, max, fb) {
     const n = Number(v);
     return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n * 100) / 100)) : fb;
@@ -377,7 +377,7 @@ window.SG_PRICE_HUB = (function () {
           <!-- 4. Year-2 Rare Pets + Kids Zone + Donations -->
           <div style="margin:12px 0;padding:12px;border-radius:14px;background:var(--surface-2);border:1px solid var(--border)">
             <h3 style="margin:0 0 8px;font-size:.94rem">4️⃣ Rare Eco Pets, Kids Eco Zone &amp; Donation Cash Fund</h3>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:10px">
               ${inp('ph_pet_peacock', '🦚 Royal Peacock (₹)', h.pets.peacock, { min: 0, step: '1' })}
               ${inp('ph_pet_turtle', '✨ Golden Turtle (₹)', h.pets.golden_turtle, { min: 0, step: '1' })}
               ${inp('ph_pet_phoenix', '🔥 Solar Phoenix (₹)', h.pets.phoenix, { min: 0, step: '1' })}
@@ -400,7 +400,7 @@ window.SG_PRICE_HUB = (function () {
               <label style="font-size:.75rem;color:var(--muted);display:block">💰 Presets (₹ comma list)
                 <input id="ph_don_presets" class="dev-input" style="margin:4px 0 0" type="text" value="${esc(presetsStr)}" />
               </label>
-              ${inp('ph_fg_user_lv', '🧑 User Free Adv Lv (1–25)', h.featureGate.userFreeAdvLv, { min: 1, step: '1' })}
+              ${inp('ph_fg_user_lv', '🧑 User Free Adv Lv (1–100)', h.featureGate.userFreeAdvLv, { min: 1, step: '1' })}
               ${inp('ph_fg_kids_lv', '🧒 Kids Free Adv Lv (1–10)', h.featureGate.kidsFreeAdvLv, { min: 1, step: '1' })}
               <label style="font-size:.75rem;color:var(--muted);display:block">🔒 Kids Lock Rule
                 <select id="ph_fg_kids_mode" class="dev-input" style="margin:4px 0 0">

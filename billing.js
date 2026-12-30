@@ -58,7 +58,7 @@ window.SG_BILLING = (function () {
       monthlyInr: 199,
       yearlyInr: 1899,
       maxTier: 2,
-      maxLevelLabel: 'Lv.1 – Lv.25 (All)',
+      maxLevelLabel: 'Lv.1 – Lv.100 (All)',
       canSell: true,
       canVoiceCoach: true,
       canBidAuction: true,
@@ -67,7 +67,7 @@ window.SG_BILLING = (function () {
         'Everything in Pro Maker (Login required)',
         '🏷️ Sell Items in 4-Angle Marketplace',
         '🔨 Weekly Auction Bidding & Priority',
-        'Unlocks Tier 3: Master & Elite Lab (Lv.13–Lv.25)',
+        'Unlocks Tier 3: Master & Elite Lab (Lv.13–Lv.100)',
         '2.2× XP + 30-day home plan & savings guide'
       ]
     }

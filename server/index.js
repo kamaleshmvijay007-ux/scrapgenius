@@ -216,7 +216,7 @@ const server = http.createServer(async (req, res) => {
       logEvent('BLOCKED_TAMPER', `Rejected invalid order price: ${body.itemPriceInr}`);
       return sendJson(res, 400, { ok: false, error: `Minimum selling price is ₹${devControls.rules.minPriceInr.toFixed(2)}` });
     }
-    const orderId = 'ORD-' + Date.now().toString(36).toUpperCase();
+    const orderId = 'ORD-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
     const order = {
       id: orderId,
       title: String(body.title || 'ScrapGenius Item'),
@@ -632,7 +632,7 @@ const server = http.createServer(async (req, res) => {
       logEvent('DONATION_BLOCK', `Blocked unsafe link/script in pledge from ${ip}`);
       return origSendJson(400, { ok: false, error: 'Links or scripts are not allowed in pledges.' });
     }
-    const id = 'PLG-' + Date.now().toString(36).toUpperCase().slice(-6);
+    const id = 'PLG-' + Date.now().toString(36).toUpperCase().slice(-5) + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
     const pledge = {
       id,
       category: cat,
@@ -876,7 +876,7 @@ const server = http.createServer(async (req, res) => {
         return origSendJson(502, { ok: false, error: 'Razorpay gateway unreachable.' });
       }
     }
-    const mockOrderId = 'MOCK_KID_' + Date.now().toString(36).toUpperCase();
+    const mockOrderId = 'MOCK_KID_' + Date.now().toString(36).toUpperCase() + '_' + crypto.randomBytes(3).toString('hex').toUpperCase();
     kidsState.orders.set(mockOrderId, {
       orderId: mockOrderId,
       familyId,

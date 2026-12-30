@@ -199,10 +199,11 @@
   function renderPayments(snap) {
     const ledger = window.SG_PRICING ? window.SG_PRICING.loadLedger() : [];
     const totalVol = ledger.reduce((s, o) => s + Number((o.settlement && o.settlement.buyerTotalInr) || 0), 0);
+    const hubPlans = (window.SG_PRICE_HUB && window.SG_PRICE_HUB.getHub) ? window.SG_PRICE_HUB.getHub().plans : { pro: { monthlyInr: 99 }, master: { monthlyInr: 199 } };
     $('paymentsSummaryGrid').innerHTML = `
       <div class="kpi-card"><span>Free Tier (Lv.1–5)</span><strong>${snap.planCounts.free}</strong></div>
-      <div class="kpi-card blue"><span>Pro Plan (₹99/mo)</span><strong>${snap.planCounts.pro}</strong></div>
-      <div class="kpi-card amber"><span>Master Plan (₹249/mo)</span><strong>${snap.planCounts.master}</strong></div>
+      <div class="kpi-card blue"><span>Pro Plan (₹${hubPlans.pro.monthlyInr}/mo)</span><strong>${snap.planCounts.pro}</strong></div>
+      <div class="kpi-card amber"><span>Master Plan (₹${hubPlans.master.monthlyInr}/mo)</span><strong>${snap.planCounts.master}</strong></div>
       <div class="kpi-card"><span>Escrow Orders (${ledger.length})</span><strong>₹${totalVol.toFixed(2)}</strong></div>
     `;
     if (!ledger.length) {

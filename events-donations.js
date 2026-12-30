@@ -408,11 +408,13 @@
 
       <!-- Sliding Banner Boards -->
       ${banners.length ? `
-        <div style="display:flex;gap:10px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px;margin-bottom:12px">
+        <div style="${readOnlyWebsite
+          ? 'display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:16px'
+          : 'display:flex;gap:10px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px;margin-bottom:12px'}">
           ${banners.map((b) => {
             const img = safeUrl(b.imageUrl);
             return `
-              <div style="flex:0 0 88%;max-width:420px;min-height:118px;border-radius:16px;padding:16px;box-sizing:border-box;color:#fff;position:relative;overflow:hidden;background:${img ? `linear-gradient(rgba(0,0,0,0.42),rgba(0,0,0,0.6)),url('${esc(img)}') center/cover` : (THEME_GRAD[b.theme] || THEME_GRAD.emerald)}">
+              <div style="${readOnlyWebsite ? 'min-width:0;' : 'flex:0 0 88%;max-width:420px;'}min-height:124px;border-radius:16px;padding:16px;box-sizing:border-box;color:#fff;position:relative;overflow:hidden;background:${img ? `linear-gradient(rgba(0,0,0,0.42),rgba(0,0,0,0.6)),url('${esc(img)}') center/cover` : (THEME_GRAD[b.theme] || THEME_GRAD.emerald)}">
                 <span style="font-size:0.68rem;font-weight:700;letter-spacing:0.4px;opacity:0.9">📌 FEATURED BANNER</span>
                 <div style="font-size:1.05rem;font-weight:800;margin:6px 0">${esc(b.title)}</div>
                 ${b.sponsor ? `<div style="font-size:0.72rem;color:#FEF08A;font-weight:600">Powered by ${esc(b.sponsor)}</div>` : ''}
@@ -423,6 +425,10 @@
       ` : ''}
 
       <!-- Hall of Achievements Trophy Wall -->
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0 8px">
+        <strong style="font-size:0.94rem;color:#0F5132">🏆 Hall of Achievements</strong>
+        <span style="font-size:0.7rem;color:#64748B;font-weight:600">Live Community Impact</span>
+      </div>
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px;text-align:center">
         <div style="padding:8px 4px;border-radius:12px;background:#ECFDF5"><strong style="display:block;font-size:0.98rem;color:#065F46">${totals.bottles}</strong><span style="font-size:0.64rem;color:#475569">♻️ Bottles</span></div>
         <div style="padding:8px 4px;border-radius:12px;background:#EFF6FF"><strong style="display:block;font-size:0.98rem;color:#1D4ED8">${totals.volunteers}</strong><span style="font-size:0.64rem;color:#475569">👥 Heroes</span></div>

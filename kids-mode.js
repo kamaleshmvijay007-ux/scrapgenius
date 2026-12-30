@@ -1175,9 +1175,9 @@ window.SG_KIDS = (function () {
       const f = ev.target.files && ev.target.files[0];
       const msg = body.querySelector('#sgkTreePhotoMsg');
       if (!f) return;
-      if (window.SG_SENTINEL && typeof window.SG_SENTINEL.validateUploadFile === 'function') {
-        const chk = window.SG_SENTINEL.validateUploadFile(f);
-        if (!chk.ok) { msg.textContent = chk.reason || 'Unsafe file blocked.'; return; }
+      if (window.SG_SENTINEL && typeof window.SG_SENTINEL.scanFile === 'function') {
+        const chk = window.SG_SENTINEL.scanFile(f);
+        if (!chk.safe) { msg.textContent = chk.reason || 'Unsafe file blocked.'; return; }
       }
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || f.size > 5 * 1024 * 1024) {
         msg.textContent = 'Only JPG/PNG/WEBP under 5MB allowed.';
@@ -1409,7 +1409,7 @@ window.SG_KIDS = (function () {
           <p>First <strong>N free days</strong> (default 30), then Parent-PIN paid pass at your exact ₹ price. Live syncs via Render backend.</p>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px">
         <label style="font-size:.76rem;color:var(--muted)">Kids Mode
           <select id="sgkDevEnabled" class="dev-input" style="margin:4px 0 0">
             <option value="true" ${cfg.enabled ? 'selected' : ''}>ON (Visible on Login)</option>

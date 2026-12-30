@@ -169,8 +169,8 @@ window.SG_DEV_CTRL = (function () {
       const game = safeParse(localStorage.getItem('scrapgenius_game_v2'), null);
       if (game && typeof game === 'object') {
         const currXp = Number(game.xp || 0);
-        const currLv = Math.min(25, Math.max(1, Math.floor(Math.sqrt(currXp / 40)) + 1));
-        const targetLv = Math.max(1, Math.min(25, currLv + Number(cmd.delta !== undefined ? cmd.delta : cmd.value || 0)));
+        const currLv = Math.min(100, Math.max(1, Math.floor(Math.sqrt(currXp / 40)) + 1));
+        const targetLv = Math.max(1, Math.min(100, currLv + Number(cmd.delta !== undefined ? cmd.delta : cmd.value || 0)));
         const targetXp = targetLv <= 1 ? 0 : Math.pow(targetLv - 1, 2) * 40;
         game.xp = targetXp;
         game.score = Math.min(Number(game.score || 0), targetXp * 2);

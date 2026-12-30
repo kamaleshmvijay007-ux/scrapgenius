@@ -6747,8 +6747,8 @@ window.SG_DEV_CTRL = (function () {
       const game = safeParse(localStorage.getItem('scrapgenius_game_v2'), null);
       if (game && typeof game === 'object') {
         const currXp = Number(game.xp || 0);
-        const currLv = Math.min(25, Math.max(1, Math.floor(Math.sqrt(currXp / 40)) + 1));
-        const targetLv = Math.max(1, Math.min(25, currLv + Number(cmd.delta !== undefined ? cmd.delta : cmd.value || 0)));
+        const currLv = Math.min(100, Math.max(1, Math.floor(Math.sqrt(currXp / 40)) + 1));
+        const targetLv = Math.max(1, Math.min(100, currLv + Number(cmd.delta !== undefined ? cmd.delta : cmd.value || 0)));
         const targetXp = targetLv <= 1 ? 0 : Math.pow(targetLv - 1, 2) * 40;
         game.xp = targetXp;
         game.score = Math.min(Number(game.score || 0), targetXp * 2);
@@ -9084,7 +9084,7 @@ window.SG_PRICE_HUB = (function () {
     return (window.SG_API && window.SG_API.BASE_URL) ? window.SG_API.BASE_URL : 'https://scrapgenius-backend.onrender.com';
   }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
-  function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function num(v, min, max, fb) {
     const n = Number(v);
     return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n * 100) / 100)) : fb;
@@ -9408,7 +9408,7 @@ window.SG_PRICE_HUB = (function () {
           <!-- 4. Year-2 Rare Pets + Kids Zone + Donations -->
           <div style="margin:12px 0;padding:12px;border-radius:14px;background:var(--surface-2);border:1px solid var(--border)">
             <h3 style="margin:0 0 8px;font-size:.94rem">4️⃣ Rare Eco Pets, Kids Eco Zone &amp; Donation Cash Fund</h3>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:10px">
               ${inp('ph_pet_peacock', '🦚 Royal Peacock (₹)', h.pets.peacock, { min: 0, step: '1' })}
               ${inp('ph_pet_turtle', '✨ Golden Turtle (₹)', h.pets.golden_turtle, { min: 0, step: '1' })}
               ${inp('ph_pet_phoenix', '🔥 Solar Phoenix (₹)', h.pets.phoenix, { min: 0, step: '1' })}
@@ -9431,7 +9431,7 @@ window.SG_PRICE_HUB = (function () {
               <label style="font-size:.75rem;color:var(--muted);display:block">💰 Presets (₹ comma list)
                 <input id="ph_don_presets" class="dev-input" style="margin:4px 0 0" type="text" value="${esc(presetsStr)}" />
               </label>
-              ${inp('ph_fg_user_lv', '🧑 User Free Adv Lv (1–25)', h.featureGate.userFreeAdvLv, { min: 1, step: '1' })}
+              ${inp('ph_fg_user_lv', '🧑 User Free Adv Lv (1–100)', h.featureGate.userFreeAdvLv, { min: 1, step: '1' })}
               ${inp('ph_fg_kids_lv', '🧒 Kids Free Adv Lv (1–10)', h.featureGate.kidsFreeAdvLv, { min: 1, step: '1' })}
               <label style="font-size:.75rem;color:var(--muted);display:block">🔒 Kids Lock Rule
                 <select id="ph_fg_kids_mode" class="dev-input" style="margin:4px 0 0">
@@ -9770,7 +9770,7 @@ window.SG_BILLING = (function () {
       monthlyInr: 199,
       yearlyInr: 1899,
       maxTier: 2,
-      maxLevelLabel: 'Lv.1 – Lv.25 (All)',
+      maxLevelLabel: 'Lv.1 – Lv.100 (All)',
       canSell: true,
       canVoiceCoach: true,
       canBidAuction: true,
@@ -9779,7 +9779,7 @@ window.SG_BILLING = (function () {
         'Everything in Pro Maker (Login required)',
         '🏷️ Sell Items in 4-Angle Marketplace',
         '🔨 Weekly Auction Bidding & Priority',
-        'Unlocks Tier 3: Master & Elite Lab (Lv.13–Lv.25)',
+        'Unlocks Tier 3: Master & Elite Lab (Lv.13–Lv.100)',
         '2.2× XP + 30-day home plan & savings guide'
       ]
     }
@@ -14387,7 +14387,7 @@ window.SG_GENIUS = (function () {
     panel.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <strong style="font-size:1rem">💬 Complaints & Feedback Centre (Audited)</strong>
-        <span style="font-size:0.72rem;padding:3px 9px;border-radius:999px;background:#065F46;color:#A7F3D0;font-weight:700">v73 LIVE</span>
+        <span style="font-size:0.72rem;padding:3px 9px;border-radius:999px;background:#065F46;color:#A7F3D0;font-weight:700">LIVE</span>
       </div>
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px;text-align:center">
         <div style="background:#0b1511;padding:8px;border-radius:10px"><div style="font-size:1.1rem;font-weight:800;color:#60A5FA">${openCnt}</div><div style="font-size:0.68rem;color:#94A3B8">Open</div></div>
@@ -17600,11 +17600,13 @@ window.SG_GENIUS = (function () {
 
       <!-- Sliding Banner Boards -->
       ${banners.length ? `
-        <div style="display:flex;gap:10px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px;margin-bottom:12px">
+        <div style="${readOnlyWebsite
+          ? 'display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:16px'
+          : 'display:flex;gap:10px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px;margin-bottom:12px'}">
           ${banners.map((b) => {
             const img = safeUrl(b.imageUrl);
             return `
-              <div style="flex:0 0 88%;max-width:420px;min-height:118px;border-radius:16px;padding:16px;box-sizing:border-box;color:#fff;position:relative;overflow:hidden;background:${img ? `linear-gradient(rgba(0,0,0,0.42),rgba(0,0,0,0.6)),url('${esc(img)}') center/cover` : (THEME_GRAD[b.theme] || THEME_GRAD.emerald)}">
+              <div style="${readOnlyWebsite ? 'min-width:0;' : 'flex:0 0 88%;max-width:420px;'}min-height:124px;border-radius:16px;padding:16px;box-sizing:border-box;color:#fff;position:relative;overflow:hidden;background:${img ? `linear-gradient(rgba(0,0,0,0.42),rgba(0,0,0,0.6)),url('${esc(img)}') center/cover` : (THEME_GRAD[b.theme] || THEME_GRAD.emerald)}">
                 <span style="font-size:0.68rem;font-weight:700;letter-spacing:0.4px;opacity:0.9">📌 FEATURED BANNER</span>
                 <div style="font-size:1.05rem;font-weight:800;margin:6px 0">${esc(b.title)}</div>
                 ${b.sponsor ? `<div style="font-size:0.72rem;color:#FEF08A;font-weight:600">Powered by ${esc(b.sponsor)}</div>` : ''}
@@ -17615,6 +17617,10 @@ window.SG_GENIUS = (function () {
       ` : ''}
 
       <!-- Hall of Achievements Trophy Wall -->
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0 8px">
+        <strong style="font-size:0.94rem;color:#0F5132">🏆 Hall of Achievements</strong>
+        <span style="font-size:0.7rem;color:#64748B;font-weight:600">Live Community Impact</span>
+      </div>
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px;text-align:center">
         <div style="padding:8px 4px;border-radius:12px;background:#ECFDF5"><strong style="display:block;font-size:0.98rem;color:#065F46">${totals.bottles}</strong><span style="font-size:0.64rem;color:#475569">♻️ Bottles</span></div>
         <div style="padding:8px 4px;border-radius:12px;background:#EFF6FF"><strong style="display:block;font-size:0.98rem;color:#1D4ED8">${totals.volunteers}</strong><span style="font-size:0.64rem;color:#475569">👥 Heroes</span></div>
@@ -19866,9 +19872,9 @@ window.SG_KIDS = (function () {
       const f = ev.target.files && ev.target.files[0];
       const msg = body.querySelector('#sgkTreePhotoMsg');
       if (!f) return;
-      if (window.SG_SENTINEL && typeof window.SG_SENTINEL.validateUploadFile === 'function') {
-        const chk = window.SG_SENTINEL.validateUploadFile(f);
-        if (!chk.ok) { msg.textContent = chk.reason || 'Unsafe file blocked.'; return; }
+      if (window.SG_SENTINEL && typeof window.SG_SENTINEL.scanFile === 'function') {
+        const chk = window.SG_SENTINEL.scanFile(f);
+        if (!chk.safe) { msg.textContent = chk.reason || 'Unsafe file blocked.'; return; }
       }
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || f.size > 5 * 1024 * 1024) {
         msg.textContent = 'Only JPG/PNG/WEBP under 5MB allowed.';
@@ -20100,7 +20106,7 @@ window.SG_KIDS = (function () {
           <p>First <strong>N free days</strong> (default 30), then Parent-PIN paid pass at your exact ₹ price. Live syncs via Render backend.</p>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px">
         <label style="font-size:.76rem;color:var(--muted)">Kids Mode
           <select id="sgkDevEnabled" class="dev-input" style="margin:4px 0 0">
             <option value="true" ${cfg.enabled ? 'selected' : ''}>ON (Visible on Login)</option>

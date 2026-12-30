@@ -4206,14 +4206,16 @@ body.visitor-mode #sgGuideBotBackdrop,
 body.visitor-mode #sgNotifyBtn,
 body.visitor-mode #sgNotifyBackdrop,
 body.visitor-mode #sgSupportFab,
-body.visitor-mode #sgSupportBackdrop {
+body.visitor-mode #sgSupportBackdrop,
+body.visitor-mode #sgRecyclerFab,
+body.visitor-mode #sgRecyclerBackdrop {
   display: none !important;
 }
-body.visitor-mode .nav-tab:not([data-view="market"]),
-body.visitor-mode .bnav-btn:not([data-view="market"]) {
+body.visitor-mode .nav-tab:not([data-view="market"]):not([data-events-tab="1"]),
+body.visitor-mode .bnav-btn:not([data-view="market"]):not([data-events-tab="1"]) {
   opacity: 0.62;
 }
-body.visitor-mode .nav-tab:not([data-view="market"])::after {
+body.visitor-mode .nav-tab:not([data-view="market"]):not([data-events-tab="1"])::after {
   content: " 🔒";
   font-size: 0.7rem;
 }
@@ -5474,3 +5476,172 @@ html, body {
     line-height: 1.3 !important;
   }
 }
+
+/* ========================================================
+   v116: Responsive Header, 7-Tab Bottom Nav & Clean FABs
+   ======================================================== */
+html, body {
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+/* Hide floating User App FABs on Login/Showcase Gate so zero text overlaps */
+body.auth-locked #sgGuideBotFab,
+body.auth-locked #sgSupportFab,
+body.auth-locked #sgNotifyBtn,
+body.auth-locked #sgRecyclerFab {
+  display: none !important;
+}
+
+/* Login Showcase bottom chips never clip */
+.gate-photo-scrim {
+  padding-bottom: 16px !important;
+}
+.gate-photo-bottom {
+  padding-bottom: 4px !important;
+}
+.gate-engagement-row {
+  padding-bottom: 2px;
+}
+
+/* Desktop Header: crisp single-row fit at 1280px with zero right-edge overflow */
+@media (min-width: 721px) {
+  .topbar {
+    width: 100%;
+    max-width: 100vw;
+  }
+  .topbar-inner {
+    max-width: 1280px;
+    padding: 8px 12px;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .brand {
+    gap: 7px;
+    flex-shrink: 0;
+  }
+  .brand-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .brand-name {
+    font-size: 1.02rem;
+    white-space: nowrap;
+  }
+  .desktop-nav {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    min-width: 0;
+    flex: 1 1 auto;
+    justify-content: center;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .desktop-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .nav-tab {
+    padding: 6px 8px;
+    font-size: 0.77rem;
+    gap: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .topbar-actions {
+    gap: 4px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .lang-btn {
+    padding: 4px 6px;
+    font-size: 0.71rem;
+  }
+  .plans-nav-chip,
+  .auth-nav-btn,
+  .net-pill {
+    padding: 5px 8px;
+    font-size: 0.73rem;
+    white-space: nowrap;
+  }
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
+}
+@media (min-width: 721px) and (max-width: 1360px) {
+  .brand-sub { display: none; }
+}
+@media (min-width: 721px) and (max-width: 1120px) {
+  .topbar-inner {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .desktop-nav {
+    order: 3;
+    flex: 1 0 100%;
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Mobile 390px: 7-tab equal grid bottom nav — zero clipping on Events or Hub */
+@media (max-width: 720px) {
+  .bottom-nav {
+    display: grid !important;
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+    padding: 6px 2px calc(6px + env(safe-area-inset-bottom)) !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    box-sizing: border-box !important;
+  }
+  .bnav-btn {
+    padding: 4px 1px !important;
+    font-size: 0.6rem !important;
+    gap: 2px !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    border-radius: 10px !important;
+  }
+  .bnav-ico {
+    font-size: 1.05rem !important;
+    line-height: 1.05 !important;
+  }
+  .main-content {
+    padding-bottom: 138px !important;
+  }
+  .feed-header {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+  }
+  .mkt-filter-pill {
+    padding: 6px 10px !important;
+    font-size: 0.73rem !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+  #sgGuideBotFab,
+  #sgRecyclerFab,
+  #sgSupportFab,
+  #sgNotifyBtn {
+    transform: scale(0.9);
+    transform-origin: bottom right;
+  }
+  #sgSupportFab,
+  #sgNotifyBtn {
+    transform-origin: bottom left;
+  }
+  #sgGuideBotFab { bottom: 108px !important; right: 6px !important; }
+  #sgRecyclerFab { bottom: 70px !important; right: 6px !important; }
+  #sgNotifyBtn { bottom: 108px !important; left: 6px !important; }
+  #sgSupportFab { bottom: 70px !important; left: 6px !important; }
+}
+

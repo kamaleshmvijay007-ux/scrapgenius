@@ -178,7 +178,7 @@
     panel.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <strong style="font-size:1rem">🔍 Single User 360° Monitor & Search</strong>
-        <span style="font-size:0.72rem;padding:3px 9px;border-radius:999px;background:#065F46;color:#A7F3D0;font-weight:700">v71 LIVE</span>
+        <span style="font-size:0.72rem;padding:3px 9px;border-radius:999px;background:#065F46;color:#A7F3D0;font-weight:700">LIVE</span>
       </div>
       ${alerts.length ? `
         <div style="margin-bottom:10px;padding:9px 11px;border-radius:10px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.4);font-size:0.78rem;color:#FECACA">

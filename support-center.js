@@ -190,7 +190,7 @@
     panel.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <strong style="font-size:1rem">💬 Complaints & Feedback Centre (Audited)</strong>
-        <span style="font-size:0.72rem;padding:3px 9px;border-radius:999px;background:#065F46;color:#A7F3D0;font-weight:700">v73 LIVE</span>
+        <span style="font-size:0.72rem;padding:3px 9px;border-radius:999px;background:#065F46;color:#A7F3D0;font-weight:700">LIVE</span>
       </div>
       <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px;text-align:center">
         <div style="background:#0b1511;padding:8px;border-radius:10px"><div style="font-size:1.1rem;font-weight:800;color:#60A5FA">${openCnt}</div><div style="font-size:0.68rem;color:#94A3B8">Open</div></div>
