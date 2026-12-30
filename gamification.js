@@ -36,8 +36,57 @@ window.SG_GAME = (function () {
     { level: 22, minXp: 15200, badge: '🏅', band: 'ELITE', planReq: 'master', color: '#6A2794', unlock: { tanglish: 'Community clean-up lead tag', tamil: 'சமூக தூய்மை தலைவர் டேக்', english: 'Community clean-up lead tag' }, title: { tanglish: 'Clean-City Icon', tamil: 'தூய்மை நகர அடையாளம்', english: 'Clean-City Icon' } },
     { level: 23, minXp: 16840, badge: '🌏', band: 'LEGEND', planReq: 'master', color: '#B87209', unlock: { tanglish: 'Big space makeover kit', tamil: 'பெரிய இட மறுவடிவமைப்பு', english: 'Big space makeover kit' }, title: { tanglish: 'Planet Builder', tamil: 'பூமி பில்டர்', english: 'Planet Builder' } },
     { level: 24, minXp: 18600, badge: '💎', band: 'LEGEND', planReq: 'master', color: '#A66405', unlock: { tanglish: 'Verified Seller Trust Halo', tamil: 'நம்பகமான விற்பனையாளர் ஒளிவட்டம்', english: 'Verified Seller Trust Halo' }, title: { tanglish: 'Earth Legend', tamil: 'பூமி சாதனையாளர்', english: 'Earth Legend' } },
-    { level: 25, minXp: 20500, badge: '👑', band: 'GRAND MASTER', planReq: 'master', color: '#945602', unlock: { tanglish: 'All 25 Levels + Hall of Fame', tamil: 'அனைத்து 25 நிலை + புகழ் கூடம்', english: 'All 25 Levels + Hall of Fame' }, title: { tanglish: 'Grand Master', tamil: 'கிராண்ட் மாஸ்டர்', english: 'Grand Master' } }
+    { level: 25, minXp: 20500, badge: '👑', band: 'GRAND MASTER', planReq: 'master', color: '#945602', unlock: { tanglish: 'Year 1 Complete • Hall of Fame', tamil: 'ஆண்டு 1 நிறைவு • புகழ் கூடம்', english: 'Year 1 Complete • Hall of Fame' }, title: { tanglish: 'Grand Master', tamil: 'கிராண்ட் மாஸ்டர்', english: 'Grand Master' } }
   ];
+
+  // Expand to 100 Levels (4-Year Long-Term Prestige System)
+  // Year 2 (Lv.26–50): City Hero & Eco Pet Companion
+  // Year 3 (Lv.51–75): Planet Architect
+  // Year 4 (Lv.76–100): Earth Legend
+  (function extendTo100Levels() {
+    let xp = 20500;
+    const y2Badges = ['🐾', '🐕', '🐦', '🐢', '🦊'];
+    const y3Badges = ['🌍', '🏛️', '⚡', '🔬', '🌟'];
+    const y4Badges = ['💎', '👑', '🏆', '🌈', '☀️'];
+    for (let lv = 26; lv <= 100; lv++) {
+      const step = lv <= 50 ? 2000 + (lv - 25) * 40 : lv <= 75 ? 3200 + (lv - 50) * 60 : 4800 + (lv - 75) * 80;
+      xp += step;
+      if (lv <= 50) {
+        SCORE_LEVELS.push({
+          level: lv,
+          minXp: xp,
+          badge: y2Badges[lv % y2Badges.length],
+          band: 'CITY HERO • PETS',
+          planReq: 'master',
+          color: '#0F766E',
+          unlock: { tanglish: `Year 2 Pet Perk Lv.${lv}`, tamil: `ஆண்டு 2 செல்லப்பிராணி சிறப்பு Lv.${lv}`, english: `Year 2 Pet Perk Lv.${lv}` },
+          title: { tanglish: `City Hero ${lv}`, tamil: `நகர நாயகன் ${lv}`, english: `City Hero ${lv}` }
+        });
+      } else if (lv <= 75) {
+        SCORE_LEVELS.push({
+          level: lv,
+          minXp: xp,
+          badge: y3Badges[lv % y3Badges.length],
+          band: 'PLANET ARCHITECT',
+          planReq: 'master',
+          color: '#1D4ED8',
+          unlock: { tanglish: `Year 3 Architect Perk Lv.${lv}`, tamil: `ஆண்டு 3 கட்டிடக்கலை சிறப்பு Lv.${lv}`, english: `Year 3 Architect Perk Lv.${lv}` },
+          title: { tanglish: `Planet Architect ${lv}`, tamil: `பூமி கலைஞர் ${lv}`, english: `Planet Architect ${lv}` }
+        });
+      } else {
+        SCORE_LEVELS.push({
+          level: lv,
+          minXp: xp,
+          badge: y4Badges[lv % y4Badges.length],
+          band: lv === 100 ? 'IMMORTAL LEGEND' : 'EARTH LEGEND',
+          planReq: 'master',
+          color: '#B45309',
+          unlock: { tanglish: lv === 100 ? 'Lv.100 Founder Hall of Fame!' : `Year 4 Legend Perk Lv.${lv}`, tamil: lv === 100 ? 'Lv.100 நிறுவனர் புகழ் கூடம்!' : `ஆண்டு 4 சாதனையாளர் சிறப்பு Lv.${lv}`, english: lv === 100 ? 'Lv.100 Founder Hall of Fame!' : `Year 4 Legend Perk Lv.${lv}` },
+          title: { tanglish: lv === 100 ? 'Earth Immortal' : `Earth Legend ${lv}`, tamil: lv === 100 ? 'பூமி சாகாவரம்' : `பூமி சாதனையாளர் ${lv}`, english: lv === 100 ? 'Earth Immortal' : `Earth Legend ${lv}` }
+        });
+      }
+    }
+  })();
 
   // Blueprint tier challenge curve: Beginner (Lv.1–5 Free) -> Pro (Lv.6–12) -> Master (Lv.13–25)
   const TIER_PROGRESSION = [
