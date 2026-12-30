@@ -173,11 +173,22 @@
 
   function speakText(text) {
     try {
+      const lang = getLang();
+      if (window.SG_VOICE && typeof window.SG_VOICE.speakFriendly === 'function') {
+        window.SG_VOICE.speakFriendly(text, lang);
+        return;
+      }
       if (!('speechSynthesis' in window)) return;
       window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = getLang() === 'tamil' ? 'ta-IN' : 'en-IN';
-      u.rate = 0.96;
+      const cleaned = String(text || '')
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ' ')
+        .replace(/[*#`~_]/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+      const u = new SpeechSynthesisUtterance(cleaned);
+      u.lang = lang === 'tamil' ? 'ta-IN' : 'en-IN';
+      u.rate = 0.99;
+      u.pitch = 1.03;
       window.speechSynthesis.speak(u);
     } catch (_) {}
   }

@@ -1,4 +1,4 @@
-/* ScrapGenius Core Bundle (v106) — 49 modules */
+/* ScrapGenius Core Bundle (v107) — 49 modules */
 
 ;
 /* === data.js === */
@@ -9895,54 +9895,171 @@ window.SG_VOICE = (function () {
   let onCommandCb = null;
   let onStateCb = null;
 
+  let cachedVoices = [];
+  function loadVoices() {
+    if (!hasTts || !window.speechSynthesis.getVoices) return [];
+    const list = window.speechSynthesis.getVoices() || [];
+    if (list.length) cachedVoices = list;
+    return cachedVoices;
+  }
+  if (hasTts) {
+    loadVoices();
+    try {
+      if (typeof window.speechSynthesis.addEventListener === 'function') {
+        window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
+      } else {
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+      }
+    } catch (_) {}
+  }
+
   function langCodeFor(lang) {
     if (lang === 'tamil') return 'ta-IN';
     return 'en-IN';
   }
 
-  function pickVoice(lang) {
-    if (!hasTts) return null;
-    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-    const target = langCodeFor(lang).toLowerCase();
-    return (
-      voices.find((v) => String(v.lang).toLowerCase() === target) ||
-      voices.find((v) => String(v.lang).toLowerCase().startsWith(target.split('-')[0])) ||
-      voices.find((v) => String(v.lang).toLowerCase().includes('in')) ||
-      voices[0] ||
-      null
-    );
+  function scoreVoice(v, targetLang, mode) {
+    const lang = String(v.lang || '').toLowerCase();
+    const name = String(v.name || '').toLowerCase();
+    const prefix = targetLang.split('-')[0];
+    let s = 0;
+    if (lang === targetLang) s += 50;
+    else if (lang.startsWith(prefix)) s += 35;
+    else if (lang.includes('in')) s += 20;
+    else if (prefix === 'en' && lang.startsWith('en')) s += 12;
+
+    // Prefer modern natural / neural voices over stiff robotic ones
+    if (/natural|neural|wavenet|enhanced|premium|online|google/.test(name)) s += 26;
+    if (/microsoft|samantha|aria|jenny|neerja|heera|pallavi|vani|kavya|swara|aditi|raveena|tessa|karen|veena/.test(name)) s += 14;
+    if (/compact|espeak|festival|robot/.test(name)) s -= 30;
+    if (mode === 'kids') {
+      if (/female|woman|girl|child|neerja|heera|pallavi|vani|kavya|aditi|veena|samantha|jenny|aria|google/.test(name)) s += 16;
+      if (/male|man|rishi|prabhat|valluvar|daniel|david/.test(name)) s -= 6;
+    } else {
+      if (/neerja|rishi|prabhat|pallavi|valluvar|heera|veena|google|natural|neural/.test(name)) s += 10;
+    }
+    return s;
   }
 
+  function pickVoice(lang, mode = 'friend') {
+    if (!hasTts) return null;
+    const voices = loadVoices();
+    if (!voices.length) return null;
+    const target = langCodeFor(lang).toLowerCase();
+    let best = voices[0];
+    let bestScore = -999;
+    for (const v of voices) {
+      const sc = scoreVoice(v, target, mode);
+      if (sc > bestScore) { bestScore = sc; best = v; }
+    }
+    return best;
+  }
+
+  function cleanForSpeech(raw) {
+    return String(raw || '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/https?:\/\/\S+/g, ' link ')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ' ')
+      .replace(/\*\*|__|[*#`~]/g, '')
+      .replace(/₹\s*(\d+(?:\.\d+)?)/g, '$1 rupees')
+      .replace(/\bLv\.\s*(\d+)/gi, 'Level $1')
+      .replace(/\s*->\s*|→/g, ', then ')
+      .replace(/\s*\/\s*/g, ' or ')
+      .replace(/\s*•\s*/g, '. ')
+      .replace(/\s*\|\s*/g, ', ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  function splitChunks(text, maxLen = 170) {
+    const clean = cleanForSpeech(text);
+    if (!clean) return [];
+    const parts = clean.split(/(?<=[.!?।])\s+/);
+    const out = [];
+    let buf = '';
+    for (const p of parts) {
+      const piece = p.trim();
+      if (!piece) continue;
+      if ((buf + ' ' + piece).trim().length <= maxLen) {
+        buf = (buf ? buf + ' ' : '') + piece;
+      } else {
+        if (buf) out.push(buf);
+        buf = piece.length <= maxLen ? piece : piece.slice(0, maxLen);
+      }
+    }
+    if (buf) out.push(buf);
+    return out;
+  }
+
+  let speakToken = 0;
   function emitState(st, extra = {}) {
     if (onStateCb) {
       try { onStateCb({ active, speaking, state: st, ...extra }); } catch (_) {}
     }
   }
 
-  function speak(text, lang = langMode) {
+  function speak(text, lang = langMode, opts = {}) {
     if (!hasTts || !text) return;
+    const mode = opts.mode === 'kids' ? 'kids' : 'friend';
+    const chunks = splitChunks(text);
+    if (!chunks.length) return;
     try {
+      speakToken += 1;
+      const myToken = speakToken;
       window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(String(text));
-      const v = pickVoice(lang);
-      if (v) u.voice = v;
-      u.lang = langCodeFor(lang);
-      u.rate = 1.0;
-      u.pitch = 1.06;
-      u.onstart = () => {
-        speaking = true;
-        emitState('speaking', { reply: text });
+      const v = pickVoice(lang, mode);
+      const targetLang = langCodeFor(lang);
+      const rate = opts.rate !== undefined ? opts.rate : (mode === 'kids' ? 0.89 : 0.99);
+      const pitch = opts.pitch !== undefined ? opts.pitch : (mode === 'kids' ? 1.18 : 1.03);
+      const volume = opts.volume !== undefined ? opts.volume : (mode === 'kids' ? 0.90 : 1.0);
+
+      let idx = 0;
+      const playNext = () => {
+        if (myToken !== speakToken) return;
+        if (idx >= chunks.length) {
+          speaking = false;
+          emitState(active ? 'listening' : 'idle', { reply: text });
+          return;
+        }
+        const u = new SpeechSynthesisUtterance(chunks[idx]);
+        if (v) u.voice = v;
+        u.lang = targetLang;
+        u.rate = rate;
+        u.pitch = pitch;
+        u.volume = volume;
+        if (idx === 0) {
+          u.onstart = () => {
+            if (myToken !== speakToken) return;
+            speaking = true;
+            emitState('speaking', { reply: text });
+          };
+        }
+        u.onend = () => {
+          idx += 1;
+          setTimeout(playNext, mode === 'kids' ? 150 : 90);
+        };
+        u.onerror = () => {
+          speaking = false;
+          emitState(active ? 'listening' : 'idle');
+        };
+        window.speechSynthesis.speak(u);
       };
-      u.onend = () => {
-        speaking = false;
-        emitState(active ? 'listening' : 'idle', { reply: text });
-      };
-      u.onerror = () => {
-        speaking = false;
-        emitState(active ? 'listening' : 'idle');
-      };
-      window.speechSynthesis.speak(u);
+      playNext();
     } catch (_) {}
+  }
+
+  function speakFriendly(text, lang = langMode) {
+    return speak(text, lang, { mode: 'friend', rate: 0.99, pitch: 1.03, volume: 1.0 });
+  }
+
+  function speakCute(text, lang = langMode, style = 'soft') {
+    const playful = style === 'playful';
+    return speak(text, lang, {
+      mode: 'kids',
+      rate: playful ? 0.94 : 0.89,
+      pitch: playful ? 1.24 : 1.18,
+      volume: 0.90
+    });
   }
 
   function parseCommand(rawTranscript) {
@@ -10069,8 +10186,12 @@ window.SG_VOICE = (function () {
     supportsSpeech: () => hasTts,
     supportsMic: () => Boolean(Rec),
     isActive: () => active,
+    pickVoice,
+    cleanForSpeech,
     parseCommand,
     speak,
+    speakFriendly,
+    speakCute,
     start,
     stop,
     setLang
@@ -14511,11 +14632,22 @@ window.SG_GENIUS = (function () {
 
   function speakText(text) {
     try {
+      const lang = getLang();
+      if (window.SG_VOICE && typeof window.SG_VOICE.speakFriendly === 'function') {
+        window.SG_VOICE.speakFriendly(text, lang);
+        return;
+      }
       if (!('speechSynthesis' in window)) return;
       window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = getLang() === 'tamil' ? 'ta-IN' : 'en-IN';
-      u.rate = 0.96;
+      const cleaned = String(text || '')
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ' ')
+        .replace(/[*#`~_]/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+      const u = new SpeechSynthesisUtterance(cleaned);
+      u.lang = lang === 'tamil' ? 'ta-IN' : 'en-IN';
+      u.rate = 0.99;
+      u.pitch = 1.03;
       window.speechSynthesis.speak(u);
     } catch (_) {}
   }
@@ -17709,7 +17841,7 @@ window.SG_KIDS = (function () {
       code: 'en-IN',
       label: 'Tanglish',
       buddyName: 'Kutti Eco',
-      welcome: (n) => `Hai ${n}! Naan Kutti Eco! Innaikku namma oru super eco project pannalama?`,
+      welcome: (n) => `Hai ${n} chellam! Naan Kutti Eco. Innaikku namma oru cute eco project pannalama?`,
       callParentTitle: 'Amma / Appa va koopidunga! 👨‍👩‍👧',
       callParentBtn: '👨‍👩‍👧 Parent is here — Continue',
       doneBtn: '✅ Panniten!',
@@ -17720,7 +17852,7 @@ window.SG_KIDS = (function () {
       code: 'ta-IN',
       label: 'தமிழ்',
       buddyName: 'குட்டி ஈகோ',
-      welcome: (n) => `ஹாய் ${n}! நான் குட்டி ஈகோ! இன்னைக்கு நம்ம ஒரு சூப்பர் இயற்கை புராஜெக்ட் பண்ணலாமா?`,
+      welcome: (n) => `ஹாய் ${n} செல்லம்! நான் குட்டி ஈகோ. இன்னைக்கு நம்ம ஒரு அழகான இயற்கை புராஜெக்ட் பண்ணலாமா?`,
       callParentTitle: 'அம்மா / அப்பாவை கூப்பிடுங்கள்! 👨‍👩‍👧',
       callParentBtn: '👨‍👩‍👧 பெற்றோர் இருக்கிறார்கள் — தொடர்',
       doneBtn: '✅ முடித்தேன்!',
@@ -17731,7 +17863,7 @@ window.SG_KIDS = (function () {
       code: 'en-IN',
       label: 'English',
       buddyName: 'Kutti Eco',
-      welcome: (n) => `Hi ${n}! I am Kutti Eco, your eco friend! Ready for a fun project today?`,
+      welcome: (n) => `Hi sweetie ${n}! I am Kutti Eco, your little eco buddy. Shall we make something fun today?`,
       callParentTitle: 'Please Call Mom or Dad! 👨‍👩‍👧',
       callParentBtn: '👨‍👩‍👧 Parent is here — Continue',
       doneBtn: '✅ I did it!',
@@ -18527,6 +18659,7 @@ window.SG_KIDS = (function () {
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button id="sgkSpeakBtn" class="sgk-btn sm" type="button">🔊 Hear</button>
             <button id="sgkMuteBtn" class="sgk-btn gray sm" type="button">${voiceMuted ? '🔇 Muted' : '🔊 Sound ON'}</button>
+            <button id="sgkToneBtn" class="sgk-btn gray sm" type="button">${voiceStyle === 'playful' ? '🎵 Playful' : '🌸 Soft Cute'}</button>
             ${Object.keys(LANGS).map((k) => `<button class="sgk-btn sm ${prof.lang === k ? 'yellow' : 'gray'}" data-sgk-lang="${k}" type="button">${LANGS[k].label}</button>`).join('')}
           </div>
         </div>
@@ -18554,6 +18687,11 @@ window.SG_KIDS = (function () {
     shell.querySelector('#sgkParentBtn').addEventListener('click', () => askParentPin('Parent Corner', openParentCorner));
     shell.querySelector('#sgkSpeakBtn').addEventListener('click', () => speak(lastSpoken || L.welcome(prof.nickname)));
     shell.querySelector('#sgkMuteBtn').addEventListener('click', () => { voiceMuted = !voiceMuted; if (voiceMuted && window.speechSynthesis) window.speechSynthesis.cancel(); renderShell(); });
+    shell.querySelector('#sgkToneBtn').addEventListener('click', () => {
+      voiceStyle = voiceStyle === 'soft' ? 'playful' : 'soft';
+      speak(L.welcome(prof.nickname));
+      renderShell();
+    });
     shell.querySelectorAll('[data-sgk-lang]').forEach((b) => {
       b.addEventListener('click', () => {
         const p = getProfile();

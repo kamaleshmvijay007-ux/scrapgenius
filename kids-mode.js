@@ -32,7 +32,7 @@ window.SG_KIDS = (function () {
       code: 'en-IN',
       label: 'Tanglish',
       buddyName: 'Kutti Eco',
-      welcome: (n) => `Hai ${n}! Naan Kutti Eco! Innaikku namma oru super eco project pannalama?`,
+      welcome: (n) => `Hai ${n} chellam! Naan Kutti Eco. Innaikku namma oru cute eco project pannalama?`,
       callParentTitle: 'Amma / Appa va koopidunga! 👨‍👩‍👧',
       callParentBtn: '👨‍👩‍👧 Parent is here — Continue',
       doneBtn: '✅ Panniten!',
@@ -43,7 +43,7 @@ window.SG_KIDS = (function () {
       code: 'ta-IN',
       label: 'தமிழ்',
       buddyName: 'குட்டி ஈகோ',
-      welcome: (n) => `ஹாய் ${n}! நான் குட்டி ஈகோ! இன்னைக்கு நம்ம ஒரு சூப்பர் இயற்கை புராஜெக்ட் பண்ணலாமா?`,
+      welcome: (n) => `ஹாய் ${n} செல்லம்! நான் குட்டி ஈகோ. இன்னைக்கு நம்ம ஒரு அழகான இயற்கை புராஜெக்ட் பண்ணலாமா?`,
       callParentTitle: 'அம்மா / அப்பாவை கூப்பிடுங்கள்! 👨‍👩‍👧',
       callParentBtn: '👨‍👩‍👧 பெற்றோர் இருக்கிறார்கள் — தொடர்',
       doneBtn: '✅ முடித்தேன்!',
@@ -54,7 +54,7 @@ window.SG_KIDS = (function () {
       code: 'en-IN',
       label: 'English',
       buddyName: 'Kutti Eco',
-      welcome: (n) => `Hi ${n}! I am Kutti Eco, your eco friend! Ready for a fun project today?`,
+      welcome: (n) => `Hi sweetie ${n}! I am Kutti Eco, your little eco buddy. Shall we make something fun today?`,
       callParentTitle: 'Please Call Mom or Dad! 👨‍👩‍👧',
       callParentBtn: '👨‍👩‍👧 Parent is here — Continue',
       doneBtn: '✅ I did it!',
@@ -850,6 +850,7 @@ window.SG_KIDS = (function () {
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button id="sgkSpeakBtn" class="sgk-btn sm" type="button">🔊 Hear</button>
             <button id="sgkMuteBtn" class="sgk-btn gray sm" type="button">${voiceMuted ? '🔇 Muted' : '🔊 Sound ON'}</button>
+            <button id="sgkToneBtn" class="sgk-btn gray sm" type="button">${voiceStyle === 'playful' ? '🎵 Playful' : '🌸 Soft Cute'}</button>
             ${Object.keys(LANGS).map((k) => `<button class="sgk-btn sm ${prof.lang === k ? 'yellow' : 'gray'}" data-sgk-lang="${k}" type="button">${LANGS[k].label}</button>`).join('')}
           </div>
         </div>
@@ -877,6 +878,11 @@ window.SG_KIDS = (function () {
     shell.querySelector('#sgkParentBtn').addEventListener('click', () => askParentPin('Parent Corner', openParentCorner));
     shell.querySelector('#sgkSpeakBtn').addEventListener('click', () => speak(lastSpoken || L.welcome(prof.nickname)));
     shell.querySelector('#sgkMuteBtn').addEventListener('click', () => { voiceMuted = !voiceMuted; if (voiceMuted && window.speechSynthesis) window.speechSynthesis.cancel(); renderShell(); });
+    shell.querySelector('#sgkToneBtn').addEventListener('click', () => {
+      voiceStyle = voiceStyle === 'soft' ? 'playful' : 'soft';
+      speak(L.welcome(prof.nickname));
+      renderShell();
+    });
     shell.querySelectorAll('[data-sgk-lang]').forEach((b) => {
       b.addEventListener('click', () => {
         const p = getProfile();
