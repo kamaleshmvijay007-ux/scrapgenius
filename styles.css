@@ -4200,6 +4200,11 @@ html, body {
 }
 
 /* Visitor Read-Only Mode */
+body.visitor-mode .player-strip,
+body.visitor-mode #sgGuideBotFab,
+body.visitor-mode #sgGuideBotBackdrop {
+  display: none !important;
+}
 body.visitor-mode .nav-tab:not([data-view="market"]),
 body.visitor-mode .bnav-btn:not([data-view="market"]) {
   opacity: 0.62;

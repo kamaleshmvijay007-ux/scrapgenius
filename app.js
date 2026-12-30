@@ -4101,6 +4101,8 @@
     document.body.classList.add('visitor-mode');
     if ($('loginGateScreen')) $('loginGateScreen').hidden = true;
     if ($('visitorMarketBanner')) $('visitorMarketBanner').hidden = false;
+    const gb = document.getElementById('sgGuideBotBackdrop');
+    if (gb) gb.remove();
     switchView('market');
     if (SH) SH.updateWatermark();
     G.playSfx('pop');

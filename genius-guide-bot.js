@@ -194,6 +194,7 @@
   }
 
   function openModal(startTab) {
+    if (typeof document !== 'undefined' && document.body && document.body.classList.contains('visitor-mode')) return;
     const old = document.getElementById('sgGuideBotBackdrop');
     if (old) old.remove();
     const lang = getLang();

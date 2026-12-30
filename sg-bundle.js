@@ -1,4 +1,4 @@
-/* ScrapGenius Core Bundle (v112) — 50 modules */
+/* ScrapGenius Core Bundle (v113) — 50 modules */
 
 ;
 /* === data.js === */
@@ -14769,6 +14769,7 @@ window.SG_GENIUS = (function () {
   }
 
   function openModal(startTab) {
+    if (typeof document !== 'undefined' && document.body && document.body.classList.contains('visitor-mode')) return;
     const old = document.getElementById('sgGuideBotBackdrop');
     if (old) old.remove();
     const lang = getLang();
@@ -24217,6 +24218,8 @@ window.SG_KIDS = (function () {
     document.body.classList.add('visitor-mode');
     if ($('loginGateScreen')) $('loginGateScreen').hidden = true;
     if ($('visitorMarketBanner')) $('visitorMarketBanner').hidden = false;
+    const gb = document.getElementById('sgGuideBotBackdrop');
+    if (gb) gb.remove();
     switchView('market');
     if (SH) SH.updateWatermark();
     G.playSfx('pop');
