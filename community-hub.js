@@ -866,6 +866,7 @@
   let hiddenSiblings = [];
 
   function openCommunityTab() {
+    window.SG_EVENTS?.closeEventsTab?.();
     let sec = document.getElementById('sgCommunityHub');
     if (!sec) {
       mountCommunityHub();

@@ -526,7 +526,204 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 201, { ok: true, message: msg });
   }
 
-  return sendJson(res, 404, { ok: false, error: 'Not found' });
+  // --- Events, Banner Boards & Safe Eco Donation Hub (v104) ---
+  if (!server._sgEventsState) {
+    server._sgEventsState = {
+      banners: [
+        {
+          id: 'bnr-welcome',
+          title: 'Sunday Marina Clean-Up Drive',
+          sponsor: 'ScrapGenius Community',
+          theme: 'emerald',
+          imageUrl: '',
+          active: true
+        }
+      ],
+      events: [
+        {
+          id: 'evt-marina',
+          title: 'Chennai Marina Clean-Up & DIY Day',
+          theme: 'cleanup',
+          city: 'Chennai',
+          organizer: 'Chennai Green Squad',
+          dateTime: '2027-01-10T07:00',
+          status: 'UPCOMING',
+          story: 'Join us for a joyful morning clean-up, kids riddle corner, and bottle-planter DIY showcase!',
+          bottles: 0,
+          volunteers: 42,
+          trees: 0,
+          active: true
+        },
+        {
+          id: 'evt-coimbatore',
+          title: 'Green Campus 100-Tree Drive',
+          theme: 'tree',
+          city: 'Coimbatore',
+          organizer: 'Coimbatore Eco Club',
+          dateTime: '2026-12-20T08:00',
+          status: 'ACHIEVED',
+          story: 'Planted native saplings with college volunteers and recycled 380 plastic bottles into drip feeders.',
+          bottles: 380,
+          volunteers: 68,
+          trees: 100,
+          active: true
+        }
+      ],
+      donationConfig: {
+        cashEnabled: false, // Developer enables when ready for live cash fund
+        seedsEnabled: true,
+        nurseryEnabled: true,
+        petCareEnabled: true,
+        goals: { seeds: 200, nursery: 150, pet_care: 100, cash: 25000 },
+        presetsInr: [50, 100, 250, 500]
+      },
+      verifiedTotals: { seeds: 45, nursery: 28, pet_care: 16, cash: 0 }
+    };
+    server._sgPledges = new Map();
+  }
+
+  const evState = server._sgEventsState;
+  const pledgeMap = server._sgPledges;
+
+  if (req.method === 'GET' && url === '/api/events') {
+    const publicBanners = (evState.banners || []).filter((b) => b && b.active !== false);
+    const publicEvents = (evState.events || []).filter((e) => e && e.active !== false && e.status !== 'HIDDEN');
+    return origSendJson(200, {
+      ok: true,
+      banners: publicBanners,
+      events: publicEvents,
+      donationConfig: evState.donationConfig,
+      verifiedTotals: evState.verifiedTotals
+    });
+  }
+
+  if (req.method === 'POST' && url === '/api/donations/pledge') {
+    const body = await readBody(req);
+    const cat = String(body.category || '').trim();
+    const allowedCats = ['seeds', 'nursery', 'pet_care', 'cash'];
+    if (!allowedCats.includes(cat)) {
+      return origSendJson(400, { ok: false, error: 'Invalid donation category.' });
+    }
+    const cfg = evState.donationConfig;
+    if (cat === 'cash' && !cfg.cashEnabled) {
+      return origSendJson(403, { ok: false, error: 'Cash support fund is currently paused by Developer.' });
+    }
+    const qty = Math.max(1, Math.min(cat === 'cash' ? 50000 : 500, Math.round(Number(body.amount || 0))));
+    const note = String(body.note || '').trim().slice(0, 180);
+    const city = String(body.city || 'India').trim().slice(0, 40);
+    const donorName = String(body.donorName || 'Eco Supporter').trim().slice(0, 40);
+    if (/(<\s*script|javascript:|onerror\s*=|https?:\/\/|www\.|bit\.ly|t\.me|wa\.me)/i.test(note + ' ' + donorName + ' ' + city)) {
+      logEvent('DONATION_BLOCK', `Blocked unsafe link/script in pledge from ${ip}`);
+      return origSendJson(400, { ok: false, error: 'Links or scripts are not allowed in pledges.' });
+    }
+    const id = 'PLG-' + Date.now().toString(36).toUpperCase().slice(-6);
+    const pledge = {
+      id,
+      category: cat,
+      amount: qty,
+      city,
+      donorName,
+      note,
+      status: 'PENDING',
+      createdAt: new Date().toISOString()
+    };
+    pledgeMap.set(id, pledge);
+    sbInsert('sg_posts', { id, kind: 'donation_pledge', data: pledge });
+    logEvent('DONATION_PLEDGE', `New ${cat} pledge (${qty}) pending review`, id);
+    return origSendJson(201, { ok: true, pledgeId: id, status: 'PENDING' });
+  }
+
+  if (url === '/api/dev/events' || url === '/api/dev/donations' || url === '/api/dev/donations/verify') {
+    const fRec = devFailMap.get(ip) || { count: 0, lockUntil: 0 };
+    if (fRec.lockUntil && Date.now() < fRec.lockUntil) {
+      return origSendJson(429, { ok: false, error: 'Too many failed PIN attempts. Try again in 15 minutes.' });
+    }
+    if ((req.headers['x-dev-pin'] || '') !== DEV_PIN) {
+      fRec.count += 1;
+      if (fRec.count >= 5) {
+        fRec.lockUntil = Date.now() + 15 * 60 * 1000;
+        logEvent('DEV_PIN_LOCKOUT', `Locked IP ${ip} for 15 min after 5 failed PIN attempts`);
+      }
+      devFailMap.set(ip, fRec);
+      return origSendJson(401, { ok: false, error: 'Developer PIN required.' });
+    }
+    if (fRec.count) devFailMap.delete(ip);
+
+    if (req.method === 'POST' && url === '/api/dev/events') {
+      const body = await readBody(req);
+      if (Array.isArray(body.banners)) {
+        evState.banners = body.banners.slice(0, 12).map((b) => ({
+          id: String(b.id || ('bnr-' + Date.now().toString(36))).slice(0, 40),
+          title: String(b.title || 'Eco Banner').slice(0, 80),
+          sponsor: String(b.sponsor || '').slice(0, 60),
+          theme: String(b.theme || 'emerald').slice(0, 20),
+          imageUrl: /^https:\/\//i.test(String(b.imageUrl || '')) ? String(b.imageUrl).slice(0, 400) : '',
+          active: b.active !== false
+        }));
+      }
+      if (Array.isArray(body.events)) {
+        evState.events = body.events.slice(0, 30).map((e) => ({
+          id: String(e.id || ('evt-' + Date.now().toString(36))).slice(0, 40),
+          title: String(e.title || 'Eco Event').slice(0, 90),
+          theme: String(e.theme || 'cleanup').slice(0, 20),
+          city: String(e.city || 'Chennai').slice(0, 40),
+          organizer: String(e.organizer || 'Eco Group').slice(0, 60),
+          dateTime: String(e.dateTime || '').slice(0, 30),
+          status: ['UPCOMING', 'LIVE', 'ACHIEVED', 'HIDDEN'].includes(e.status) ? e.status : 'UPCOMING',
+          story: String(e.story || '').slice(0, 320),
+          bottles: Math.max(0, Math.round(Number(e.bottles || 0))),
+          volunteers: Math.max(0, Math.round(Number(e.volunteers || 0))),
+          trees: Math.max(0, Math.round(Number(e.trees || 0))),
+          active: e.active !== false
+        }));
+      }
+      if (body.donationConfig && typeof body.donationConfig === 'object') {
+        const dc = body.donationConfig;
+        evState.donationConfig = {
+          cashEnabled: Boolean(dc.cashEnabled),
+          seedsEnabled: dc.seedsEnabled !== false,
+          nurseryEnabled: dc.nurseryEnabled !== false,
+          petCareEnabled: dc.petCareEnabled !== false,
+          goals: {
+            seeds: Math.max(10, Math.round(Number(dc.goals?.seeds || 200))),
+            nursery: Math.max(10, Math.round(Number(dc.goals?.nursery || 150))),
+            pet_care: Math.max(10, Math.round(Number(dc.goals?.pet_care || 100))),
+            cash: Math.max(500, Math.round(Number(dc.goals?.cash || 25000)))
+          },
+          presetsInr: [50, 100, 250, 500]
+        };
+      }
+      sbInsert('sg_posts', {
+        id: 'cfg-events-' + Date.now().toString(36),
+        kind: 'config_events',
+        data: evState
+      });
+      logEvent('DEV_EVENTS_UPDATED', `Updated events(${evState.events.length}) & banners(${evState.banners.length})`);
+      return origSendJson(200, { ok: true, state: evState });
+    }
+
+    if (req.method === 'GET' && url === '/api/dev/donations') {
+      const list = Array.from(pledgeMap.values()).sort((a, b) => (b.createdAt > a.createdAt ? 1 : -1));
+      return origSendJson(200, { ok: true, pledges: list, verifiedTotals: evState.verifiedTotals });
+    }
+
+    if (req.method === 'POST' && url === '/api/dev/donations/verify') {
+      const body = await readBody(req);
+      const pid = String(body.pledgeId || '').trim();
+      const action = body.action === 'VERIFY' ? 'VERIFIED' : 'REJECTED';
+      const hit = pledgeMap.get(pid);
+      if (!hit) return origSendJson(404, { ok: false, error: 'Pledge not found.' });
+      if (hit.status === 'PENDING' && action === 'VERIFIED') {
+        evState.verifiedTotals[hit.category] = (evState.verifiedTotals[hit.category] || 0) + Number(hit.amount || 0);
+      }
+      hit.status = action;
+      hit.verifiedAt = new Date().toISOString();
+      logEvent('DONATION_' + action, `${pid} (${hit.category}: ${hit.amount}) marked ${action}`, pid);
+      return origSendJson(200, { ok: true, pledge: hit, verifiedTotals: evState.verifiedTotals });
+    }
+  }
+
+  return origSendJson(404, { ok: false, error: 'Not found' });
 });
 
 server.listen(PORT, () => {

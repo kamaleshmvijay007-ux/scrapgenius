@@ -52,10 +52,11 @@ const MODULES = [
   'referral-rewards.js',
   'share-card.js',
   'eco-cup.js',
+  'events-donations.js',
   'app.js'
 ];
 
-const parts = [`/* ScrapGenius Core Bundle (v103) — ${MODULES.length} modules */\n`];
+const parts = [`/* ScrapGenius Core Bundle (v104) — ${MODULES.length} modules */\n`];
 let rawTotal = 0;
 
 for (const file of MODULES) {
