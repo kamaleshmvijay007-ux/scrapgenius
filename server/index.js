@@ -102,12 +102,46 @@ function calcSettlement({ itemPriceInr, isGreen = true, courierSize = 'small', p
   };
 }
 
-function sendJson(res, status, obj) {
+const ALLOWED_ORIGINS = new Set([
+  'https://kamaleshmvijay007-ux.github.io',
+  'http://localhost:8080',
+  'http://localhost:3000',
+  'http://127.0.0.1:8080'
+]);
+
+const rateMap = new Map();
+const devFailMap = new Map();
+
+function getClientIp(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+function isRateLimited(ip, bucket, maxPerMin) {
+  const key = `${ip}:${bucket}`;
+  const now = Date.now();
+  let rec = rateMap.get(key);
+  if (!rec || now - rec.start > 60000) {
+    rec = { start: now, count: 0 };
+    rateMap.set(key, rec);
+  }
+  rec.count += 1;
+  return rec.count > maxPerMin;
+}
+
+function sendJson(res, status, obj, reqOrigin) {
+  const origin = (reqOrigin && ALLOWED_ORIGINS.has(reqOrigin))
+    ? reqOrigin
+    : 'https://kamaleshmvijay007-ux.github.io';
   res.writeHead(status, {
     'Content-Type': 'application/json',
-    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Origin': origin,
+    'Vary': 'Origin',
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type,X-Dev-Pin'
+    'Access-Control-Allow-Headers': 'Content-Type,X-Dev-Pin',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin'
   });
   res.end(JSON.stringify(obj));
 }
@@ -123,11 +157,22 @@ function readBody(req) {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (req.method === 'OPTIONS') return sendJson(res, 204, {});
+  const reqOrigin = String(req.headers.origin || '');
+  const origSendJson = (st, obj) => sendJson(res, st, obj, reqOrigin);
+  if (req.method === 'OPTIONS') return origSendJson(204, {});
   const url = (req.url || '/').split('?')[0];
+  const ip = getClientIp(req);
+
+  if (url !== '/health') {
+    const strictAi = url === '/api/chat/ask' || url === '/api/vision/analyze';
+    if (isRateLimited(ip, strictAi ? 'ai' : 'api', strictAi ? 12 : 60)) {
+      logEvent('RATE_LIMIT', `Blocked excessive requests from ${ip} on ${url}`);
+      return origSendJson(429, { ok: false, error: 'Too many requests. Please slow down.' });
+    }
+  }
 
   if (url === '/health') {
-    return sendJson(res, 200, {
+    return origSendJson(200, {
       ok: true,
       service: 'scrapgenius-backend',
       paymentMode: RAZORPAY_SECRET ? 'live-razorpay' : 'sandbox',
@@ -190,9 +235,20 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.startsWith('/api/dev/')) {
-    if ((req.headers['x-dev-pin'] || '') !== DEV_PIN) {
-      return sendJson(res, 401, { ok: false, error: 'Developer PIN required.' });
+    const fRec = devFailMap.get(ip) || { count: 0, lockUntil: 0 };
+    if (fRec.lockUntil && Date.now() < fRec.lockUntil) {
+      return origSendJson(429, { ok: false, error: 'Too many failed PIN attempts. Try again in 15 minutes.' });
     }
+    if ((req.headers['x-dev-pin'] || '') !== DEV_PIN) {
+      fRec.count += 1;
+      if (fRec.count >= 5) {
+        fRec.lockUntil = Date.now() + 15 * 60 * 1000;
+        logEvent('DEV_PIN_LOCKOUT', `Locked IP ${ip} for 15 min after 5 failed PIN attempts`);
+      }
+      devFailMap.set(ip, fRec);
+      return origSendJson(401, { ok: false, error: 'Developer PIN required.' });
+    }
+    if (fRec.count) devFailMap.delete(ip);
     if (req.method === 'GET' && url === '/api/dev/summary') {
       return sendJson(res, 200, { ok: true, controls: devControls, ordersCount: orders.size, auditLogs: auditLogs.slice(0, 50) });
     }
