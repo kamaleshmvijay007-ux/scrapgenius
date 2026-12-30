@@ -250,15 +250,55 @@
         <div class="section-card">
           <div class="section-head">
             <div>
-              <h2>👥 All-Customers Reset &amp; Level Decrease</h2>
-              <p>Broadcasts a single Developer command applied to every customer automatically on app open.</p>
+              <h2>♻️ Reset &amp; Level Decrease (Single vs All)</h2>
+              <p>Keep single-customer actions safe and separate from global Danger Zone commands.</p>
             </div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button id="dcGlobalDec1Btn" class="btn btn-sm" type="button">⬇️ All Users: -1 Level</button>
-            <button id="dcGlobalDec5Btn" class="btn btn-sm" type="button">⏬ All Users: -5 Levels</button>
-            <button id="dcGlobalResetAllBtn" class="btn btn-danger btn-sm" type="button">♻️ Reset ALL Customers (Lv.1)</button>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+            <!-- Box A: Single Customer (Safe Default) -->
+            <div style="padding:12px;border-radius:12px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.35)">
+              <strong style="display:block;font-size:0.88rem;color:#6EE7B7;margin-bottom:6px">👤 Single Customer (Safe)</strong>
+              <input id="dcSingleTargetInput" class="dev-input" type="text" placeholder="Enter User Email / ID..." style="width:100%;margin-bottom:8px;padding:7px 10px;font-size:0.82rem;box-sizing:border-box" />
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button id="dcSingleDec1Btn" class="btn btn-sm" type="button">⬇️ -1 Lv</button>
+                <button id="dcSingleDec5Btn" class="btn btn-sm" type="button">⏬ -5 Lv</button>
+                <button id="dcSingleResetBtn" class="btn btn-danger btn-sm" type="button">♻️ Reset User</button>
+              </div>
+              <div id="dcSingleMsg" style="font-size:0.75rem;color:#A7F3D0;margin-top:6px;min-height:14px"></div>
+            </div>
+            <!-- Box B: All Customers (Danger Zone) -->
+            <div style="padding:12px;border-radius:12px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.45)">
+              <strong style="display:block;font-size:0.88rem;color:#FCA5A5;margin-bottom:6px">🚨 All Customers (Danger Zone)</strong>
+              <p style="font-size:0.75rem;color:#FECACA;margin:0 0 8px">Applies to every customer on next app open. Use carefully!</p>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button id="dcGlobalDec1Btn" class="btn btn-sm" type="button">⬇️ All: -1 Lv</button>
+                <button id="dcGlobalDec5Btn" class="btn btn-sm" type="button">⏬ All: -5 Lv</button>
+                <button id="dcGlobalResetAllBtn" class="btn btn-danger btn-sm" type="button">♻️ Reset ALL (Lv.1)</button>
+              </div>
+            </div>
           </div>
+          <script>
+            (function () {
+              const target = () => (document.getElementById('dcSingleTargetInput')?.value || '').trim();
+              const out = (t) => { const el = document.getElementById('dcSingleMsg'); if (el) el.textContent = t; };
+              const bind = (id, fn) => {
+                const b = document.getElementById(id);
+                if (!b) return;
+                b.addEventListener('click', () => {
+                  const u = target();
+                  if (!u) { out('Enter a User Email or ID first.'); return; }
+                  fn(u);
+                });
+              };
+              bind('dcSingleDec1Btn', (u) => { window.SG_DEV_CTRL?.adjustUserLevel?.(u, -1); out('⬇️ -1 Level queued for ' + u); });
+              bind('dcSingleDec5Btn', (u) => { window.SG_DEV_CTRL?.adjustUserLevel?.(u, -5); out('⏬ -5 Levels queued for ' + u); });
+              bind('dcSingleResetBtn', (u) => {
+                if (!confirm('Reset account for ' + u + ' to Lv.1?')) return;
+                window.SG_DEV_CTRL?.resetUser?.(u);
+                out('♻️ Account reset queued for ' + u);
+              });
+            })();
+          </script>
         </div>
         <div class="section-card">
           <div class="section-head">
