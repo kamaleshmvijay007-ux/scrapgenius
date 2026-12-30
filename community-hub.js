@@ -120,11 +120,9 @@
     sec.id = 'sgCommunityHub';
     sec.style.cssText = 'display:none;margin:8px auto 96px;padding:16px;border-radius:18px;background:#FFFDF8;border:1px solid rgba(27,107,74,0.22);color:#1F2421;box-sizing:border-box;width:100%;max-width:720px;';
     sec.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <strong style="font-size:1.05rem;color:#1B6B4A">🛡️ Eco Community Hub</strong>
-        <span style="font-size:0.7rem;font-weight:700;padding:3px 8px;border-radius:999px;background:#ECFDF5;color:#065F46">Safe &amp; Private</span>
       </div>
-      <p style="margin:0 0 10px;font-size:0.78rem;color:#475569">Swipe left/right (← →) to switch: Top Heroes • Teams • Tips</p>
       <div id="sgChTabsBar" style="display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;-webkit-overflow-scrolling:touch">
         <button data-ch-tab="board" type="button" style="flex-shrink:0;padding:7px 12px;border-radius:999px;border:none;background:#1B6B4A;color:#fff;font-size:0.78rem;font-weight:700;cursor:pointer">🏆 Leaderboard</button>
         <button data-ch-tab="teams" type="button" style="flex-shrink:0;padding:7px 12px;border-radius:999px;border:1px solid #C9D3CE;background:#fff;color:#334155;font-size:0.78rem;font-weight:700;cursor:pointer">👥 Group Teams</button>
