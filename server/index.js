@@ -355,6 +355,67 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (req.method === 'GET' && url === '/api/groups') {
+    const list = Array.from(posts.values())
+      .filter((p) => p.kind === 'group')
+      .map((p) => p.data);
+    return sendJson(res, 200, { ok: true, groups: list });
+  }
+
+  if (req.method === 'POST' && url === '/api/groups') {
+    const body = await readBody(req);
+    const name = String(body.name || '').trim().slice(0, 48);
+    if (name.length < 3) return sendJson(res, 400, { ok: false, error: 'Group name min 3 chars.' });
+    const id = String(body.id || ('grp-' + Date.now().toString(36)));
+    const grp = {
+      id,
+      name,
+      type: body.type === 'private' ? 'private' : 'public',
+      code: String(body.code || '').slice(0, 8),
+      goal: Math.max(10, Math.min(1000, Number(body.goal || 50))),
+      progress: Number(body.progress || 0),
+      area: String(body.area || 'Local').slice(0, 40),
+      radiusKm: Number(body.radiusKm || 10),
+      createdAt: new Date().toISOString()
+    };
+    const rec = { id, kind: 'group', author: 'community', title: name, data: grp, createdAt: grp.createdAt };
+    posts.set(id, rec);
+    sbInsert('sg_posts', { id, kind: 'group', data: rec });
+    return sendJson(res, 201, { ok: true, group: grp });
+  }
+
+  if (req.method === 'GET' && url === '/api/groups/messages') {
+    const q = new URL(req.url || '/', 'http://localhost').searchParams;
+    const grpId = String(q.get('groupId') || '').trim();
+    const list = Array.from(posts.values())
+      .filter((p) => p.kind === 'group_msg' && p.data && p.data.groupId === grpId)
+      .map((p) => p.data)
+      .slice(-60);
+    return sendJson(res, 200, { ok: true, messages: list });
+  }
+
+  if (req.method === 'POST' && url === '/api/groups/messages') {
+    const body = await readBody(req);
+    const groupId = String(body.groupId || '').trim();
+    const text = String(body.text || '').trim().slice(0, 260);
+    if (!groupId || !text) return sendJson(res, 400, { ok: false, error: 'groupId and text required.' });
+    if (/(https?:\/\/|www\.|bit\.ly|t\.me|wa\.me)/i.test(text)) {
+      return sendJson(res, 400, { ok: false, error: 'External links blocked for safety.' });
+    }
+    const id = 'M-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5);
+    const msg = {
+      id,
+      groupId,
+      author: String(body.author || 'Eco Hero').slice(0, 32),
+      text,
+      ts: new Date().toISOString()
+    };
+    const rec = { id, kind: 'group_msg', author: msg.author, title: groupId, data: msg, createdAt: msg.ts };
+    posts.set(id, rec);
+    sbInsert('sg_posts', { id, kind: 'group_msg', data: rec });
+    return sendJson(res, 201, { ok: true, message: msg });
+  }
+
   return sendJson(res, 404, { ok: false, error: 'Not found' });
 });
 
