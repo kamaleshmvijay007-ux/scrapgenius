@@ -92,6 +92,47 @@
     };
   }
 
+  function renderPetPreview() {
+    const host = document.getElementById('funUnlockedContent');
+    if (!host || document.getElementById('sgPetPreviewCard')) return;
+    let lv = 1;
+    try {
+      if (window.SG_GAME && typeof window.SG_GAME.getScoreLevelInfo === 'function') {
+        lv = window.SG_GAME.getScoreLevelInfo().curr.level || 1;
+      }
+    } catch (_) {}
+    const sum = getSummary(lv);
+    const card = document.createElement('section');
+    card.id = 'sgPetPreviewCard';
+    card.style.cssText = 'margin-top:16px;padding:16px;border-radius:18px;background:linear-gradient(135deg,#ECFDF5,#F0FDFA);border:1px solid rgba(15,118,110,0.22);color:#134E4A;box-sizing:border-box;';
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <strong style="font-size:1rem">🐾 Year 2: Eco Pet Companion</strong>
+        <span style="font-size:0.75rem;font-weight:700;padding:4px 10px;border-radius:999px;background:${sum.unlocked ? '#0F766E' : '#F59E0B'};color:#fff">
+          ${sum.unlocked ? 'UNLOCKED ✅' : `Unlocks at Lv.26 (Now Lv.${lv})`}
+        </span>
+      </div>
+      <p style="margin:0 0 10px;font-size:0.84rem;color:#334155">
+        Tree Concept pola, Year 2-la unga virtual pet grow aagum — monthly real-world kindness check-in (GPS + Selfie + Photo Audit) compulsory!
+      </p>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+        ${STARTER_PETS.map((p) => `
+          <div style="background:#fff;border-radius:12px;padding:9px 10px;border:1px solid rgba(15,118,110,0.16);display:flex;align-items:center;gap:8px">
+            <span style="font-size:1.35rem">${p.icon}</span>
+            <div style="min-width:0">
+              <div style="font-size:0.82rem;font-weight:700;color:#0F172A">${p.name.tanglish}</div>
+              <div style="font-size:0.7rem;color:#64748B">Lv.${p.minLevel} • Free</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+      <div style="margin-top:8px;font-size:0.76rem;color:#475569">
+        Rare Paid Pets: ${RARE_PETS.map((p) => `${p.icon} ${p.name.tanglish} (Lv.${p.minLevel} • ₹${p.priceInr})`).join(' • ')}
+      </div>
+    `;
+    host.appendChild(card);
+  }
+
   window.SG_PET = {
     STARTER_PETS,
     RARE_PETS,
@@ -100,6 +141,13 @@
     getStage,
     selectPet,
     recordKindnessCheckIn,
-    getSummary
+    getSummary,
+    renderPetPreview
   };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(renderPetPreview, 400));
+  } else {
+    setTimeout(renderPetPreview, 400);
+  }
 })();
