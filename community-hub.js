@@ -185,20 +185,26 @@
             <div id="sgGrpMsg" style="font-size:0.74rem;color:#065F46;margin-top:5px"></div>
           </div>
           <div id="sgGrpList" style="display:flex;flex-direction:column;gap:8px"></div>
-          <div id="sgGrpChatBox" style="display:none;border-radius:16px;overflow:hidden;border:1px solid #CBD5E1;box-shadow:0 8px 24px rgba(0,0,0,0.12);background:#ECE5DD">
+          <div id="sgGrpChatBox" style="display:none;position:fixed;inset:0;z-index:9990;flex-direction:column;background:#ECE5DD;box-sizing:border-box">
             <!-- WhatsApp-style Green Header -->
-            <div style="background:#075E54;color:#fff;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <div style="background:#075E54;color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-shrink:0">
               <div style="display:flex;align-items:center;gap:8px;min-width:0">
-                <button id="sgGrpChatClose" type="button" style="border:none;background:transparent;color:#fff;font-size:1.1rem;cursor:pointer;padding:2px 4px">←</button>
+                <button id="sgGrpChatClose" type="button" style="border:none;background:transparent;color:#fff;font-size:1.25rem;cursor:pointer;padding:2px 6px">←</button>
                 <div style="min-width:0">
-                  <strong id="sgGrpChatTitle" style="display:block;font-size:0.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🏛️ Group Center</strong>
-                  <span id="sgGrpMembersStat" style="font-size:0.68rem;color:#D9FDD3">🟢 Active: 1 • 🚪 Left: 0</span>
+                  <strong id="sgGrpChatTitle" style="display:block;font-size:0.96rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🏛️ Group Center</strong>
+                  <span id="sgGrpMembersStat" style="font-size:0.7rem;color:#D9FDD3">🟢 Active: 1 • 🚪 Left: 0</span>
                 </div>
               </div>
-              <button id="sgGrpJoinLeave" type="button" style="flex-shrink:0;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.45);background:rgba(255,255,255,0.15);color:#fff;font-size:0.7rem;font-weight:700;cursor:pointer">Leave</button>
+              <button id="sgGrpJoinLeave" type="button" style="flex-shrink:0;padding:4px 11px;border-radius:999px;border:1px solid rgba(255,255,255,0.45);background:rgba(255,255,255,0.15);color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer">Leave</button>
             </div>
-            <!-- Compact Rules & Task Bar Strip -->
-            <div id="sgGrpMetaBar" style="background:#DCF8C6;padding:6px 12px;border-bottom:1px solid rgba(7,94,84,0.12)">
+            <!-- Room Mode Tabs: Chat / Tasks / Calls -->
+            <div style="display:flex;background:#064E46;color:#D9FDD3;flex-shrink:0">
+              <button data-room-tab="chat" type="button" style="flex:1;padding:8px 4px;border:none;border-bottom:3px solid #25D366;background:transparent;color:#fff;font-size:0.78rem;font-weight:700;cursor:pointer">💬 Chat</button>
+              <button data-room-tab="tasks" type="button" style="flex:1;padding:8px 4px;border:none;border-bottom:3px solid transparent;background:transparent;color:#D9FDD3;font-size:0.78rem;font-weight:700;cursor:pointer">⏰ Tasks</button>
+              <button data-room-tab="calls" type="button" style="flex:1;padding:8px 4px;border:none;border-bottom:3px solid transparent;background:transparent;color:#D9FDD3;font-size:0.78rem;font-weight:700;cursor:pointer">📞 Calls</button>
+            </div>
+            <!-- Compact Task Progress & Pinned Rules -->
+            <div id="sgGrpMetaBar" style="background:#DCF8C6;padding:6px 12px;border-bottom:1px solid rgba(7,94,84,0.12);flex-shrink:0">
               <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:#075E54;font-weight:700;margin-bottom:3px">
                 <span>🎯 Task Progress</span><span id="sgGrpTaskLabel">0/50</span>
               </div>
@@ -207,21 +213,47 @@
               </div>
               <div id="sgGrpMembersList" style="font-size:0.66rem;color:#115E59;margin-top:4px"></div>
             </div>
-            <!-- Pinned Rules Banner -->
-            <div style="background:#FFF8C5;color:#78350F;padding:5px 12px;font-size:0.66rem;border-bottom:1px solid rgba(217,119,6,0.2);font-weight:600">
+            <div style="background:#FFF8C5;color:#78350F;padding:5px 12px;font-size:0.66rem;border-bottom:1px solid rgba(217,119,6,0.2);font-weight:600;flex-shrink:0">
               📌 Rules: 1 Task/Day to chat • No links/spam • 3 Reports = Auto-Hide
             </div>
-            <!-- WhatsApp Wallpaper Messages Area -->
-            <div id="sgGrpChatMsgs" style="display:flex;flex-direction:column;gap:8px;min-height:190px;max-height:260px;overflow-y:auto;padding:12px 10px;background:#ECE5DD"></div>
-            <!-- WhatsApp-style Bottom Composer -->
-            <div style="display:flex;gap:5px;align-items:center;padding:8px 10px;background:#F0F2F5">
-              <label for="sgGrpPhotoInput" title="Share Photo" style="width:34px;height:34px;border-radius:999px;background:#fff;border:1px solid #CBD5E1;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:0.9rem;flex-shrink:0">📷</label>
-              <input id="sgGrpPhotoInput" type="file" accept="image/*" style="display:none" />
-              <button id="sgGrpJokeBtn" type="button" title="Drop a Fun Joke" style="width:34px;height:34px;border-radius:999px;background:#FFFBEB;border:1px solid #FCD34D;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:0.9rem;flex-shrink:0">🤣</button>
-              <input id="sgGrpChatInput" type="text" placeholder="Message (safe • no links)..." style="flex:1;padding:9px 12px;border-radius:999px;border:none;background:#fff;font-size:0.84rem;outline:none;box-shadow:0 1px 2px rgba(0,0,0,0.08)" />
-              <button id="sgGrpChatSend" type="button" aria-label="Send" style="width:36px;height:36px;border-radius:999px;border:none;background:#128C7E;color:#fff;font-weight:700;font-size:0.95rem;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center">➤</button>
+
+            <!-- PANE 1: CHAT -->
+            <div id="sgRoomChatPane" style="display:flex;flex-direction:column;flex:1;min-height:0">
+              <div id="sgGrpChatMsgs" style="display:flex;flex-direction:column;gap:8px;flex:1;overflow-y:auto;padding:12px 10px;background:#ECE5DD"></div>
+              <div style="display:flex;gap:5px;align-items:center;padding:8px 10px;background:#F0F2F5;flex-shrink:0">
+                <label for="sgGrpPhotoInput" title="Share Photo" style="width:36px;height:36px;border-radius:999px;background:#fff;border:1px solid #CBD5E1;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:0.95rem;flex-shrink:0">📷</label>
+                <input id="sgGrpPhotoInput" type="file" accept="image/*" style="display:none" />
+                <button id="sgGrpJokeBtn" type="button" title="Drop a Fun Joke" style="width:36px;height:36px;border-radius:999px;background:#FFFBEB;border:1px solid #FCD34D;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:0.95rem;flex-shrink:0">🤣</button>
+                <input id="sgGrpChatInput" type="text" placeholder="Message (safe • no links)..." style="flex:1;padding:10px 14px;border-radius:999px;border:none;background:#fff;font-size:0.86rem;outline:none;box-shadow:0 1px 2px rgba(0,0,0,0.08)" />
+                <button id="sgGrpChatSend" type="button" aria-label="Send" style="width:38px;height:38px;border-radius:999px;border:none;background:#128C7E;color:#fff;font-weight:700;font-size:1rem;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center">➤</button>
+              </div>
+              <div id="sgGrpChatErr" style="font-size:0.72rem;color:#DC2626;padding:0 12px 6px;background:#F0F2F5;flex-shrink:0"></div>
             </div>
-            <div id="sgGrpChatErr" style="font-size:0.72rem;color:#DC2626;padding:0 12px 6px;background:#F0F2F5"></div>
+
+            <!-- PANE 2: TASK REMINDERS & ASSIGNMENTS -->
+            <div id="sgRoomTasksPane" style="display:none;flex-direction:column;gap:10px;flex:1;overflow-y:auto;padding:12px;background:#F8FAFC">
+              <div style="background:#fff;border:1px solid #CBD5E1;border-radius:12px;padding:10px">
+                <strong style="display:block;font-size:0.84rem;color:#075E54;margin-bottom:6px">⏰ Set Task Reminder &amp; Assignment</strong>
+                <input id="sgTaskTitle" type="text" placeholder="Task (e.g. Bring 5 bags / Clean park)" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid #CBD5E1;margin-bottom:6px;font-size:0.82rem" />
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+                  <input id="sgTaskAssignee" type="text" placeholder="Assign to (member)" style="flex:1;min-width:120px;padding:7px 9px;border-radius:8px;border:1px solid #CBD5E1;font-size:0.8rem" />
+                  <input id="sgTaskDue" type="datetime-local" style="flex:1;min-width:140px;padding:7px 9px;border-radius:8px;border:1px solid #CBD5E1;font-size:0.78rem" />
+                </div>
+                <button id="sgTaskAddBtn" type="button" style="width:100%;padding:8px;border-radius:8px;border:none;background:#075E54;color:#fff;font-weight:700;font-size:0.8rem;cursor:pointer">➕ Add Task &amp; Reminder</button>
+              </div>
+              <div id="sgTaskListBox" style="display:flex;flex-direction:column;gap:7px"></div>
+            </div>
+
+            <!-- PANE 3: CONFERENCE CALL PLANNER -->
+            <div id="sgRoomCallsPane" style="display:none;flex-direction:column;gap:10px;flex:1;overflow-y:auto;padding:12px;background:#F8FAFC">
+              <div style="background:#fff;border:1px solid #CBD5E1;border-radius:12px;padding:10px">
+                <strong style="display:block;font-size:0.84rem;color:#075E54;margin-bottom:6px">📞 Plan Group Conference Call (Free)</strong>
+                <input id="sgCallTopic" type="text" placeholder="Topic (e.g. Sunday Clean-Up Plan)" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid #CBD5E1;margin-bottom:6px;font-size:0.82rem" />
+                <input id="sgCallTime" type="datetime-local" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid #CBD5E1;margin-bottom:6px;font-size:0.8rem" />
+                <button id="sgCallAddBtn" type="button" style="width:100%;padding:8px;border-radius:8px;border:none;background:#128C7E;color:#fff;font-weight:700;font-size:0.8rem;cursor:pointer">📅 Schedule Call</button>
+              </div>
+              <div id="sgCallListBox" style="display:flex;flex-direction:column;gap:8px"></div>
+            </div>
           </div>
         </div>
 
@@ -461,15 +493,116 @@
       document.getElementById('sgGrpMembersList').innerHTML = `<strong>Members:</strong> ${mem.active.map((n) => esc(n)).join(', ') || 'None'}${mem.left.length ? ` <span style="color:#64748B">• Left: ${mem.left.map((n) => esc(n)).join(', ')}</span>` : ''}`;
     };
 
+    const switchRoomTab = (t) => {
+      const c = document.getElementById('sgRoomChatPane');
+      const k = document.getElementById('sgRoomTasksPane');
+      const p = document.getElementById('sgRoomCallsPane');
+      if (c) c.style.display = t === 'chat' ? 'flex' : 'none';
+      if (k) k.style.display = t === 'tasks' ? 'flex' : 'none';
+      if (p) p.style.display = t === 'calls' ? 'flex' : 'none';
+      document.querySelectorAll('button[data-room-tab]').forEach((b) => {
+        const on = b.getAttribute('data-room-tab') === t;
+        b.style.borderBottomColor = on ? '#25D366' : 'transparent';
+        b.style.color = on ? '#fff' : '#D9FDD3';
+      });
+    };
+    document.querySelectorAll('button[data-room-tab]').forEach((b) => {
+      b.addEventListener('click', () => switchRoomTab(b.getAttribute('data-room-tab')));
+    });
+
+    const renderGroupTasks = () => {
+      const box = document.getElementById('sgTaskListBox');
+      if (!box || !activeGrpId) return;
+      const items = loadJson('sg_grp_tasks_' + activeGrpId, []);
+      box.innerHTML = items.length ? items.map((it) => `
+        <div style="background:#fff;border:1px solid ${it.done ? '#A7F3D0' : '#CBD5E1'};border-radius:10px;padding:9px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <div style="min-width:0">
+            <div style="font-size:0.82rem;font-weight:700;color:${it.done ? '#059669' : '#0F172A'};text-decoration:${it.done ? 'line-through' : 'none'}">${esc(it.title)}</div>
+            <div style="font-size:0.7rem;color:#64748B">👤 ${esc(it.assignee || 'Everyone')}${it.due ? ' • ⏰ ' + esc(it.due.replace('T', ' ')) : ''}</div>
+          </div>
+          <button data-tdone="${esc(it.id)}" type="button" style="flex-shrink:0;padding:4px 9px;border-radius:8px;border:none;background:${it.done ? '#10B981' : '#075E54'};color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer">${it.done ? '✅ Done' : 'Mark Done'}</button>
+        </div>
+      `).join('') : '<div style="font-size:0.78rem;color:#64748B;text-align:center;padding:10px">No tasks assigned yet — add one above!</div>';
+      box.querySelectorAll('button[data-tdone]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const id = b.getAttribute('data-tdone');
+          const all = loadJson('sg_grp_tasks_' + activeGrpId, []);
+          const hit = all.find((x) => x.id === id);
+          if (hit) {
+            hit.done = !hit.done;
+            saveJson('sg_grp_tasks_' + activeGrpId, all);
+            if (hit.done) addSystemMsg(activeGrpId, `📋 Task done: ${hit.title} (${hit.assignee || 'Team'})`);
+            renderGroupTasks();
+            renderChatMsgs();
+          }
+        });
+      });
+    };
+
+    const renderGroupCalls = () => {
+      const box = document.getElementById('sgCallListBox');
+      if (!box || !activeGrpId) return;
+      const items = loadJson('sg_grp_calls_' + activeGrpId, []);
+      box.innerHTML = items.length ? items.map((c) => `
+        <div style="background:#fff;border:1px solid #CBD5E1;border-radius:10px;padding:10px">
+          <div style="font-size:0.84rem;font-weight:700;color:#0F172A">📞 ${esc(c.topic)}</div>
+          <div style="font-size:0.72rem;color:#64748B;margin:3px 0 7px">🗓️ ${esc(c.time ? c.time.replace('T', ' ') : 'TBD')} • ✅ Going: ${c.going || 1}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button data-crsvp="${esc(c.id)}" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid #0F766E;background:#ECFDF5;color:#065F46;font-size:0.74rem;font-weight:700;cursor:pointer">✅ Going</button>
+            <a href="https://meet.jit.si/ScrapGenius-${encodeURIComponent(c.room)}" target="_blank" rel="noopener noreferrer" style="padding:5px 12px;border-radius:8px;background:#128C7E;color:#fff;font-size:0.74rem;font-weight:700;text-decoration:none">🎥 Join Call Room</a>
+          </div>
+        </div>
+      `).join('') : '<div style="font-size:0.78rem;color:#64748B;text-align:center;padding:10px">No calls scheduled yet.</div>';
+      box.querySelectorAll('button[data-crsvp]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const all = loadJson('sg_grp_calls_' + activeGrpId, []);
+          const hit = all.find((x) => x.id === b.getAttribute('data-crsvp'));
+          if (hit) { hit.going = (hit.going || 1) + 1; saveJson('sg_grp_calls_' + activeGrpId, all); renderGroupCalls(); }
+        });
+      });
+    };
+
+    document.getElementById('sgTaskAddBtn').addEventListener('click', () => {
+      if (!activeGrpId) return;
+      const title = String(document.getElementById('sgTaskTitle').value || '').trim();
+      if (!title) return;
+      const assignee = String(document.getElementById('sgTaskAssignee').value || '').trim() || 'Everyone';
+      const due = document.getElementById('sgTaskDue').value || '';
+      const all = loadJson('sg_grp_tasks_' + activeGrpId, []);
+      all.unshift({ id: 'T-' + Date.now().toString(36), title: title.slice(0, 80), assignee: assignee.slice(0, 30), due, done: false });
+      saveJson('sg_grp_tasks_' + activeGrpId, all.slice(0, 40));
+      addSystemMsg(activeGrpId, `⏰ New Task: ${title.slice(0, 40)} → ${assignee}`);
+      document.getElementById('sgTaskTitle').value = '';
+      renderGroupTasks();
+      renderChatMsgs();
+    });
+
+    document.getElementById('sgCallAddBtn').addEventListener('click', () => {
+      if (!activeGrpId) return;
+      const topic = String(document.getElementById('sgCallTopic').value || '').trim();
+      if (!topic) return;
+      const time = document.getElementById('sgCallTime').value || '';
+      const all = loadJson('sg_grp_calls_' + activeGrpId, []);
+      all.unshift({ id: 'C-' + Date.now().toString(36), topic: topic.slice(0, 60), time, room: activeGrpId + '-' + Date.now().toString(36).slice(-4), going: 1 });
+      saveJson('sg_grp_calls_' + activeGrpId, all.slice(0, 20));
+      addSystemMsg(activeGrpId, `📞 Call Planned: ${topic.slice(0, 40)}`);
+      document.getElementById('sgCallTopic').value = '';
+      renderGroupCalls();
+      renderChatMsgs();
+    });
+
     const openGroupChat = (grpId) => {
       activeGrpId = grpId;
       const grp = loadJson(TEAMS_KEY, getDefaultTeams()).find((g) => g.id === grpId);
       const box = document.getElementById('sgGrpChatBox');
       if (!box || !grp) return;
       document.getElementById('sgGrpChatTitle').textContent = `🏛️ ${grp.name}`;
-      box.style.display = 'block';
+      box.style.display = 'flex';
+      switchRoomTab('chat');
       renderGroupMeta();
       renderChatMsgs();
+      renderGroupTasks();
+      renderGroupCalls();
     };
 
     document.getElementById('sgGrpJoinLeave').addEventListener('click', () => {
