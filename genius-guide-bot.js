@@ -90,7 +90,39 @@
     } catch (_) {}
   }
 
+  function getUserProgress() {
+    try {
+      if (window.SG_GAME && typeof window.SG_GAME.getScoreLevelInfo === 'function') {
+        const info = window.SG_GAME.getScoreLevelInfo();
+        const level = (info && info.curr && info.curr.level) || 1;
+        const xp = (info && typeof info.xp === 'number') ? info.xp : 0;
+        const nextLevelXp = (info && info.next && info.next.minXp) ? info.next.minXp : 0;
+        return { level, xp, nextLevelXp, needed: nextLevelXp > xp ? nextLevelXp - xp : 0 };
+      }
+    } catch (_) {}
+    return { level: 1, xp: 0, nextLevelXp: 120, needed: 120 };
+  }
+
   function offlineAnswer(question, lang) {
+    const p = getUserProgress();
+    if (/xp|point|score|level|lv|next|move|grow|progress/i.test(question)) {
+      if (lang === 'tamil') {
+        return {
+          text: `நீங்க இப்போ Lv.${p.level} (${p.xp} XP). அடுத்த லெவலுக்கு (Lv.${p.level + 1}) இன்னும் ${p.needed} XP தேவை!\n\n1) Scan tab திறந்து தெளிவான பழைய பொருள் போட்டோ எடுங்க.\n2) Edge Match % பச்சை நிறம் வரும்போது எடுங்க.\n3) Photo Audit pass ஆனதும் DIY step-களை முடிச்சு proof upload பண்ணுங்க.\n4) தினமும் login + daily task முடிங்க!`,
+          action: 'none'
+        };
+      }
+      if (lang === 'en') {
+        return {
+          text: `You are at Lv.${p.level} (${p.xp} XP). You need ${p.needed} more XP to reach Lv.${p.level + 1}!\n\n1) Sign in and open the Scan tab.\n2) Capture a clear waste/space photo when Edge Match % turns green.\n3) Pass the 2-Pass Photo Audit (no blur/duplicate/AI).\n4) Finish the DIY steps or GPS clean-up and upload proof.\n5) Keep your daily login streak & missions active!`,
+          action: 'none'
+        };
+      }
+      return {
+        text: `Neenga ippo Lv.${p.level} (${p.xp} XP). Next level Lv.${p.level + 1}-ku innum ${p.needed} XP venum!\n\n1) Sign in panni Scan tab open pannunga.\n2) Bright light-la Edge Match % green aagum pothu photo edunga.\n3) 2-Pass Photo Audit pass aana udane DIY build mudichu proof upload pannunga.\n4) Live Clean-Up (GPS) & daily tasks complete pannunga.\n5) Daily login streak maintain pannunga!`,
+        action: 'none'
+      };
+    }
     for (const f of FAQS) {
       if (f.re.test(question)) {
         return { text: f.ans[lang] || f.ans.tanglish, action: f.action };
@@ -98,25 +130,32 @@
     }
     return {
       text: lang === 'tamil'
-        ? 'நான் ScrapGenius வழிகாட்டி! கேமரா, XP, மார்க்கெட், மரம்/செல்லப்பிராணி அல்லது உதவி பற்றி கேளுங்க.'
+        ? `நான் ScrapGenius வழிகாட்டி! நீங்க Lv.${p.level}-ல் இருக்கீங்க. XP, கேமரா, மார்க்கெட், மரம்/செல்லப்பிராணி அல்லது அடுத்த லெவல் பற்றி கேளுங்க.`
         : lang === 'en'
-          ? 'I am Genius Guide Bot! Ask me about Camera, XP/Levels, Market/Delivery, Trees/Pets, or Help Tickets.'
-          : 'Naan Genius Guide Bot! Camera, XP/Levels, Market/Delivery, Trees/Pets, or Help Tickets pathi ethu venumnaalum kelunga!',
+          ? `I am Genius Guide Bot! You are at Lv.${p.level}. Ask me step-by-step about XP, Camera, Market, Trees/Pets, or how to reach Lv.${p.level + 1}.`
+          : `Naan Genius Guide Bot! Neenga ippo Lv.${p.level}-la irukkeenga. Step-by-step-aa XP, Camera, Market, Trees/Pets or Lv.${p.level + 1} pathi kelunga!`,
       action: 'none'
     };
   }
 
   async function askBot(question) {
     const lang = getLang();
+    const prog = getUserProgress();
     trackQuestion(question);
-    // Try live Gemini Flash backend first
+    // Try live Gemini Flash backend first with full user progress context
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 7000);
+      const timer = setTimeout(() => ctrl.abort(), 8000);
       const res = await fetch(`${apiBase()}/api/chat/ask`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question, lang }),
+        body: JSON.stringify({
+          question,
+          lang,
+          userLevel: prog.level,
+          userXp: prog.xp,
+          nextLevelXp: prog.nextLevelXp
+        }),
         signal: ctrl.signal
       });
       clearTimeout(timer);
@@ -217,8 +256,8 @@
     const appendBubble = (role, text, action) => {
       const div = document.createElement('div');
       div.style.cssText = role === 'user'
-        ? 'align-self:flex-end;max-width:85%;padding:8px 11px;border-radius:12px;background:#1B6B4A;color:#fff;font-size:0.83rem;'
-        : 'align-self:flex-start;max-width:90%;padding:9px 11px;border-radius:12px;background:#ECFDF5;color:#065F46;font-size:0.83rem;';
+        ? 'align-self:flex-end;max-width:85%;padding:8px 11px;border-radius:12px;background:#1B6B4A;color:#fff;font-size:0.83rem;white-space:pre-line;line-height:1.4;'
+        : 'align-self:flex-start;max-width:92%;padding:9px 11px;border-radius:12px;background:#ECFDF5;color:#065F46;font-size:0.83rem;white-space:pre-line;line-height:1.45;';
       div.innerHTML = esc(text);
       if (role !== 'user') {
         const bar = document.createElement('div');

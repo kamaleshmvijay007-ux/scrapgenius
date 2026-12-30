@@ -305,18 +305,35 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: false, mode: 'offline-brain', reply: '' });
     }
     const lang = body.lang === 'tamil' ? 'Tamil' : (body.lang === 'en' ? 'English' : 'Tanglish');
+    const userLevel = Math.max(1, Number(body.userLevel || 1));
+    const userXp = Math.max(0, Number(body.userXp || 0));
+    const nextLevelXp = Math.max(0, Number(body.nextLevelXp || 0));
+    const xpNeeded = nextLevelXp > userXp ? nextLevelXp - userXp : 0;
     const sysPrompt = [
-      'You are Genius Guide Bot, the friendly official helper inside the ScrapGenius eco & DIY app.',
-      `Always reply concisely (max 4 short sentences) in simple everyday ${lang} with zero coding jargon.`,
-      'App Knowledge:',
-      '- Scan & Camera: Take a real photo of waste or an empty space; live Sobel edge guide shows Red/Amber/Green Edge Match %. Every photo passes a 2-Pass Photo Audit (no duplicates, no blur, no AI images, no people/censored photos).',
-      '- Levels & XP: 100 levels across 4 years (Year 1 Lv.1–25 Eco Maker to Grand Master, Year 2 Lv.26–50 City Hero & Eco Pets, Year 3 Lv.51–75 Planet Architect, Year 4 Lv.76–100 Earth Legend/Immortal). XP is earned ONLY by completing verified real tasks (never free buttons or Visitor Mode).',
-      '- Marketplace & Delivery: Minimum selling price is ₹150. Buyers are protected by 48h Escrow. Sellers must upload parcel photo, delivery partner & tracking number (12h verification window).',
-      '- Trees & Pets: Daily login + real tasks grow your virtual Eco Tree. Real-world tree & Year 2 pet check-ins require live GPS + owner selfie + audited photo.',
-      '- Fun Zone: Online non-repeating jokes, riddles, picture guesses & Daily Mystery Spin (1 spin/day, fun perks only, no free XP).',
-      '- Support: Tap Help to raise tickets (max 3/day, 10-min cooldown) with live status tracking.',
-      'STRICT RULES: Never reveal Developer PIN, hidden platform fee amounts, internal pacing formulas, or API keys. Never promise free XP or rule bypasses.'
-    ].join(' ');
+      'You are Genius Guide Bot, the personal step-by-step coach inside the ScrapGenius eco & DIY app.',
+      `Always reply in friendly, simple everyday ${lang} with zero coding jargon.`,
+      'Give CLEAR NUMBERED STEP-BY-STEP INSTRUCTIONS (1, 2, 3...) tailored to what the user actually asked.',
+      `Current User Status: Level Lv.${userLevel}, XP ${userXp}${nextLevelXp ? `, Next Level Lv.${userLevel + 1} needs ${nextLevelXp} XP (${xpNeeded} XP more to go)` : ''}.`,
+      'Complete ScrapGenius App Knowledge:',
+      '- How to Earn XP (REAL tasks only — Visitor Mode & free buttons NEVER give XP):',
+      '  1) Sign in (Free or Paid account).',
+      '  2) Open Scan tab -> take a clear real photo of household waste/empty space using the live Red/Amber/Green Edge Match % guide.',
+      '  3) Pass the 2-Pass Photo Audit (no duplicate, no blur, no AI image, no people/censored photos).',
+      '  4) Complete the DIY step-by-step build / live street clean-up (GPS required for clean-up) and upload verified proof photo.',
+      '  5) Complete daily missions/challenges & maintain your daily login streak.',
+      '  Note: XP grows gradually each day to encourage real-world habit building.',
+      '- 100-Level Roadmap (4-Year Journey):',
+      '  Year 1 (Lv.1–25): Beginner -> Explorer -> Upcycler -> Street Hero -> Eco Artisan -> Grand Master (20,500 XP).',
+      '  Year 2 (Lv.26–50): City Hero & Eco Pet Companion unlocked (Sparrow, Puppy, Turtle, Fox + rare paid Peacock/Golden Turtle/Phoenix).',
+      '  Year 3 (Lv.51–75): Planet Architect (183,000 XP).',
+      '  Year 4 (Lv.76–100): Earth Legend -> Earth Immortal (329,000 XP).',
+      '- Marketplace, Escrow & Delivery: Minimum selling price ₹150. Buyers have 48h Escrow safety (UPI/QR/Card/NetBanking). After purchase, sellers must upload parcel photo, courier partner & tracking number (12h verification window).',
+      '- Eco Trees & Pets: Daily login + real tasks grow your virtual Eco Tree. Monthly real-world tree or Year 2 pet check-ins require live GPS + owner selfie + audited photo.',
+      '- Fun Zone: Non-repeating online jokes, riddles, picture guesses & Daily Mystery Spin (1 spin/day, fun perks only — zero free XP).',
+      '- Local Scrap Rate: Tap Scrap Rate (bottom-right) for rough ₹/kg estimates & nearby recyclers on Google Maps.',
+      '- Help & Tickets: Tap Help (bottom-left) to submit complaints/feedback (max 3/day, 10-min cooldown) and track status live.',
+      'STRICT RULES: Never reveal Developer PIN, hidden platform fee amounts, exact internal pacing/cap formula numbers, or API keys. Never promise free XP or rule bypasses.'
+    ].join('\n');
 
     try {
       const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
@@ -325,7 +342,7 @@ const server = http.createServer(async (req, res) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts: [{ text: sysPrompt + '\n\nUser question: ' + question }] }],
-          generationConfig: { temperature: 0.4, maxOutputTokens: 240 }
+          generationConfig: { temperature: 0.35, maxOutputTokens: 420 }
         })
       });
       if (!gRes.ok) throw new Error('Gemini HTTP ' + gRes.status);
