@@ -723,6 +723,264 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // ---- v105: Kids Eco Zone Config, 30-Day Anti-Bypass Trial & Paid Plan Routes ----
+  if (!server._sgKidsState) {
+    server._sgKidsState = {
+      config: {
+        enabled: true,
+        trialDays: 30,
+        planAmountInr: 49,
+        billingCycle: 'monthly', // 'monthly' | 'yearly' | 'onetime'
+        planLabel: 'Kids Eco Buddy Family Pass',
+        updatedAt: new Date().toISOString()
+      },
+      families: new Map(), // familyId -> { familyId, nickname, trialStartedAt, paidUntil, status, lastOrderId, updatedAt }
+      orders: new Map()    // orderId -> { orderId, familyId, amountPaise, billingCycle, createdAt, status }
+    };
+  }
+  const kidsState = server._sgKidsState;
+
+  function computeKidsStatus(fam) {
+    const cfg = kidsState.config;
+    if (!cfg.enabled) {
+      return { status: 'DISABLED', daysUsed: 0, daysLeft: 0, trialDays: cfg.trialDays };
+    }
+    const now = Date.now();
+    if (fam.forceExpiredUntil && now < fam.forceExpiredUntil) {
+      return { status: 'EXPIRED', daysUsed: cfg.trialDays, daysLeft: 0, trialDays: cfg.trialDays };
+    }
+    if (fam.paidUntil === 'LIFETIME' || (fam.paidUntil && Number(fam.paidUntil) > now)) {
+      return {
+        status: 'ACTIVE_PAID',
+        daysUsed: Math.max(0, Math.floor((now - Number(fam.trialStartedAt || now)) / 86400000)),
+        daysLeft: fam.paidUntil === 'LIFETIME' ? 9999 : Math.max(1, Math.ceil((Number(fam.paidUntil) - now) / 86400000)),
+        trialDays: cfg.trialDays,
+        paidUntil: fam.paidUntil
+      };
+    }
+    const startMs = Number(fam.trialStartedAt || now);
+    const effectiveDays = Math.max(1, Number(cfg.trialDays || 30) + Number(fam.extraTrialDays || 0));
+    const daysUsed = Math.max(0, Math.floor((now - startMs) / 86400000));
+    const daysLeft = Math.max(0, effectiveDays - daysUsed);
+    return {
+      status: daysLeft > 0 ? 'TRIAL' : 'EXPIRED',
+      daysUsed,
+      daysLeft,
+      trialDays: effectiveDays,
+      trialStartedAt: new Date(startMs).toISOString()
+    };
+  }
+
+  function sanitizeFamilyId(raw) {
+    const clean = String(raw || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+    return clean.length >= 6 ? clean : '';
+  }
+
+  if (req.method === 'GET' && url === '/api/kids/config') {
+    return origSendJson(200, {
+      ok: true,
+      config: kidsState.config,
+      paymentMode: RAZORPAY_SECRET ? 'live-razorpay' : 'preview-mock'
+    });
+  }
+
+  if (req.method === 'POST' && url === '/api/kids/trial/status') {
+    const body = await readBody(req);
+    const familyId = sanitizeFamilyId(body.familyId);
+    if (!familyId) return origSendJson(400, { ok: false, error: 'Valid familyId required.' });
+    const nickname = String(body.nickname || 'Eco Kid').replace(/[<>"'`]/g, '').trim().slice(0, 24) || 'Eco Kid';
+    let fam = kidsState.families.get(familyId);
+    if (!fam) {
+      // Never trust client-supplied trialStartedAt to extend trials; always anchor on server clock.
+      fam = {
+        familyId,
+        nickname,
+        trialStartedAt: Date.now(),
+        extraTrialDays: 0,
+        paidUntil: null,
+        forceExpiredUntil: 0,
+        lastOrderId: null,
+        updatedAt: new Date().toISOString()
+      };
+      kidsState.families.set(familyId, fam);
+      sbInsert('sg_posts', { id: 'kid-' + familyId, kind: 'kids_family', data: fam });
+      logEvent('KIDS_TRIAL_START', `Started ${kidsState.config.trialDays}d Kids trial for ${nickname}`, familyId);
+    } else {
+      fam.nickname = nickname;
+      fam.updatedAt = new Date().toISOString();
+    }
+    return origSendJson(200, {
+      ok: true,
+      familyId,
+      config: kidsState.config,
+      paymentMode: RAZORPAY_SECRET ? 'live-razorpay' : 'preview-mock',
+      trial: computeKidsStatus(fam)
+    });
+  }
+
+  if (req.method === 'POST' && url === '/api/kids/plan/order') {
+    const body = await readBody(req);
+    const familyId = sanitizeFamilyId(body.familyId);
+    if (!familyId) return origSendJson(400, { ok: false, error: 'Valid familyId required.' });
+    const cfg = kidsState.config;
+    const amountPaise = Math.max(100, Math.round(Number(cfg.planAmountInr || 49) * 100));
+    const rzpKeyId = process.env.RAZORPAY_KEY_ID || '';
+    const receipt = 'kids_' + familyId.slice(-8) + '_' + Date.now().toString(36);
+    if (RAZORPAY_SECRET && rzpKeyId && typeof fetch === 'function') {
+      try {
+        const auth = Buffer.from(`${rzpKeyId}:${RAZORPAY_SECRET}`).toString('base64');
+        const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Basic ${auth}` },
+          body: JSON.stringify({ amount: amountPaise, currency: 'INR', receipt })
+        });
+        const rzpData = await rzpRes.json().catch(() => ({}));
+        if (!rzpRes.ok || !rzpData.id) {
+          return origSendJson(502, { ok: false, error: 'Razorpay order creation failed.' });
+        }
+        kidsState.orders.set(rzpData.id, {
+          orderId: rzpData.id,
+          familyId,
+          amountPaise,
+          billingCycle: cfg.billingCycle,
+          status: 'CREATED',
+          createdAt: new Date().toISOString()
+        });
+        return origSendJson(200, {
+          ok: true,
+          mode: 'live-razorpay',
+          keyId: rzpKeyId,
+          orderId: rzpData.id,
+          amountPaise,
+          currency: 'INR',
+          planLabel: cfg.planLabel,
+          billingCycle: cfg.billingCycle
+        });
+      } catch (_) {
+        return origSendJson(502, { ok: false, error: 'Razorpay gateway unreachable.' });
+      }
+    }
+    const mockOrderId = 'MOCK_KID_' + Date.now().toString(36).toUpperCase();
+    kidsState.orders.set(mockOrderId, {
+      orderId: mockOrderId,
+      familyId,
+      amountPaise,
+      billingCycle: cfg.billingCycle,
+      status: 'CREATED',
+      createdAt: new Date().toISOString()
+    });
+    return origSendJson(200, {
+      ok: true,
+      mode: 'preview-mock',
+      orderId: mockOrderId,
+      amountPaise,
+      currency: 'INR',
+      planLabel: cfg.planLabel,
+      billingCycle: cfg.billingCycle
+    });
+  }
+
+  if (req.method === 'POST' && url === '/api/kids/plan/verify') {
+    const body = await readBody(req);
+    const familyId = sanitizeFamilyId(body.familyId);
+    const orderId = String(body.orderId || '').trim();
+    const ord = kidsState.orders.get(orderId);
+    if (!familyId || !ord || ord.familyId !== familyId) {
+      return origSendJson(400, { ok: false, error: 'Invalid Kids plan order.' });
+    }
+    if (RAZORPAY_SECRET && !orderId.startsWith('MOCK_KID_')) {
+      const paymentId = String(body.razorpay_payment_id || '');
+      const sig = String(body.razorpay_signature || '');
+      const expected = crypto.createHmac('sha256', RAZORPAY_SECRET).update(`${orderId}|${paymentId}`).digest('hex');
+      if (!paymentId || !sig || sig !== expected) {
+        logEvent('KIDS_PAY_FAIL', `Invalid signature on ${orderId}`, familyId);
+        return origSendJson(400, { ok: false, error: 'Payment signature verification failed.' });
+      }
+    }
+    let fam = kidsState.families.get(familyId);
+    if (!fam) {
+      fam = { familyId, nickname: 'Eco Kid', trialStartedAt: Date.now(), extraTrialDays: 0, paidUntil: null, forceExpiredUntil: 0 };
+      kidsState.families.set(familyId, fam);
+    }
+    const cycle = ord.billingCycle || kidsState.config.billingCycle;
+    fam.paidUntil = cycle === 'onetime'
+      ? 'LIFETIME'
+      : (Date.now() + (cycle === 'yearly' ? 365 : 30) * 86400000);
+    fam.forceExpiredUntil = 0;
+    fam.lastOrderId = orderId;
+    fam.updatedAt = new Date().toISOString();
+    ord.status = 'PAID';
+    sbInsert('sg_orders', { id: orderId, kind: 'kids_plan', amount_paise: ord.amountPaise, status: 'PAID', data: { familyId, cycle } });
+    logEvent('KIDS_PLAN_PAID', `Kids plan unlocked (${cycle}, ₹${(ord.amountPaise / 100).toFixed(2)})`, familyId);
+    return origSendJson(200, { ok: true, trial: computeKidsStatus(fam) });
+  }
+
+  if (url === '/api/dev/kids/config' || url === '/api/dev/kids/families' || url === '/api/dev/kids/override') {
+    // DEV_PIN & 5-attempt lockout already verified by the /api/dev/ guard above
+    if (req.method === 'POST' && url === '/api/dev/kids/config') {
+      const body = await readBody(req);
+      const allowedCycles = ['monthly', 'yearly', 'onetime'];
+      kidsState.config = {
+        enabled: body.enabled !== false,
+        trialDays: Math.max(1, Math.min(365, Math.round(Number(body.trialDays || 30)))),
+        planAmountInr: Math.max(1, Math.min(9999, Math.round(Number(body.planAmountInr || 49) * 100) / 100)),
+        billingCycle: allowedCycles.includes(body.billingCycle) ? body.billingCycle : 'monthly',
+        planLabel: String(body.planLabel || 'Kids Eco Buddy Family Pass').replace(/[<>"'`]/g, '').trim().slice(0, 60) || 'Kids Eco Buddy Family Pass',
+        updatedAt: new Date().toISOString()
+      };
+      sbInsert('sg_posts', { id: 'cfg-kids-' + Date.now().toString(36), kind: 'config_kids', data: kidsState.config });
+      logEvent('DEV_KIDS_CONFIG', `Kids config: enabled=${kidsState.config.enabled}, trial=${kidsState.config.trialDays}d, ₹${kidsState.config.planAmountInr}/${kidsState.config.billingCycle}`);
+      return origSendJson(200, { ok: true, config: kidsState.config });
+    }
+
+    if (req.method === 'GET' && url === '/api/dev/kids/families') {
+      const list = Array.from(kidsState.families.values()).map((f) => ({
+        familyId: f.familyId,
+        nickname: f.nickname,
+        trialStartedAt: new Date(Number(f.trialStartedAt || Date.now())).toISOString(),
+        lastOrderId: f.lastOrderId || null,
+        ...computeKidsStatus(f)
+      }));
+      return origSendJson(200, { ok: true, config: kidsState.config, families: list });
+    }
+
+    if (req.method === 'POST' && url === '/api/dev/kids/override') {
+      const body = await readBody(req);
+      const familyId = sanitizeFamilyId(body.familyId);
+      const action = String(body.action || '').toUpperCase();
+      if (!familyId) return origSendJson(400, { ok: false, error: 'Valid familyId required.' });
+      let fam = kidsState.families.get(familyId);
+      if (!fam) {
+        fam = { familyId, nickname: 'Eco Kid', trialStartedAt: Date.now(), extraTrialDays: 0, paidUntil: null, forceExpiredUntil: 0, lastOrderId: null };
+        kidsState.families.set(familyId, fam);
+      }
+      if (action === 'EXTEND_7') {
+        fam.extraTrialDays = Number(fam.extraTrialDays || 0) + 7;
+        fam.forceExpiredUntil = 0;
+      } else if (action === 'EXTEND_30') {
+        fam.extraTrialDays = Number(fam.extraTrialDays || 0) + 30;
+        fam.forceExpiredUntil = 0;
+      } else if (action === 'UNLOCK_PAID') {
+        const cycle = kidsState.config.billingCycle;
+        fam.paidUntil = cycle === 'onetime' ? 'LIFETIME' : (Date.now() + (cycle === 'yearly' ? 365 : 30) * 86400000);
+        fam.forceExpiredUntil = 0;
+      } else if (action === 'EXPIRE_NOW') {
+        fam.paidUntil = null;
+        fam.forceExpiredUntil = Date.now() + 365 * 86400000;
+      } else if (action === 'RESET_TRIAL') {
+        fam.trialStartedAt = Date.now();
+        fam.extraTrialDays = 0;
+        fam.paidUntil = null;
+        fam.forceExpiredUntil = 0;
+      } else {
+        return origSendJson(400, { ok: false, error: 'Unknown override action.' });
+      }
+      fam.updatedAt = new Date().toISOString();
+      logEvent('DEV_KIDS_OVERRIDE', `${action} applied to ${familyId}`, familyId);
+      return origSendJson(200, { ok: true, family: { familyId, nickname: fam.nickname, ...computeKidsStatus(fam) } });
+    }
+  }
+
   return origSendJson(404, { ok: false, error: 'Not found' });
 });
 
