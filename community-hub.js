@@ -134,21 +134,35 @@
       <div id="sgChSwipeArea" style="min-height:180px;touch-action:pan-y">
         <div id="sgChBoard" style="font-size:0.82rem;color:#334155">Loading top eco heroes…</div>
 
-        <div id="sgChTeams" style="display:none;flex-direction:column;gap:8px">
-          ${teams.map((t) => {
-            const pct = Math.min(100, Math.round((t.progress / Math.max(1, t.goal)) * 100));
-            return `
-              <div style="padding:11px 12px;border-radius:12px;background:#F4F7F4;border:1px solid #D1E2D8">
-                <div style="display:flex;justify-content:space-between;font-size:0.86rem;font-weight:700;color:#1B4D36">
-                  <span>👥 ${esc(t.name)}</span><span>${t.progress}/${t.goal}</span>
-                </div>
-                <div style="height:8px;border-radius:999px;background:#E2E8F0;overflow:hidden;margin:6px 0">
-                  <div style="height:100%;width:${pct}%;background:#1B6B4A"></div>
-                </div>
-                <div style="font-size:0.74rem;color:#475569">${pct}% done • ${esc(t.unit)}</div>
-              </div>
-            `;
-          }).join('')}
+        <div id="sgChTeams" style="display:none;flex-direction:column;gap:10px">
+          <div style="padding:10px 12px;border-radius:12px;background:#ECFDF5;border:1px solid rgba(27,107,74,0.22)">
+            <strong style="display:block;font-size:0.84rem;color:#065F46;margin-bottom:6px">➕ Create New Eco Group</strong>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+              <input id="sgGrpName" type="text" placeholder="Group name (e.g. Madurai Eco Club)" style="flex:1 1 160px;padding:7px 9px;border-radius:8px;border:1px solid #A7F3D0;font-size:0.8rem" />
+              <select id="sgGrpType" style="padding:7px;border-radius:8px;border:1px solid #A7F3D0;background:#fff;font-size:0.78rem">
+                <option value="public">Public</option>
+                <option value="private">Private (Code)</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <input id="sgGrpGoal" type="number" min="10" max="1000" value="50" style="width:90px;padding:7px 9px;border-radius:8px;border:1px solid #A7F3D0;font-size:0.8rem" />
+              <button id="sgGrpCreateBtn" type="button" style="flex:1;padding:7px 12px;border-radius:8px;border:none;background:#1B6B4A;color:#fff;font-weight:700;font-size:0.8rem;cursor:pointer">Create Group</button>
+            </div>
+            <div id="sgGrpMsg" style="font-size:0.74rem;color:#065F46;margin-top:5px"></div>
+          </div>
+          <div id="sgGrpList" style="display:flex;flex-direction:column;gap:8px"></div>
+          <div id="sgGrpChatBox" style="display:none;padding:11px 12px;border-radius:12px;background:#F8FAFC;border:1px solid #CBD5E1">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <strong id="sgGrpChatTitle" style="font-size:0.86rem;color:#0F172A">💬 Group Chat</strong>
+              <button id="sgGrpChatClose" type="button" style="border:1px solid #CBD5E1;background:#fff;border-radius:6px;padding:2px 7px;font-size:0.74rem;cursor:pointer">✕</button>
+            </div>
+            <div id="sgGrpChatMsgs" style="display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto;margin-bottom:8px"></div>
+            <div style="display:flex;gap:6px">
+              <input id="sgGrpChatInput" type="text" placeholder="Type a safe message (no links)..." style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid #CBD5E1;font-size:0.8rem" />
+              <button id="sgGrpChatSend" type="button" style="padding:7px 11px;border-radius:8px;border:none;background:#1B6B4A;color:#fff;font-weight:700;font-size:0.78rem;cursor:pointer">Send</button>
+            </div>
+            <div id="sgGrpChatErr" style="font-size:0.72rem;color:#DC2626;margin-top:4px"></div>
+          </div>
         </div>
 
         <div id="sgChShare" style="display:none;flex-direction:column;gap:8px">
@@ -256,6 +270,106 @@
       renderPosts();
     });
 
+    const renderGroups = () => {
+      const box = document.getElementById('sgGrpList');
+      if (!box) return;
+      const list = loadJson(TEAMS_KEY, getDefaultTeams());
+      box.innerHTML = list.map((t) => {
+        const pct = Math.min(100, Math.round(((t.progress || 0) / Math.max(1, t.goal || 50)) * 100));
+        return `
+          <div style="padding:11px 12px;border-radius:12px;background:#F4F7F4;border:1px solid #D1E2D8">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.86rem;font-weight:700;color:#1B4D36">
+              <span>👥 ${esc(t.name)} ${t.type === 'private' ? '🔒' : ''}</span>
+              <span>${t.progress || 0}/${t.goal || 50}</span>
+            </div>
+            <div style="height:7px;border-radius:999px;background:#E2E8F0;overflow:hidden;margin:6px 0">
+              <div style="height:100%;width:${pct}%;background:#1B6B4A"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+              <span style="font-size:0.72rem;color:#475569">${pct}% • ${esc(t.unit || 'eco tasks')}${t.code ? ' • Code: ' + esc(t.code) : ''}</span>
+              <button data-open-grp="${esc(t.id)}" type="button" style="padding:4px 10px;border-radius:8px;border:none;background:#0F766E;color:#fff;font-size:0.74rem;font-weight:700;cursor:pointer">💬 Open Chat</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      box.querySelectorAll('button[data-open-grp]').forEach((b) => {
+        b.addEventListener('click', () => openGroupChat(b.getAttribute('data-open-grp')));
+      });
+    };
+
+    let activeGrpId = null;
+    const renderChatMsgs = () => {
+      const box = document.getElementById('sgGrpChatMsgs');
+      if (!box || !activeGrpId) return;
+      const msgs = loadJson('sg_grp_msgs_' + activeGrpId, []).filter((m) => !m.hidden);
+      box.innerHTML = msgs.length ? msgs.map((m) => `
+        <div style="padding:7px 9px;border-radius:9px;background:#fff;border:1px solid #E2E8F0;font-size:0.78rem">
+          <strong>${esc(m.author)}:</strong> ${esc(m.text)}
+          <div style="margin-top:3px;display:flex;gap:6px">
+            <button data-mrep="${esc(m.id)}" type="button" style="border:none;background:transparent;color:#DC2626;font-size:0.68rem;cursor:pointer;padding:0">🚩 Report</button>
+          </div>
+        </div>
+      `).join('') : '<div style="font-size:0.75rem;color:#64748B">No messages yet — say hi safely!</div>';
+      box.querySelectorAll('button[data-mrep]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const all = loadJson('sg_grp_msgs_' + activeGrpId, []);
+          const hit = all.find((x) => x.id === b.getAttribute('data-mrep'));
+          if (hit) {
+            hit.reports = (hit.reports || 0) + 1;
+            if (hit.reports >= AUTO_HIDE_REPORTS) hit.hidden = true;
+            saveJson('sg_grp_msgs_' + activeGrpId, all);
+            renderChatMsgs();
+          }
+        });
+      });
+    };
+
+    const openGroupChat = (grpId) => {
+      activeGrpId = grpId;
+      const grp = loadJson(TEAMS_KEY, getDefaultTeams()).find((g) => g.id === grpId);
+      const box = document.getElementById('sgGrpChatBox');
+      if (!box || !grp) return;
+      document.getElementById('sgGrpChatTitle').textContent = `💬 ${grp.name}`;
+      box.style.display = 'block';
+      renderChatMsgs();
+    };
+
+    document.getElementById('sgGrpChatClose').addEventListener('click', () => {
+      document.getElementById('sgGrpChatBox').style.display = 'none';
+      activeGrpId = null;
+    });
+
+    document.getElementById('sgGrpChatSend').addEventListener('click', () => {
+      const inp = document.getElementById('sgGrpChatInput');
+      const err = document.getElementById('sgGrpChatErr');
+      const text = String(inp.value || '').trim();
+      err.textContent = '';
+      if (!activeGrpId || !text) return;
+      if (hasBlockedLink(text)) { err.textContent = 'External links are blocked for safety.'; return; }
+      const all = loadJson('sg_grp_msgs_' + activeGrpId, []);
+      all.push({ id: 'M-' + Date.now().toString(36), author: 'Eco Hero', text: text.slice(0, 220), reports: 0, hidden: false, ts: new Date().toISOString() });
+      saveJson('sg_grp_msgs_' + activeGrpId, all.slice(-50));
+      inp.value = '';
+      renderChatMsgs();
+    });
+
+    document.getElementById('sgGrpCreateBtn').addEventListener('click', () => {
+      const name = String(document.getElementById('sgGrpName').value || '').trim();
+      const type = document.getElementById('sgGrpType').value;
+      const goal = Math.max(10, Math.min(1000, Number(document.getElementById('sgGrpGoal').value || 50)));
+      const msg = document.getElementById('sgGrpMsg');
+      if (name.length < 3) { msg.textContent = 'Enter a group name (min 3 letters).'; return; }
+      if (hasBlockedLink(name)) { msg.textContent = 'Links are not allowed in group names.'; return; }
+      const list = loadJson(TEAMS_KEY, getDefaultTeams());
+      const code = type === 'private' ? Math.random().toString(36).slice(2, 8).toUpperCase() : '';
+      list.unshift({ id: 'grp-' + Date.now().toString(36), name: name.slice(0, 40), type, code, goal, progress: 0, unit: 'eco tasks' });
+      saveJson(TEAMS_KEY, list);
+      document.getElementById('sgGrpName').value = '';
+      msg.textContent = code ? `✅ Private group created! Invite Code: ${code}` : '✅ Public group created!';
+      renderGroups();
+    });
+
+    renderGroups();
     loadLeaderboard();
   }
 
