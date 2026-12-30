@@ -104,10 +104,46 @@
     return { ok: true, helpful: p.helpful };
   }
 
+  function haversineKm(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function todayStr() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function checkDailyTaskGate() {
+    try {
+      if (localStorage.getItem('sg_daily_task_done_date') === todayStr()) return true;
+      if (window.SG_GAME && typeof window.SG_GAME.getChallenge === 'function') {
+        const ch = window.SG_GAME.getChallenge();
+        if (ch && ch.claimed) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function markDailyTaskDone() {
+    try { localStorage.setItem('sg_daily_task_done_date', todayStr()); } catch (_) {}
+  }
+
+  function getCommunityStatus(t) {
+    const wkPct = Math.round(((t.weeklyDone || 0) / Math.max(1, t.weeklyGoal || 10)) * 100);
+    if (wkPct >= 60) return { label: '🟢 ACTIVE', color: '#059669', bg: '#ECFDF5', locked: false };
+    if (wkPct >= 25) return { label: '🟡 AT RISK', color: '#B45309', bg: '#FFFBEB', locked: false };
+    return { label: '🔴 PAUSED', color: '#DC2626', bg: '#FEF2F2', locked: true };
+  }
+
   function getDefaultTeams() {
     return [
-      { id: 'team-chennai', name: 'Chennai Green Squad', goal: 100, progress: 64, unit: 'bottles recycled' },
-      { id: 'team-coimbatore', name: 'Coimbatore Eco Club', goal: 50, progress: 38, unit: 'clean-up drops' }
+      { id: 'team-chennai', name: 'Chennai Green Squad', area: 'Chennai', lat: 13.0827, lng: 80.2707, radiusKm: 10, goal: 100, progress: 64, weeklyGoal: 10, weeklyDone: 7, monthlyGoal: 40, monthlyDone: 28, unit: 'bottles recycled' },
+      { id: 'team-coimbatore', name: 'Coimbatore Eco Club', area: 'Coimbatore', lat: 11.0168, lng: 76.9558, radiusKm: 10, goal: 50, progress: 38, weeklyGoal: 8, weeklyDone: 3, monthlyGoal: 30, monthlyDone: 18, unit: 'clean-up drops' }
     ];
   }
 
@@ -272,20 +308,29 @@
       const box = document.getElementById('sgGrpList');
       if (!box) return;
       const list = loadJson(TEAMS_KEY, getDefaultTeams());
-      box.innerHTML = list.map((t) => {
+      const unlockedToday = checkDailyTaskGate();
+      const gateHtml = unlockedToday
+        ? `<div style="padding:8px 11px;border-radius:10px;background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;font-size:0.78rem;font-weight:700">🔓 Today’s Task Done — Group Chat Unlocked!</div>`
+        : `<div style="padding:8px 11px;border-radius:10px;background:#FFFBEB;border:1px solid #FCD34D;color:#92400E;font-size:0.78rem;font-weight:700">🔒 Complete 1 task today to unlock chat (View Only mode)</div>`;
+      box.innerHTML = gateHtml + list.map((t) => {
         const pct = Math.min(100, Math.round(((t.progress || 0) / Math.max(1, t.goal || 50)) * 100));
+        const st = getCommunityStatus(t);
+        const canChat = unlockedToday && !st.locked;
         return `
           <div style="padding:11px 12px;border-radius:12px;background:#F4F7F4;border:1px solid #D1E2D8">
-            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.86rem;font-weight:700;color:#1B4D36">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:0.86rem;font-weight:700;color:#1B4D36">
               <span>👥 ${esc(t.name)} ${t.type === 'private' ? '🔒' : ''}</span>
-              <span>${t.progress || 0}/${t.goal || 50}</span>
+              <span style="font-size:0.68rem;padding:2px 7px;border-radius:999px;background:${st.bg};color:${st.color}">${st.label}</span>
             </div>
             <div style="height:7px;border-radius:999px;background:#E2E8F0;overflow:hidden;margin:6px 0">
               <div style="height:100%;width:${pct}%;background:#1B6B4A"></div>
             </div>
+            <div style="font-size:0.71rem;color:#475569;margin-bottom:6px">
+              Weekly: <strong>${t.weeklyDone || 0}/${t.weeklyGoal || 10}</strong> • Monthly: <strong>${t.monthlyDone || 0}/${t.monthlyGoal || 40}</strong> • 📍 ${esc(t.area || 'Local')} (${t.radiusKm || 10}km)
+            </div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
               <span style="font-size:0.72rem;color:#475569">${pct}% • ${esc(t.unit || 'eco tasks')}${t.code ? ' • Code: ' + esc(t.code) : ''}</span>
-              <button data-open-grp="${esc(t.id)}" type="button" style="padding:4px 10px;border-radius:8px;border:none;background:#0F766E;color:#fff;font-size:0.74rem;font-weight:700;cursor:pointer">💬 Open Chat</button>
+              <button data-open-grp="${esc(t.id)}" type="button" style="padding:4px 10px;border-radius:8px;border:none;background:${canChat ? '#0F766E' : '#64748B'};color:#fff;font-size:0.74rem;font-weight:700;cursor:pointer">${canChat ? '💬 Open Chat' : '👁️ View Only'}</button>
             </div>
           </div>
         `;
@@ -343,6 +388,7 @@
       const text = String(inp.value || '').trim();
       err.textContent = '';
       if (!activeGrpId || !text) return;
+      if (!checkDailyTaskGate()) { err.textContent = '🔒 Complete 1 task today to unlock sending messages.'; return; }
       if (hasBlockedLink(text)) { err.textContent = 'External links are blocked for safety.'; return; }
       const all = loadJson('sg_grp_msgs_' + activeGrpId, []);
       all.push({ id: 'M-' + Date.now().toString(36), author: 'Eco Hero', text: text.slice(0, 220), reports: 0, hidden: false, ts: new Date().toISOString() });
