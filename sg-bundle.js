@@ -1,4 +1,4 @@
-/* ScrapGenius Core Bundle (v113) — 50 modules */
+/* ScrapGenius Core Bundle (v115) — 52 modules */
 
 ;
 /* === data.js === */
@@ -9073,6 +9073,7 @@ window.SG_PRICE_HUB = (function () {
     referral: { enabled: true, couponInr: 20, rareSeeds: 1, minTasksRequired: 1 },
     pets: { peacock: 199, golden_turtle: 299, phoenix: 499 },
     kids: { enabled: true, trialDays: 30, planAmountInr: 49, billingCycle: 'monthly', planLabel: 'Kids Eco Buddy Family Pass' },
+    featureGate: { userFreeAdvLv: 3, kidsFreeAdvLv: 5, kidsLockMode: 'both' },
     donations: { cashEnabled: false, presetsInr: [50, 100, 250, 500], cashGoalInr: 25000 },
     customRates: [],
     audit: [],
@@ -9149,6 +9150,14 @@ window.SG_PRICE_HUB = (function () {
         planLabel: String(src.kids.planLabel || d.kids.planLabel).replace(/[<>"'`]/g, '').trim().slice(0, 60) || d.kids.planLabel
       };
     }
+    if (src.featureGate && typeof src.featureGate === 'object') {
+      const fg = src.featureGate;
+      d.featureGate = {
+        userFreeAdvLv: Math.round(num(fg.userFreeAdvLv, 1, 25, d.featureGate.userFreeAdvLv)),
+        kidsFreeAdvLv: Math.round(num(fg.kidsFreeAdvLv, 1, 10, d.featureGate.kidsFreeAdvLv)),
+        kidsLockMode: ['both', 'level', 'days'].includes(fg.kidsLockMode) ? fg.kidsLockMode : d.featureGate.kidsLockMode
+      };
+    }
     if (src.donations && typeof src.donations === 'object') {
       const pr = Array.isArray(src.donations.presetsInr)
         ? src.donations.presetsInr.map((x) => Math.max(1, Math.round(Number(x) || 0))).filter((x) => x > 0 && x <= 100000).slice(0, 8)
@@ -9214,6 +9223,9 @@ window.SG_PRICE_HUB = (function () {
     } catch (_) {}
     try {
       localStorage.setItem('sg_kids_config_v1', JSON.stringify(hub.kids));
+    } catch (_) {}
+    try {
+      localStorage.setItem('sg_feature_gate_v1', JSON.stringify(hub.featureGate));
     } catch (_) {}
     try {
       const evRaw = localStorage.getItem('sg_events_state_v1');
@@ -9419,6 +9431,15 @@ window.SG_PRICE_HUB = (function () {
               <label style="font-size:.75rem;color:var(--muted);display:block">💰 Presets (₹ comma list)
                 <input id="ph_don_presets" class="dev-input" style="margin:4px 0 0" type="text" value="${esc(presetsStr)}" />
               </label>
+              ${inp('ph_fg_user_lv', '🧑 User Free Adv Lv (1–25)', h.featureGate.userFreeAdvLv, { min: 1, step: '1' })}
+              ${inp('ph_fg_kids_lv', '🧒 Kids Free Adv Lv (1–10)', h.featureGate.kidsFreeAdvLv, { min: 1, step: '1' })}
+              <label style="font-size:.75rem;color:var(--muted);display:block">🔒 Kids Lock Rule
+                <select id="ph_fg_kids_mode" class="dev-input" style="margin:4px 0 0">
+                  <option value="both" ${h.featureGate.kidsLockMode === 'both' ? 'selected' : ''}>30d OR Lv.5 (Both)</option>
+                  <option value="level" ${h.featureGate.kidsLockMode === 'level' ? 'selected' : ''}>Level Only (Lv.5)</option>
+                  <option value="days" ${h.featureGate.kidsLockMode === 'days' ? 'selected' : ''}>Days Only (30d)</option>
+                </select>
+              </label>
             </div>
           </div>
 
@@ -9553,6 +9574,11 @@ window.SG_PRICE_HUB = (function () {
             planAmountInr: Number(v('ph_kids_amt')),
             billingCycle: v('ph_kids_cycle') || 'monthly',
             planLabel: curr.kids.planLabel
+          },
+          featureGate: {
+            userFreeAdvLv: Number(v('ph_fg_user_lv')),
+            kidsFreeAdvLv: Number(v('ph_fg_kids_lv')),
+            kidsLockMode: v('ph_fg_kids_mode') || 'both'
           },
           donations: {
             cashEnabled: v('ph_don_on') === 'true',
@@ -9702,7 +9728,7 @@ window.SG_BILLING = (function () {
       monthlyInr: 0,
       yearlyInr: 0,
       maxTier: 0,
-      maxLevelLabel: 'Lv.1 – Lv.5 (Sign In Req)',
+      maxLevelLabel: 'Basic Free • Adv Preview Lv.1–Lv.3',
       canSell: false,
       canVoiceCoach: false,
       canBidAuction: false,
@@ -9825,11 +9851,13 @@ window.SG_BILLING = (function () {
   }
 
   function canUseVoiceCoach() {
-    return Boolean(getCurrentSub().plan.canVoiceCoach);
+    if (getCurrentSub().plan.canVoiceCoach) return true;
+    return Boolean(window.SG_GATE && window.SG_GATE.canUseUserAdvanced('Voice Coach', 1).allowed);
   }
 
   function canBidAuction() {
-    return Boolean(getCurrentSub().plan.canBidAuction);
+    if (getCurrentSub().plan.canBidAuction) return true;
+    return Boolean(window.SG_GATE && window.SG_GATE.canUseUserAdvanced('Auction Bidding', 1).allowed);
   }
 
   // Developer Payment Integration Hook (plug Razorpay Order + Server Webhook here in Backend Step 4!)
@@ -18086,7 +18114,53 @@ window.SG_KIDS_LIVE = (function () {
         <circle cx="176" cy="58" r="8" fill="#fff"/><circle cx="178" cy="58" r="3.5" fill="#0f172a"/>
         <circle cx="196" cy="58" r="8" fill="#fff"/><circle cx="198" cy="58" r="3.5" fill="#0f172a"/>
         <text x="236" y="72" font-size="26">💬</text><text x="238" y="114" font-size="26">💧</text>
-      `, 'Step 2: Eco Story')
+      `, 'Step 2: Eco Story'),
+      'spoon-flower-lamp:0': wrapSvg('#fef9c3', '#fce7f3', `
+        <rect x="134" y="48" width="52" height="86" rx="14" fill="#fde047" stroke="#ca8a04" stroke-width="3"/>
+        <text x="72" y="96" font-size="34">🥄</text><text x="220" y="96" font-size="34">👨‍👩‍👧</text>
+        ${parentShield}
+      `, 'Step 1: Spoon Petals'),
+      'spoon-flower-lamp:1': wrapSvg('#e0f2fe', '#fef3c7', `
+        <circle cx="160" cy="84" r="36" fill="#fef08a" stroke="#f59e0b" stroke-width="3"/>
+        <text x="160" y="98" text-anchor="middle" font-size="40">🌸</text>
+        <text x="232" y="70" font-size="28">✨</text><text x="72" y="76" font-size="28">💡</text>
+      `, 'Step 2: Flower Glow'),
+      'tin-can-herb:0': wrapSvg('#e0f2fe', '#dcfce7', `
+        <rect x="122" y="54" width="76" height="80" rx="10" fill="#cbd5e1" stroke="#475569" stroke-width="3"/>
+        <text x="64" y="98" font-size="34">👨‍👩‍👧</text><text x="224" y="98" font-size="30">🎨</text>
+        ${parentShield}
+      `, 'Step 1: Safe Can Prep'),
+      'tin-can-herb:1': wrapSvg('#dcfce7', '#fef9c3', `
+        <rect x="122" y="76" width="76" height="62" rx="10" fill="#34d399" stroke="#065f46" stroke-width="3"/>
+        <text x="160" y="68" text-anchor="middle" font-size="38">🌿</text>
+        <text x="76" y="78" font-size="28">💧</text><text x="230" y="84" font-size="28">☀️</text>
+      `, 'Step 2: Herb Planter'),
+      'cardboard-eco-house:0': wrapSvg('#ffedd5', '#dcfce7', `
+        <rect x="108" y="68" width="104" height="68" rx="6" fill="#d97706" stroke="#78350f" stroke-width="3"/>
+        <polygon points="94,70 160,26 226,70" fill="#ef4444" stroke="#991b1b" stroke-width="3"/>
+        <text x="58" y="102" font-size="34">👨‍👩‍👧</text>
+        ${parentShield}
+      `, 'Step 1: Roof & Walls'),
+      'cardboard-eco-house:1': wrapSvg('#dbeafe', '#dcfce7', `
+        <rect x="108" y="68" width="104" height="68" rx="6" fill="#fde68a" stroke="#ca8a04" stroke-width="3"/>
+        <polygon points="94,70 160,26 226,70" fill="#10b981" stroke="#065f46" stroke-width="3"/>
+        <rect x="148" y="98" width="24" height="38" rx="4" fill="#92400e"/>
+        <rect x="118" y="84" width="18" height="18" rx="3" fill="#38bdf8"/>
+        <text x="232" y="104" font-size="28">🌱</text>
+      `, 'Step 2: Eco House!'),
+      'bottle-rain-gauge:0': wrapSvg('#dbeafe', '#e0f2fe', `
+        <rect x="134" y="42" width="52" height="92" rx="12" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/>
+        <line x1="142" y1="70" x2="156" y2="70" stroke="#0f172a" stroke-width="2"/>
+        <line x1="142" y1="90" x2="158" y2="90" stroke="#0f172a" stroke-width="2"/>
+        <line x1="142" y1="110" x2="156" y2="110" stroke="#0f172a" stroke-width="2"/>
+        <text x="72" y="96" font-size="32">📏</text><text x="218" y="96" font-size="32">👨‍👩‍👧</text>
+        ${parentShield}
+      `, 'Step 1: Ruler Lines'),
+      'bottle-rain-gauge:1': wrapSvg('#e0f2fe', '#dcfce7', `
+        <rect x="134" y="48" width="52" height="86" rx="12" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/>
+        <rect x="136" y="96" width="48" height="36" rx="8" fill="#38bdf8" opacity="0.8"/>
+        <text x="90" y="64" font-size="34">🌧️</text><text x="220" y="94" font-size="34">🏆</text>
+      `, 'Lv.10 Grand Master!')
     };
     return scenes[key] || wrapSvg('#dcfce7', '#e0f2fe', `
       <circle cx="160" cy="86" r="46" fill="#fff" stroke="#10b981" stroke-width="4"/>
@@ -18747,6 +18821,50 @@ window.SG_KIDS = (function () {
       steps: [
         { needParent: false, txt: { tanglish: 'Clean old single sock-ai kaiyila pottu paaru.', tamil: 'சுத்தமான பழைய சாக்ஸை கையில் போட்டுப் பாருங்க.', en: 'Slide a clean single old sock onto your hand!' }, check: { tanglish: 'Puppet vaai open aagudha?', tamil: 'பொம்மை வாய் திறக்கிறதா?', en: 'Can your puppet say hello?' } },
         { needParent: false, txt: { tanglish: 'Paper circles ottivechu eyes ready panni oru eco story sollu!', tamil: 'காகித கண்கள் ஒட்டி இயற்கை கதை சொல்லுங்க!', en: 'Stick paper eyes and tell a funny story about saving water!' }, check: { tanglish: 'Story solli mudichitiya?', tamil: 'கதை சொல்லி முடித்தீர்களா?', en: 'Did your puppet tell a happy eco story?' } }
+      ]
+    },
+    {
+      id: 'spoon-flower-lamp',
+      lv: 7,
+      icon: '🌸',
+      sticker: '💡 Glow Artist',
+      title: { tanglish: 'Spoon Flower Lamp', tamil: 'ஸ்பூன் மலர் விளக்கு', en: 'Spoon Flower Lamp' },
+      steps: [
+        { needParent: true, txt: { tanglish: 'Clean plastic spoons-ai bottle mela otti petals ready pannu — Amma/Appa help oda!', tamil: 'ஸ்பூன்களை பாட்டிலில் ஒட்ட பெற்றோர் உதவியுடன் செய்!', en: 'Attach clean scrap spoon petals around a bottle with Mom or Dad!' }, check: { tanglish: 'Flower petals azhagaa vandhucha?', tamil: 'பூ இதழ்கள் அழகாக வந்ததா?', en: 'Do the petals look like a blooming flower?' } },
+        { needParent: false, txt: { tanglish: 'LED tea-light mattum ulla vai (real fire koodadhu!) & glow paarunga!', tamil: 'சின்ன LED விளக்கு மட்டும் உள்ளே வை (நெருப்பு வேண்டாம்)!', en: 'Place a battery LED light inside (never real fire!) and enjoy the glow!' }, check: { tanglish: 'Glow super-ah irukka?', tamil: 'விளக்கு அழகாக ஒளிர்கிறதா?', en: 'Does your flower lamp glow softly?' } }
+      ]
+    },
+    {
+      id: 'tin-can-herb',
+      lv: 8,
+      icon: '🌿',
+      sticker: '🪴 Herb Keeper',
+      title: { tanglish: 'Tin Can Herb Planter', tamil: 'டின் மூலிகை தொட்டி', en: 'Tin Can Herb Planter' },
+      steps: [
+        { needParent: true, txt: { tanglish: 'Smooth edges irukka clean tin can-ai Amma/Appa check panni kudukkattum!', tamil: 'சுத்தமான டின் ஓரங்களை பெற்றோர் சரிபார்த்து கொடுக்கட்டும்!', en: 'Have Mom or Dad check the tin can rim is smooth and paint it bright!' }, check: { tanglish: 'Safe smooth tin ready-aa?', tamil: 'பாதுகாப்பான டின் தயாரா?', en: 'Is the painted tin smooth and safe?' } },
+        { needParent: false, txt: { tanglish: 'Coriander / mint seed pottu daily morning water & sunlight kodu!', tamil: 'கொத்தமல்லி / புதினா விதை போட்டு தண்ணீர் ஊற்று!', en: 'Plant mint or coriander seeds and place in gentle morning sun!' }, check: { tanglish: 'Soap pottu hands kazhuvitiya?', tamil: 'சோப்பு போட்டு கை கழுவினீர்களா?', en: 'Did you wash your hands with soap?' } }
+      ]
+    },
+    {
+      id: 'cardboard-eco-house',
+      lv: 9,
+      icon: '🏠',
+      sticker: '🏗️ Eco Architect',
+      title: { tanglish: 'Cardboard Eco House', tamil: 'அட்டை இயற்கை வீடு', en: 'Cardboard Eco House' },
+      steps: [
+        { needParent: true, txt: { tanglish: 'Old carton box-la door & windows cut panna Amma/Appa va koopidu!', tamil: 'அட்டைப்பெட்டியில் கதவு, ஜன்னல் வெட்ட பெற்றோரை கூப்பிடு!', en: 'Ask Mom or Dad to cut tiny doors and windows in the box!' }, check: { tanglish: 'Mini house shape vandhucha?', tamil: 'சிறிய வீடு வடிவம் வந்ததா?', en: 'Does your mini house stand neatly?' } },
+        { needParent: false, txt: { tanglish: 'Roof mela green leaves varai — solar panel sticker pottu alagu pannu!', tamil: 'கூரையில் பச்சை இலை மற்றும் சோலார் பேனல் வரை!', en: 'Draw a green rooftop garden and pretend solar panels!' }, check: { tanglish: 'Green home ready-aa?', tamil: 'பசுமை வீடு தயாரா?', en: 'Is your eco house ready to show parents?' } }
+      ]
+    },
+    {
+      id: 'bottle-rain-gauge',
+      lv: 10,
+      icon: '🌧️',
+      sticker: '🏆 Junior Grand Master',
+      title: { tanglish: 'Bottle Rain Gauge (Lv.10)', tamil: 'மழை அளவி (Lv.10)', en: 'Bottle Rain Gauge' },
+      steps: [
+        { needParent: true, txt: { tanglish: 'Bottle-la ruler lines mark panni balcony-la safe-ah vai (Parent help)!', tamil: 'பாட்டிலில் அளவு கோடுகள் போட்டு பெற்றோருடன் பால்கனியில் வை!', en: 'Mark centimeter lines on a cut bottle with Mom or Dad and place outside safely!' }, check: { tanglish: 'Ruler marks clear-ah theriyudha?', tamil: 'அளவு கோடுகள் தெளிவாக தெரிகிறதா?', en: 'Are the ruler lines clear to read?' } },
+        { needParent: false, txt: { tanglish: 'Mazhai vandha evlo cm water serndhadhu-nu diary-la ezhudhu — Lv.10 Champion!', tamil: 'மழை வந்தால் எத்தனை செ.மீ என்று குறி — Lv.10 வெற்றியாளர்!', en: 'Record how much rain falls in your eco diary — you are a Lv.10 Champion!' }, check: { tanglish: 'Grand Master badge ready-aa?', tamil: 'Lv.10 சாதனை முடிந்ததா?', en: 'Ready to claim your Junior Grand Master badge?' } }
       ]
     }
   ];
@@ -19641,26 +19759,43 @@ window.SG_KIDS = (function () {
       return;
     }
 
-    body.innerHTML = `<div class="sgk-grid">${CRAFTS.map((c) => {
+    const gateRules = (window.SG_GATE && window.SG_GATE.getRules) ? window.SG_GATE.getRules() : { kidsFreeAdvLv: 5 };
+    const freeBanner = (trBlockedCheck()) ? '' : `<div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:14px;padding:8px 10px;margin-bottom:10px;font-size:.78rem;color:#92400e;font-weight:700;text-align:center">🎁 Kids Levels 1–${gateRules.kidsFreeAdvLv} FREE • Levels ${gateRules.kidsFreeAdvLv + 1}–10 need Parent Family Pass!</div>`;
+    body.innerHTML = `${freeBanner}<div class="sgk-grid">${CRAFTS.map((c) => {
       const done = prog.craftsDone.includes(c.id);
+      const gate = (window.SG_GATE && window.SG_GATE.canUseKidsAdvanced)
+        ? window.SG_GATE.canUseKidsAdvanced(c.lv)
+        : { allowed: c.lv <= 5 };
+      const locked = !gate.allowed;
       return `
-        <div class="sgk-card" style="text-align:center;border-color:${done ? '#34d399' : '#e2e8f0'}">
-          <div style="font-size:2.3rem">${c.icon}</div>
+        <div class="sgk-card" style="text-align:center;border-color:${done ? '#34d399' : (locked ? '#fbbf24' : '#e2e8f0')};opacity:${locked ? '.92' : '1'}">
+          <div style="font-size:2.3rem">${locked ? '🔒' : c.icon}</div>
           <strong style="display:block;font-size:.86rem;margin:4px 0">${esc(c.title[langKey] || c.title.en)}</strong>
-          <small style="display:block;color:#64748b;margin-bottom:8px">Easy Lv.${c.lv} ${done ? '• ✅ Done!' : ''}</small>
-          <button class="sgk-btn sm ${done ? 'gray' : ''}" data-craft-go="${c.id}" type="button">${done ? 'Play Again' : 'Start!'}</button>
+          <small style="display:block;color:${locked ? '#b45309' : '#64748b'};margin-bottom:8px">Lv.${c.lv}/10 ${done ? '• ✅ Done!' : (locked ? '• Family Pass' : '• FREE')}</small>
+          <button class="sgk-btn sm ${locked ? 'yellow' : (done ? 'gray' : '')}" data-craft-go="${c.id}" data-craft-locked="${locked ? '1' : '0'}" type="button">${locked ? '👨‍👩‍👧 Unlock' : (done ? 'Play Again' : 'Start!')}</button>
         </div>
       `;
     }).join('')}</div>`;
     body.querySelectorAll('[data-craft-go]').forEach((b) => {
       b.addEventListener('click', () => {
-        activeCraftId = b.dataset.craftGo;
+        const c = CRAFTS.find((x) => x.id === b.dataset.craftGo);
+        if (!c) return;
+        if (b.dataset.craftLocked === '1') {
+          speak(langKey === 'tamil'
+            ? `லெவல் ${c.lv} அன்லாக் பண்ண அம்மா அல்லது அப்பாவை கூப்பிடுங்கள்!`
+            : `Level ${c.lv} unlocks with the Family Pass! Ask Mom or Dad chellam!`);
+          askParentPin('Parent PIN to Unlock Lv.6–Lv.10', startParentCheckout);
+          return;
+        }
+        activeCraftId = c.id;
         activeCraftStep = 0;
-        const c = CRAFTS.find((x) => x.id === activeCraftId);
-        if (c) speak(c.steps[0].txt[langKey] || c.steps[0].txt.en);
+        speak(c.steps[0].txt[langKey] || c.steps[0].txt.en);
         renderShell();
       });
     });
+  }
+  function trBlockedCheck() {
+    try { return getTrialState().status === 'ACTIVE_PAID'; } catch (_) { return false; }
   }
 
   function renderTreeTab(body, prog) {
@@ -20109,6 +20244,522 @@ window.SG_KIDS = (function () {
     askParentPin,
     mountLoginPicker,
     mountDevPanel
+  };
+})();
+
+
+;
+/* === feature-gate.js === */
+/* ScrapGenius — Centralized Level & Subscription Feature Gate (v115)
+ * Rules (Developer-editable in 💰 Pricing Hub):
+ *   - User Mode (13+): Advanced options FREE on Lv.1–Lv.3; Subscription required on Lv.4+
+ *   - Kids Mode: Advanced options FREE on Lv.1–Lv.5 (and within 30-day trial by default: 'both');
+ *     Family Pass (Parent PIN) required on Lv.6+ (or Day 31+)
+ */
+window.SG_GATE = (function () {
+  'use strict';
+
+  const KEY = 'sg_feature_gate_v1';
+  const DEFAULTS = {
+    userFreeAdvLv: 3,   // Lv.1..3 free preview for 13+ users
+    kidsFreeAdvLv: 5,   // Lv.1..5 free preview for Kids Mode (out of 10 levels)
+    kidsLockMode: 'both' // 'both' (30d OR Lv.5) | 'level' (Lv.5 only) | 'days' (30d only)
+  };
+
+  function safeParse(raw, fb) {
+    try { return raw ? JSON.parse(raw) : fb; } catch (_) { return fb; }
+  }
+
+  function getRules() {
+    const saved = safeParse(localStorage.getItem(KEY), {});
+    const mode = ['both', 'level', 'days'].includes(saved.kidsLockMode) ? saved.kidsLockMode : DEFAULTS.kidsLockMode;
+    return {
+      userFreeAdvLv: Math.max(1, Math.min(25, Math.round(Number(saved.userFreeAdvLv || DEFAULTS.userFreeAdvLv)))),
+      kidsFreeAdvLv: Math.max(1, Math.min(10, Math.round(Number(saved.kidsFreeAdvLv || DEFAULTS.kidsFreeAdvLv)))),
+      kidsLockMode: mode
+    };
+  }
+
+  function saveRules(patch) {
+    const curr = getRules();
+    const next = {
+      userFreeAdvLv: Math.max(1, Math.min(25, Math.round(Number(patch && patch.userFreeAdvLv !== undefined ? patch.userFreeAdvLv : curr.userFreeAdvLv)))),
+      kidsFreeAdvLv: Math.max(1, Math.min(10, Math.round(Number(patch && patch.kidsFreeAdvLv !== undefined ? patch.kidsFreeAdvLv : curr.kidsFreeAdvLv)))),
+      kidsLockMode: ['both', 'level', 'days'].includes(patch && patch.kidsLockMode) ? patch.kidsLockMode : curr.kidsLockMode
+    };
+    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch (_) {}
+    return next;
+  }
+
+  function getUserLevel() {
+    try {
+      if (window.SG_GAME && typeof window.SG_GAME.getScoreLevelInfo === 'function') {
+        const info = window.SG_GAME.getScoreLevelInfo();
+        if (info && Number.isFinite(Number(info.level))) return Number(info.level);
+      }
+      const raw = safeParse(localStorage.getItem('scrapgenius_game_v2'), null);
+      const xp = Number(raw && raw.xp || 0);
+      if (xp <= 0) return 1;
+      return Math.max(1, Math.floor(Math.sqrt(xp / 40)) + 1);
+    } catch (_) {
+      return 1;
+    }
+  }
+
+  function isUserPaid(minTier = 1) {
+    try {
+      if (window.SG_BILLING && typeof window.SG_BILLING.getCurrentSub === 'function') {
+        const sub = window.SG_BILLING.getCurrentSub();
+        if (sub && sub.plan && Number(sub.plan.maxTier || 0) >= minTier && sub.planId !== 'beginner_free') {
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function canUseUserAdvanced(featureName = 'advanced', minPlanTier = 1) {
+    const rules = getRules();
+    const lv = getUserLevel();
+    if (isUserPaid(minPlanTier)) {
+      return { allowed: true, paid: true, isPreview: false, level: lv, maxFreeLv: rules.userFreeAdvLv, feature: featureName };
+    }
+    if (lv <= rules.userFreeAdvLv) {
+      return { allowed: true, paid: false, isPreview: true, level: lv, maxFreeLv: rules.userFreeAdvLv, feature: featureName };
+    }
+    return {
+      allowed: false,
+      paid: false,
+      isPreview: false,
+      level: lv,
+      maxFreeLv: rules.userFreeAdvLv,
+      needsPlan: minPlanTier >= 2 ? 'master' : 'pro',
+      feature: featureName,
+      reason: `Free advanced preview ended at Lv.${rules.userFreeAdvLv}. Upgrade to ${minPlanTier >= 2 ? 'Master & Seller' : 'Pro Maker'} to keep ${featureName} ON!`
+    };
+  }
+
+  function canUseKidsAdvanced(targetLevel = 1) {
+    const rules = getRules();
+    const lv = Math.max(1, Math.min(10, Number(targetLevel || 1)));
+    let trial = { status: 'TRIAL', daysLeft: 30 };
+    try {
+      if (window.SG_KIDS && typeof window.SG_KIDS.getTrialState === 'function') {
+        trial = window.SG_KIDS.getTrialState();
+      }
+    } catch (_) {}
+    if (trial.status === 'DISABLED') {
+      return { allowed: false, paid: false, isPreview: false, maxFreeLv: rules.kidsFreeAdvLv, lockMode: rules.kidsLockMode, reason: 'Kids Mode is temporarily paused by Developer.' };
+    }
+    if (trial.status === 'ACTIVE_PAID') {
+      return { allowed: true, paid: true, isPreview: false, maxFreeLv: rules.kidsFreeAdvLv, lockMode: rules.kidsLockMode };
+    }
+    const levelOk = lv <= rules.kidsFreeAdvLv;
+    const daysOk = trial.status !== 'EXPIRED';
+    const ok = rules.kidsLockMode === 'level'
+      ? levelOk
+      : (rules.kidsLockMode === 'days' ? daysOk : (levelOk && daysOk));
+    if (ok) {
+      return { allowed: true, paid: false, isPreview: true, maxFreeLv: rules.kidsFreeAdvLv, lockMode: rules.kidsLockMode, daysLeft: trial.daysLeft };
+    }
+    const reason = !daysOk
+      ? 'Free trial days ended! Ask Mom or Dad to unlock the Family Pass.'
+      : `Free Kids preview is Lv.1–Lv.${rules.kidsFreeAdvLv}! Ask Mom or Dad to unlock Lv.${lv}–Lv.10 with the Family Pass.`;
+    return { allowed: false, paid: false, isPreview: false, maxFreeLv: rules.kidsFreeAdvLv, lockMode: rules.kidsLockMode, daysLeft: trial.daysLeft, reason };
+  }
+
+  return {
+    DEFAULTS,
+    getRules,
+    saveRules,
+    getUserLevel,
+    isUserPaid,
+    canUseUserAdvanced,
+    canUseKidsAdvanced
+  };
+})();
+
+
+;
+/* === user-live-studio.js === */
+/* ScrapGenius — User Mode (13+) Hands-Free Live Studio (v115)
+ * Brings Kids-style Hands-Free Live Studio to adult/teen Eco Makers:
+ *   - Back Camera ('environment') PRIMARY default + 1-tap Front Camera flip
+ *   - Fluent Friend Voice (SG_VOICE.speakFriendly) + echo guard
+ *   - Hands-free commands: "Check", "Next", "Repeat", "Swap", "Why", "Stop"
+ *   - Tripod / Phone-Stand guide + Screen Wake Lock
+ *   - 2-Layer AI Camera Audit (on-device brightness + Gemini Flash /api/vision/analyze)
+ *   - Gated via SG_GATE: FREE preview on Lv.1–Lv.3, Pro/Master Subscription required on Lv.4+!
+ */
+window.SG_USER_LIVE = (function () {
+  'use strict';
+
+  let studioOpen = false;
+  let activeStream = null;
+  let activeCamera = 'environment'; // Back Camera PRIMARY for 13+ makers
+  let recognition = null;
+  let wakeLock = null;
+  let monitorTimer = null;
+  let micWanted = true;
+  let micPausedEcho = false;
+  let aiInFlight = false;
+  let currentSession = null;
+
+  function apiBase() {
+    return (window.SG_API && window.SG_API.BASE_URL) ? window.SG_API.BASE_URL : 'https://scrapgenius-backend.onrender.com';
+  }
+  function getLang() {
+    try {
+      const s = JSON.parse(localStorage.getItem('scrapgenius_state_v2') || '{}');
+      return s.lang || 'tanglish';
+    } catch (_) { return 'tanglish'; }
+  }
+  function esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function showUpgradePrompt(gateInfo) {
+    const old = document.getElementById('sgUserLiveUpgrade');
+    if (old) old.remove();
+    const m = document.createElement('div');
+    m.id = 'sgUserLiveUpgrade';
+    m.style.cssText = 'position:fixed;inset:0;z-index:10040;background:rgba(15,23,42,.66);display:flex;align-items:center;justify-content:center;padding:16px';
+    m.innerHTML = `<div style="background:#fff;border-radius:20px;padding:20px;max-width:390px;width:100%;text-align:center;color:#0f172a;font-family:'Plus Jakarta Sans',system-ui,sans-serif;box-shadow:0 20px 50px rgba(0,0,0,.35)">
+      <div style="font-size:2.6rem">🎥🔒</div>
+      <h3 style="margin:6px 0">Pro Hands-Free Live Studio</h3>
+      <p style="font-size:.86rem;color:#475569;line-height:1.45">${esc(gateInfo.reason || 'Free preview ended at Lv.3. Upgrade to Pro Maker to keep Hands-Free Live Studio, Voice Coach & AI Audit ON!')}</p>
+      <div style="background:#ecfdf5;border:1px solid #86efac;border-radius:12px;padding:10px;font-size:.8rem;color:#065f46;margin:10px 0">
+        Your Level: <strong>Lv.${gateInfo.level || 4}</strong> • Free Preview: <strong>Lv.1–Lv.${gateInfo.maxFreeLv || 3}</strong>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button id="sgUlUpClose" type="button" style="flex:1;padding:10px;border-radius:12px;border:1px solid #cbd5e1;background:#f1f5f9;font-weight:700;cursor:pointer">Later</button>
+        <button id="sgUlUpPlans" type="button" style="flex:1;padding:10px;border-radius:12px;border:none;background:#10b981;color:#fff;font-weight:700;cursor:pointer">💎 View Plans</button>
+      </div>
+    </div>`;
+    document.body.appendChild(m);
+    m.querySelector('#sgUlUpClose').addEventListener('click', () => m.remove());
+    m.querySelector('#sgUlUpPlans').addEventListener('click', () => {
+      m.remove();
+      const btn = document.getElementById('openPlansNavBtn');
+      if (btn) btn.click();
+    });
+  }
+
+  function setPill(txt) {
+    const p = document.getElementById('sgUlPill');
+    if (p) p.textContent = txt;
+  }
+
+  function speakFriend(text) {
+    const msg = document.getElementById('sgUlMsg');
+    if (msg) msg.textContent = text;
+    const lang = getLang();
+    if (window.SG_VOICE && typeof window.SG_VOICE.speakFriendly === 'function') {
+      micPausedEcho = true;
+      if (recognition) try { recognition.stop(); } catch (_) {}
+      setPill('🔊 Speaking...');
+      window.SG_VOICE.speakFriendly(text, lang);
+      setTimeout(() => {
+        micPausedEcho = false;
+        if (studioOpen && micWanted) startMic();
+      }, 2200);
+    }
+  }
+
+  function startMic() {
+    const Rec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    if (!Rec || !studioOpen || !micWanted || micPausedEcho) return;
+    if (recognition) { try { recognition.onend = null; recognition.stop(); } catch (_) {} }
+    try {
+      const r = new Rec();
+      r.lang = getLang() === 'tamil' ? 'ta-IN' : 'en-IN';
+      r.continuous = false;
+      r.interimResults = false;
+      r.onstart = () => setPill('🎤 Listening...');
+      r.onresult = (ev) => {
+        const heard = (ev.results?.[0]?.[0]?.transcript || '').trim().toLowerCase();
+        if (!heard || !studioOpen) return;
+        const hEl = document.getElementById('sgUlHeard');
+        if (hEl) hEl.textContent = `Heard: "${heard}"`;
+        handleCmd(heard);
+      };
+      r.onerror = () => {};
+      r.onend = () => { if (studioOpen && micWanted && !micPausedEcho) setTimeout(startMic, 380); };
+      recognition = r;
+      r.start();
+    } catch (_) {
+      setPill('👆 Tap controls');
+    }
+  }
+
+  function handleCmd(t) {
+    if (/stop|pothum|close|exit|நிறுத்து/.test(t)) { closeStudio(); return; }
+    if (/repeat|again|thirumba|sollu|மீண்டும்/.test(t)) {
+      speakFriend(currentSession.steps[currentSession.stepIdx]);
+      return;
+    }
+    if (/swap|tool|alternative|maathu|மாற்று/.test(t)) {
+      speakFriend('No stress friend! You can substitute hot glue with double-sided tape or strong craft glue — keep edges neat!');
+      return;
+    }
+    if (/why|yen|reason|ஏன்/.test(t)) {
+      speakFriend('This step keeps your build sturdy and clean so it lasts longer and scores higher in Marketplace!');
+      return;
+    }
+    if (/check|paaru|audit|look|பாரு/.test(t)) {
+      runAudit();
+      return;
+    }
+    if (/next|done|mudinjudhu|adutha|ok|அடுத்த/.test(t)) {
+      advanceStep();
+      return;
+    }
+    speakFriend('Got it friend! Say "Check", "Next", "Repeat", "Swap", or "Stop".');
+  }
+
+  function advanceStep() {
+    if (!currentSession) return;
+    if (currentSession.stepIdx + 1 < currentSession.steps.length) {
+      currentSession.stepIdx += 1;
+      renderStep();
+      speakFriend('Awesome! Next step: ' + currentSession.steps[currentSession.stepIdx]);
+    } else {
+      speakFriend('Boom! Build complete friend! Take your 4-angle showcase photos when ready!');
+      closeStudio();
+    }
+  }
+
+  async function startCamera(facing) {
+    if (activeStream) {
+      try { activeStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      activeStream = null;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setPill('📷 No camera');
+      return;
+    }
+    try {
+      activeStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      activeCamera = facing;
+      const v = document.getElementById('sgUlVideo');
+      if (v) {
+        v.srcObject = activeStream;
+        v.style.transform = facing === 'user' ? 'scaleX(-1)' : 'none';
+        try { await v.play(); } catch (_) {}
+      }
+      const b = document.getElementById('sgUlCamBtn');
+      if (b) b.textContent = facing === 'environment' ? '🤳 Flip Front' : '📷 Flip Back';
+    } catch (_) {
+      setPill('📷 Cam blocked');
+    }
+  }
+
+  function sampleBrightness(video) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 48;
+      const g = c.getContext('2d');
+      if (!g || !video.videoWidth) return null;
+      g.drawImage(video, 0, 0, 64, 48);
+      const px = g.getImageData(0, 0, 64, 48).data;
+      let sum = 0;
+      for (let i = 0; i < px.length; i += 4) sum += (px[i] + px[i + 1] + px[i + 2]) / 3;
+      return Math.round(sum / (64 * 48));
+    } catch (_) { return null; }
+  }
+
+  async function runAudit() {
+    if (!studioOpen || aiInFlight) return;
+    const v = document.getElementById('sgUlVideo');
+    if (!v || !activeStream || !v.videoWidth) {
+      speakFriend('Camera is still warming up — try again in a second!');
+      return;
+    }
+    const br = sampleBrightness(v);
+    if (br !== null && br < 40) {
+      speakFriend('Lighting is a bit low friend — move closer to bright light for a crisp check!');
+      return;
+    }
+    const c = document.createElement('canvas');
+    const w = 640;
+    c.width = w;
+    c.height = Math.round((v.videoHeight / Math.max(1, v.videoWidth)) * w) || 480;
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    const snap = c.toDataURL('image/jpeg', 0.72);
+    aiInFlight = true;
+    setPill('🤖 Checking...');
+    try {
+      const res = await fetch(`${apiBase()}/api/vision/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageBase64: snap,
+          lang: getLang(),
+          goal: currentSession.title,
+          step: currentSession.steps[currentSession.stepIdx]
+        })
+      });
+      const json = await res.json().catch(() => ({}));
+      const r = json && json.ok && json.result ? json.result : null;
+      if (!r) {
+        speakFriend('Frame looks clear! Double-check alignment and say Next when ready.');
+        return;
+      }
+      const score = Number.isFinite(Number(r.edgeScore)) ? ` (Match ${r.edgeScore}%)` : '';
+      speakFriend(`${r.auditPass ? 'Solid!' : 'Tip:'}${score} ${r.reason || ''} ${r.nextStepTip || ''}`.trim());
+    } catch (_) {
+      speakFriend('Offline right now — check your step visually and tap Next when ready!');
+    } finally {
+      aiInFlight = false;
+      if (studioOpen && !micPausedEcho) setPill(micWanted ? '🎤 Listening...' : '📷 Ready');
+    }
+  }
+
+  function renderStep() {
+    if (!currentSession) return;
+    const idx = currentSession.stepIdx;
+    const total = currentSession.steps.length;
+    const badge = document.getElementById('sgUlStepBadge');
+    const txt = document.getElementById('sgUlStepTxt');
+    const nextBtn = document.getElementById('sgUlNextBtn');
+    if (badge) badge.textContent = `Step ${idx + 1} / ${total}`;
+    if (txt) txt.textContent = currentSession.steps[idx];
+    if (nextBtn) nextBtn.textContent = idx + 1 < total ? '✅ Next Step' : '🎉 Finish Build';
+  }
+
+  async function openStudio(opts = {}) {
+    if (document.body && (document.body.classList.contains('visitor-mode') || document.body.classList.contains('kids-mode-active'))) {
+      return { ok: false, reason: 'Unavailable in this mode.' };
+    }
+    const gate = (window.SG_GATE && typeof window.SG_GATE.canUseUserAdvanced === 'function')
+      ? window.SG_GATE.canUseUserAdvanced('Hands-Free Live Studio', 1)
+      : { allowed: true, isPreview: false, level: 1, maxFreeLv: 3 };
+    if (!gate.allowed) {
+      showUpgradePrompt(gate);
+      return { ok: false, needsUpgrade: true, gate };
+    }
+
+    const steps = Array.isArray(opts.steps) && opts.steps.length
+      ? opts.steps
+      : [
+          'Place your scrap item flat on a bright table with tools ready.',
+          'Measure and mark clean lines before cutting or folding.',
+          'Assemble neatly, press firmly, and check stability.',
+          'Take a crisp final check — ready for your 4-angle showcase!'
+        ];
+    currentSession = {
+      title: String(opts.title || 'DIY Eco Build'),
+      steps,
+      stepIdx: Math.max(0, Math.min(steps.length - 1, Number(opts.stepIdx || 0)))
+    };
+    studioOpen = true;
+    micWanted = true;
+    activeCamera = 'environment';
+
+    const old = document.getElementById('sgUserLiveOverlay');
+    if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'sgUserLiveOverlay';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:10035;background:#0c1411;color:#f1f5f9;overflow-y:auto;padding:12px;font-family:"Plus Jakarta Sans",system-ui,sans-serif';
+    wrap.innerHTML = `
+      <div style="max-width:560px;margin:0 auto">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+          <strong id="sgUlStepBadge" style="background:#059669;color:#fff;padding:5px 11px;border-radius:999px;font-size:.8rem">Step 1</strong>
+          ${gate.isPreview ? `<span style="background:#fef3c7;color:#92400e;padding:4px 9px;border-radius:999px;font-size:.72rem;font-weight:700">🎁 Free Preview: Lv.${gate.level}/${gate.maxFreeLv}</span>` : `<span style="background:#10b981;color:#052e16;padding:4px 9px;border-radius:999px;font-size:.72rem;font-weight:700">⭐ Pro Active</span>`}
+          <span id="sgUlPill" style="background:#1e293b;color:#a7f3d0;padding:4px 9px;border-radius:999px;font-size:.72rem;font-weight:700">📷 Starting...</span>
+          <button id="sgUlStopBtn" type="button" style="border:none;border-radius:10px;padding:6px 10px;background:#ef4444;color:#fff;font-weight:700;cursor:pointer">⏹ Stop</button>
+        </div>
+        <div style="position:relative;border-radius:16px;overflow:hidden;border:2px solid #10b981;background:#020617;aspect-ratio:4/3;margin-bottom:10px">
+          <video id="sgUlVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+          <button id="sgUlCamBtn" type="button" style="position:absolute;top:10px;right:10px;border:none;border-radius:999px;padding:6px 11px;background:rgba(15,23,42,.82);color:#fff;font-size:.75rem;font-weight:700;cursor:pointer">🤳 Flip Front</button>
+        </div>
+        <div style="background:#13201b;border:1px solid #10b981;border-radius:14px;padding:12px;margin-bottom:10px">
+          <div style="font-size:.74rem;color:#6ee7b7;font-weight:700">${esc(currentSession.title)} • Tripod/Stand Recommended</div>
+          <div id="sgUlStepTxt" style="font-size:.95rem;font-weight:700;margin-top:3px"></div>
+          <div id="sgUlMsg" style="font-size:.82rem;color:#cbd5e1;margin-top:6px"></div>
+          <div id="sgUlHeard" style="font-size:.72rem;color:#94a3b8;margin-top:3px"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <button id="sgUlCheckBtn" type="button" style="padding:11px;border-radius:12px;border:none;background:#2563eb;color:#fff;font-weight:700;cursor:pointer">🤖 AI Check</button>
+          <button id="sgUlNextBtn" type="button" style="padding:11px;border-radius:12px;border:none;background:#10b981;color:#fff;font-weight:700;cursor:pointer">✅ Next Step</button>
+          <button id="sgUlRepeatBtn" type="button" style="padding:10px;border-radius:12px;border:1px solid #334155;background:#1e293b;color:#fff;font-weight:700;cursor:pointer">🔁 Repeat</button>
+          <button id="sgUlMicBtn" type="button" style="padding:10px;border-radius:12px;border:1px solid #334155;background:#1e293b;color:#a7f3d0;font-weight:700;cursor:pointer">🎤 Mic ON</button>
+        </div>
+        <p style="font-size:.7rem;color:#94a3b8;text-align:center;margin:0">Hands-Free Voice: <strong>"Check" • "Next" • "Repeat" • "Swap" • "Why" • "Stop"</strong></p>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+    renderStep();
+
+    wrap.querySelector('#sgUlStopBtn').addEventListener('click', closeStudio);
+    wrap.querySelector('#sgUlCheckBtn').addEventListener('click', runAudit);
+    wrap.querySelector('#sgUlNextBtn').addEventListener('click', advanceStep);
+    wrap.querySelector('#sgUlRepeatBtn').addEventListener('click', () => speakFriend(currentSession.steps[currentSession.stepIdx]));
+    wrap.querySelector('#sgUlCamBtn').addEventListener('click', () => startCamera(activeCamera === 'environment' ? 'user' : 'environment'));
+    wrap.querySelector('#sgUlMicBtn').addEventListener('click', (e) => {
+      micWanted = !micWanted;
+      e.target.textContent = micWanted ? '🎤 Mic ON' : '🔇 Mic OFF';
+      if (micWanted) startMic();
+      else if (recognition) try { recognition.stop(); } catch (_) {}
+    });
+
+    if (navigator.wakeLock && navigator.wakeLock.request) {
+      try { wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
+    }
+    await startCamera('environment');
+    monitorTimer = setInterval(() => {
+      const v = document.getElementById('sgUlVideo');
+      if (!v || !activeStream || aiInFlight) return;
+      const br = sampleBrightness(v);
+      if (br !== null && br < 36) setPill('💡 Need light');
+    }, 3000);
+    speakFriend(`Hey friend! Live Studio ready. ${currentSession.steps[currentSession.stepIdx]}`);
+    return { ok: true, gate };
+  }
+
+  function closeStudio() {
+    studioOpen = false;
+    micWanted = false;
+    if (monitorTimer) { clearInterval(monitorTimer); monitorTimer = null; }
+    if (recognition) { try { recognition.onend = null; recognition.stop(); } catch (_) {} recognition = null; }
+    if (activeStream) { try { activeStream.getTracks().forEach((t) => t.stop()); } catch (_) {} activeStream = null; }
+    if (wakeLock) { try { wakeLock.release(); } catch (_) {} wakeLock = null; }
+    if (window.SG_VOICE && window.SG_VOICE.stop) window.SG_VOICE.stop();
+    const el = document.getElementById('sgUserLiveOverlay');
+    if (el) el.remove();
+  }
+
+  function mountLauncherButton() {
+    if (typeof document === 'undefined') return;
+    const guideBtn = document.getElementById('openGuideBtn');
+    if (guideBtn && guideBtn.parentElement && !document.getElementById('sgOpenUserLiveBtn')) {
+      const b = document.createElement('button');
+      b.id = 'sgOpenUserLiveBtn';
+      b.type = 'button';
+      b.className = 'btn btn-secondary btn-sm';
+      b.textContent = '🎥 Live Studio';
+      b.style.marginLeft = '6px';
+      b.addEventListener('click', () => {
+        const title = (document.getElementById('bpTitle')?.textContent || 'DIY Eco Build').trim();
+        openStudio({ title });
+      });
+      guideBtn.parentElement.appendChild(b);
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountLauncherButton);
+    else mountLauncherButton();
+  }
+
+  return {
+    openStudio,
+    closeStudio,
+    showUpgradePrompt,
+    isOpen: () => studioOpen
   };
 })();
 

@@ -160,7 +160,53 @@ window.SG_KIDS_LIVE = (function () {
         <circle cx="176" cy="58" r="8" fill="#fff"/><circle cx="178" cy="58" r="3.5" fill="#0f172a"/>
         <circle cx="196" cy="58" r="8" fill="#fff"/><circle cx="198" cy="58" r="3.5" fill="#0f172a"/>
         <text x="236" y="72" font-size="26">💬</text><text x="238" y="114" font-size="26">💧</text>
-      `, 'Step 2: Eco Story')
+      `, 'Step 2: Eco Story'),
+      'spoon-flower-lamp:0': wrapSvg('#fef9c3', '#fce7f3', `
+        <rect x="134" y="48" width="52" height="86" rx="14" fill="#fde047" stroke="#ca8a04" stroke-width="3"/>
+        <text x="72" y="96" font-size="34">🥄</text><text x="220" y="96" font-size="34">👨‍👩‍👧</text>
+        ${parentShield}
+      `, 'Step 1: Spoon Petals'),
+      'spoon-flower-lamp:1': wrapSvg('#e0f2fe', '#fef3c7', `
+        <circle cx="160" cy="84" r="36" fill="#fef08a" stroke="#f59e0b" stroke-width="3"/>
+        <text x="160" y="98" text-anchor="middle" font-size="40">🌸</text>
+        <text x="232" y="70" font-size="28">✨</text><text x="72" y="76" font-size="28">💡</text>
+      `, 'Step 2: Flower Glow'),
+      'tin-can-herb:0': wrapSvg('#e0f2fe', '#dcfce7', `
+        <rect x="122" y="54" width="76" height="80" rx="10" fill="#cbd5e1" stroke="#475569" stroke-width="3"/>
+        <text x="64" y="98" font-size="34">👨‍👩‍👧</text><text x="224" y="98" font-size="30">🎨</text>
+        ${parentShield}
+      `, 'Step 1: Safe Can Prep'),
+      'tin-can-herb:1': wrapSvg('#dcfce7', '#fef9c3', `
+        <rect x="122" y="76" width="76" height="62" rx="10" fill="#34d399" stroke="#065f46" stroke-width="3"/>
+        <text x="160" y="68" text-anchor="middle" font-size="38">🌿</text>
+        <text x="76" y="78" font-size="28">💧</text><text x="230" y="84" font-size="28">☀️</text>
+      `, 'Step 2: Herb Planter'),
+      'cardboard-eco-house:0': wrapSvg('#ffedd5', '#dcfce7', `
+        <rect x="108" y="68" width="104" height="68" rx="6" fill="#d97706" stroke="#78350f" stroke-width="3"/>
+        <polygon points="94,70 160,26 226,70" fill="#ef4444" stroke="#991b1b" stroke-width="3"/>
+        <text x="58" y="102" font-size="34">👨‍👩‍👧</text>
+        ${parentShield}
+      `, 'Step 1: Roof & Walls'),
+      'cardboard-eco-house:1': wrapSvg('#dbeafe', '#dcfce7', `
+        <rect x="108" y="68" width="104" height="68" rx="6" fill="#fde68a" stroke="#ca8a04" stroke-width="3"/>
+        <polygon points="94,70 160,26 226,70" fill="#10b981" stroke="#065f46" stroke-width="3"/>
+        <rect x="148" y="98" width="24" height="38" rx="4" fill="#92400e"/>
+        <rect x="118" y="84" width="18" height="18" rx="3" fill="#38bdf8"/>
+        <text x="232" y="104" font-size="28">🌱</text>
+      `, 'Step 2: Eco House!'),
+      'bottle-rain-gauge:0': wrapSvg('#dbeafe', '#e0f2fe', `
+        <rect x="134" y="42" width="52" height="92" rx="12" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/>
+        <line x1="142" y1="70" x2="156" y2="70" stroke="#0f172a" stroke-width="2"/>
+        <line x1="142" y1="90" x2="158" y2="90" stroke="#0f172a" stroke-width="2"/>
+        <line x1="142" y1="110" x2="156" y2="110" stroke="#0f172a" stroke-width="2"/>
+        <text x="72" y="96" font-size="32">📏</text><text x="218" y="96" font-size="32">👨‍👩‍👧</text>
+        ${parentShield}
+      `, 'Step 1: Ruler Lines'),
+      'bottle-rain-gauge:1': wrapSvg('#e0f2fe', '#dcfce7', `
+        <rect x="134" y="48" width="52" height="86" rx="12" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/>
+        <rect x="136" y="96" width="48" height="36" rx="8" fill="#38bdf8" opacity="0.8"/>
+        <text x="90" y="64" font-size="34">🌧️</text><text x="220" y="94" font-size="34">🏆</text>
+      `, 'Lv.10 Grand Master!')
     };
     return scenes[key] || wrapSvg('#dcfce7', '#e0f2fe', `
       <circle cx="160" cy="86" r="46" fill="#fff" stroke="#10b981" stroke-width="4"/>

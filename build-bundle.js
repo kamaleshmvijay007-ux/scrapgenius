@@ -56,10 +56,12 @@ const MODULES = [
   'events-donations.js',
   'kids-live-studio.js',
   'kids-mode.js',
+  'feature-gate.js',
+  'user-live-studio.js',
   'app.js'
 ];
 
-const parts = [`/* ScrapGenius Core Bundle (v113) — ${MODULES.length} modules */\n`];
+const parts = [`/* ScrapGenius Core Bundle (v115) — ${MODULES.length} modules */\n`];
 let rawTotal = 0;
 
 for (const file of MODULES) {

@@ -42,6 +42,7 @@ window.SG_PRICE_HUB = (function () {
     referral: { enabled: true, couponInr: 20, rareSeeds: 1, minTasksRequired: 1 },
     pets: { peacock: 199, golden_turtle: 299, phoenix: 499 },
     kids: { enabled: true, trialDays: 30, planAmountInr: 49, billingCycle: 'monthly', planLabel: 'Kids Eco Buddy Family Pass' },
+    featureGate: { userFreeAdvLv: 3, kidsFreeAdvLv: 5, kidsLockMode: 'both' },
     donations: { cashEnabled: false, presetsInr: [50, 100, 250, 500], cashGoalInr: 25000 },
     customRates: [],
     audit: [],
@@ -118,6 +119,14 @@ window.SG_PRICE_HUB = (function () {
         planLabel: String(src.kids.planLabel || d.kids.planLabel).replace(/[<>"'`]/g, '').trim().slice(0, 60) || d.kids.planLabel
       };
     }
+    if (src.featureGate && typeof src.featureGate === 'object') {
+      const fg = src.featureGate;
+      d.featureGate = {
+        userFreeAdvLv: Math.round(num(fg.userFreeAdvLv, 1, 25, d.featureGate.userFreeAdvLv)),
+        kidsFreeAdvLv: Math.round(num(fg.kidsFreeAdvLv, 1, 10, d.featureGate.kidsFreeAdvLv)),
+        kidsLockMode: ['both', 'level', 'days'].includes(fg.kidsLockMode) ? fg.kidsLockMode : d.featureGate.kidsLockMode
+      };
+    }
     if (src.donations && typeof src.donations === 'object') {
       const pr = Array.isArray(src.donations.presetsInr)
         ? src.donations.presetsInr.map((x) => Math.max(1, Math.round(Number(x) || 0))).filter((x) => x > 0 && x <= 100000).slice(0, 8)
@@ -183,6 +192,9 @@ window.SG_PRICE_HUB = (function () {
     } catch (_) {}
     try {
       localStorage.setItem('sg_kids_config_v1', JSON.stringify(hub.kids));
+    } catch (_) {}
+    try {
+      localStorage.setItem('sg_feature_gate_v1', JSON.stringify(hub.featureGate));
     } catch (_) {}
     try {
       const evRaw = localStorage.getItem('sg_events_state_v1');
@@ -388,6 +400,15 @@ window.SG_PRICE_HUB = (function () {
               <label style="font-size:.75rem;color:var(--muted);display:block">💰 Presets (₹ comma list)
                 <input id="ph_don_presets" class="dev-input" style="margin:4px 0 0" type="text" value="${esc(presetsStr)}" />
               </label>
+              ${inp('ph_fg_user_lv', '🧑 User Free Adv Lv (1–25)', h.featureGate.userFreeAdvLv, { min: 1, step: '1' })}
+              ${inp('ph_fg_kids_lv', '🧒 Kids Free Adv Lv (1–10)', h.featureGate.kidsFreeAdvLv, { min: 1, step: '1' })}
+              <label style="font-size:.75rem;color:var(--muted);display:block">🔒 Kids Lock Rule
+                <select id="ph_fg_kids_mode" class="dev-input" style="margin:4px 0 0">
+                  <option value="both" ${h.featureGate.kidsLockMode === 'both' ? 'selected' : ''}>30d OR Lv.5 (Both)</option>
+                  <option value="level" ${h.featureGate.kidsLockMode === 'level' ? 'selected' : ''}>Level Only (Lv.5)</option>
+                  <option value="days" ${h.featureGate.kidsLockMode === 'days' ? 'selected' : ''}>Days Only (30d)</option>
+                </select>
+              </label>
             </div>
           </div>
 
@@ -522,6 +543,11 @@ window.SG_PRICE_HUB = (function () {
             planAmountInr: Number(v('ph_kids_amt')),
             billingCycle: v('ph_kids_cycle') || 'monthly',
             planLabel: curr.kids.planLabel
+          },
+          featureGate: {
+            userFreeAdvLv: Number(v('ph_fg_user_lv')),
+            kidsFreeAdvLv: Number(v('ph_fg_kids_lv')),
+            kidsLockMode: v('ph_fg_kids_mode') || 'both'
           },
           donations: {
             cashEnabled: v('ph_don_on') === 'true',

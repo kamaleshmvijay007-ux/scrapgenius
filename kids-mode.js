@@ -131,6 +131,50 @@ window.SG_KIDS = (function () {
         { needParent: false, txt: { tanglish: 'Clean old single sock-ai kaiyila pottu paaru.', tamil: 'சுத்தமான பழைய சாக்ஸை கையில் போட்டுப் பாருங்க.', en: 'Slide a clean single old sock onto your hand!' }, check: { tanglish: 'Puppet vaai open aagudha?', tamil: 'பொம்மை வாய் திறக்கிறதா?', en: 'Can your puppet say hello?' } },
         { needParent: false, txt: { tanglish: 'Paper circles ottivechu eyes ready panni oru eco story sollu!', tamil: 'காகித கண்கள் ஒட்டி இயற்கை கதை சொல்லுங்க!', en: 'Stick paper eyes and tell a funny story about saving water!' }, check: { tanglish: 'Story solli mudichitiya?', tamil: 'கதை சொல்லி முடித்தீர்களா?', en: 'Did your puppet tell a happy eco story?' } }
       ]
+    },
+    {
+      id: 'spoon-flower-lamp',
+      lv: 7,
+      icon: '🌸',
+      sticker: '💡 Glow Artist',
+      title: { tanglish: 'Spoon Flower Lamp', tamil: 'ஸ்பூன் மலர் விளக்கு', en: 'Spoon Flower Lamp' },
+      steps: [
+        { needParent: true, txt: { tanglish: 'Clean plastic spoons-ai bottle mela otti petals ready pannu — Amma/Appa help oda!', tamil: 'ஸ்பூன்களை பாட்டிலில் ஒட்ட பெற்றோர் உதவியுடன் செய்!', en: 'Attach clean scrap spoon petals around a bottle with Mom or Dad!' }, check: { tanglish: 'Flower petals azhagaa vandhucha?', tamil: 'பூ இதழ்கள் அழகாக வந்ததா?', en: 'Do the petals look like a blooming flower?' } },
+        { needParent: false, txt: { tanglish: 'LED tea-light mattum ulla vai (real fire koodadhu!) & glow paarunga!', tamil: 'சின்ன LED விளக்கு மட்டும் உள்ளே வை (நெருப்பு வேண்டாம்)!', en: 'Place a battery LED light inside (never real fire!) and enjoy the glow!' }, check: { tanglish: 'Glow super-ah irukka?', tamil: 'விளக்கு அழகாக ஒளிர்கிறதா?', en: 'Does your flower lamp glow softly?' } }
+      ]
+    },
+    {
+      id: 'tin-can-herb',
+      lv: 8,
+      icon: '🌿',
+      sticker: '🪴 Herb Keeper',
+      title: { tanglish: 'Tin Can Herb Planter', tamil: 'டின் மூலிகை தொட்டி', en: 'Tin Can Herb Planter' },
+      steps: [
+        { needParent: true, txt: { tanglish: 'Smooth edges irukka clean tin can-ai Amma/Appa check panni kudukkattum!', tamil: 'சுத்தமான டின் ஓரங்களை பெற்றோர் சரிபார்த்து கொடுக்கட்டும்!', en: 'Have Mom or Dad check the tin can rim is smooth and paint it bright!' }, check: { tanglish: 'Safe smooth tin ready-aa?', tamil: 'பாதுகாப்பான டின் தயாரா?', en: 'Is the painted tin smooth and safe?' } },
+        { needParent: false, txt: { tanglish: 'Coriander / mint seed pottu daily morning water & sunlight kodu!', tamil: 'கொத்தமல்லி / புதினா விதை போட்டு தண்ணீர் ஊற்று!', en: 'Plant mint or coriander seeds and place in gentle morning sun!' }, check: { tanglish: 'Soap pottu hands kazhuvitiya?', tamil: 'சோப்பு போட்டு கை கழுவினீர்களா?', en: 'Did you wash your hands with soap?' } }
+      ]
+    },
+    {
+      id: 'cardboard-eco-house',
+      lv: 9,
+      icon: '🏠',
+      sticker: '🏗️ Eco Architect',
+      title: { tanglish: 'Cardboard Eco House', tamil: 'அட்டை இயற்கை வீடு', en: 'Cardboard Eco House' },
+      steps: [
+        { needParent: true, txt: { tanglish: 'Old carton box-la door & windows cut panna Amma/Appa va koopidu!', tamil: 'அட்டைப்பெட்டியில் கதவு, ஜன்னல் வெட்ட பெற்றோரை கூப்பிடு!', en: 'Ask Mom or Dad to cut tiny doors and windows in the box!' }, check: { tanglish: 'Mini house shape vandhucha?', tamil: 'சிறிய வீடு வடிவம் வந்ததா?', en: 'Does your mini house stand neatly?' } },
+        { needParent: false, txt: { tanglish: 'Roof mela green leaves varai — solar panel sticker pottu alagu pannu!', tamil: 'கூரையில் பச்சை இலை மற்றும் சோலார் பேனல் வரை!', en: 'Draw a green rooftop garden and pretend solar panels!' }, check: { tanglish: 'Green home ready-aa?', tamil: 'பசுமை வீடு தயாரா?', en: 'Is your eco house ready to show parents?' } }
+      ]
+    },
+    {
+      id: 'bottle-rain-gauge',
+      lv: 10,
+      icon: '🌧️',
+      sticker: '🏆 Junior Grand Master',
+      title: { tanglish: 'Bottle Rain Gauge (Lv.10)', tamil: 'மழை அளவி (Lv.10)', en: 'Bottle Rain Gauge' },
+      steps: [
+        { needParent: true, txt: { tanglish: 'Bottle-la ruler lines mark panni balcony-la safe-ah vai (Parent help)!', tamil: 'பாட்டிலில் அளவு கோடுகள் போட்டு பெற்றோருடன் பால்கனியில் வை!', en: 'Mark centimeter lines on a cut bottle with Mom or Dad and place outside safely!' }, check: { tanglish: 'Ruler marks clear-ah theriyudha?', tamil: 'அளவு கோடுகள் தெளிவாக தெரிகிறதா?', en: 'Are the ruler lines clear to read?' } },
+        { needParent: false, txt: { tanglish: 'Mazhai vandha evlo cm water serndhadhu-nu diary-la ezhudhu — Lv.10 Champion!', tamil: 'மழை வந்தால் எத்தனை செ.மீ என்று குறி — Lv.10 வெற்றியாளர்!', en: 'Record how much rain falls in your eco diary — you are a Lv.10 Champion!' }, check: { tanglish: 'Grand Master badge ready-aa?', tamil: 'Lv.10 சாதனை முடிந்ததா?', en: 'Ready to claim your Junior Grand Master badge?' } }
+      ]
     }
   ];
 
@@ -1024,26 +1068,43 @@ window.SG_KIDS = (function () {
       return;
     }
 
-    body.innerHTML = `<div class="sgk-grid">${CRAFTS.map((c) => {
+    const gateRules = (window.SG_GATE && window.SG_GATE.getRules) ? window.SG_GATE.getRules() : { kidsFreeAdvLv: 5 };
+    const freeBanner = (trBlockedCheck()) ? '' : `<div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:14px;padding:8px 10px;margin-bottom:10px;font-size:.78rem;color:#92400e;font-weight:700;text-align:center">🎁 Kids Levels 1–${gateRules.kidsFreeAdvLv} FREE • Levels ${gateRules.kidsFreeAdvLv + 1}–10 need Parent Family Pass!</div>`;
+    body.innerHTML = `${freeBanner}<div class="sgk-grid">${CRAFTS.map((c) => {
       const done = prog.craftsDone.includes(c.id);
+      const gate = (window.SG_GATE && window.SG_GATE.canUseKidsAdvanced)
+        ? window.SG_GATE.canUseKidsAdvanced(c.lv)
+        : { allowed: c.lv <= 5 };
+      const locked = !gate.allowed;
       return `
-        <div class="sgk-card" style="text-align:center;border-color:${done ? '#34d399' : '#e2e8f0'}">
-          <div style="font-size:2.3rem">${c.icon}</div>
+        <div class="sgk-card" style="text-align:center;border-color:${done ? '#34d399' : (locked ? '#fbbf24' : '#e2e8f0')};opacity:${locked ? '.92' : '1'}">
+          <div style="font-size:2.3rem">${locked ? '🔒' : c.icon}</div>
           <strong style="display:block;font-size:.86rem;margin:4px 0">${esc(c.title[langKey] || c.title.en)}</strong>
-          <small style="display:block;color:#64748b;margin-bottom:8px">Easy Lv.${c.lv} ${done ? '• ✅ Done!' : ''}</small>
-          <button class="sgk-btn sm ${done ? 'gray' : ''}" data-craft-go="${c.id}" type="button">${done ? 'Play Again' : 'Start!'}</button>
+          <small style="display:block;color:${locked ? '#b45309' : '#64748b'};margin-bottom:8px">Lv.${c.lv}/10 ${done ? '• ✅ Done!' : (locked ? '• Family Pass' : '• FREE')}</small>
+          <button class="sgk-btn sm ${locked ? 'yellow' : (done ? 'gray' : '')}" data-craft-go="${c.id}" data-craft-locked="${locked ? '1' : '0'}" type="button">${locked ? '👨‍👩‍👧 Unlock' : (done ? 'Play Again' : 'Start!')}</button>
         </div>
       `;
     }).join('')}</div>`;
     body.querySelectorAll('[data-craft-go]').forEach((b) => {
       b.addEventListener('click', () => {
-        activeCraftId = b.dataset.craftGo;
+        const c = CRAFTS.find((x) => x.id === b.dataset.craftGo);
+        if (!c) return;
+        if (b.dataset.craftLocked === '1') {
+          speak(langKey === 'tamil'
+            ? `லெவல் ${c.lv} அன்லாக் பண்ண அம்மா அல்லது அப்பாவை கூப்பிடுங்கள்!`
+            : `Level ${c.lv} unlocks with the Family Pass! Ask Mom or Dad chellam!`);
+          askParentPin('Parent PIN to Unlock Lv.6–Lv.10', startParentCheckout);
+          return;
+        }
+        activeCraftId = c.id;
         activeCraftStep = 0;
-        const c = CRAFTS.find((x) => x.id === activeCraftId);
-        if (c) speak(c.steps[0].txt[langKey] || c.steps[0].txt.en);
+        speak(c.steps[0].txt[langKey] || c.steps[0].txt.en);
         renderShell();
       });
     });
+  }
+  function trBlockedCheck() {
+    try { return getTrialState().status === 'ACTIVE_PAID'; } catch (_) { return false; }
   }
 
   function renderTreeTab(body, prog) {

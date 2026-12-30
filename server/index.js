@@ -1026,6 +1026,7 @@ const server = http.createServer(async (req, res) => {
       referral: { enabled: true, couponInr: 20, rareSeeds: 1, minTasksRequired: 1 },
       pets: { peacock: 199, golden_turtle: 299, phoenix: 499 },
       kids: { enabled: true, trialDays: 30, planAmountInr: 49, billingCycle: 'monthly', planLabel: 'Kids Eco Buddy Family Pass' },
+      featureGate: { userFreeAdvLv: 3, kidsFreeAdvLv: 5, kidsLockMode: 'both' },
       donations: { cashEnabled: false, presetsInr: [50, 100, 250, 500], cashGoalInr: 25000 },
       customRates: [],
       audit: [],
@@ -1142,6 +1143,15 @@ const server = http.createServer(async (req, res) => {
         planLabel: cleanTxt(k.planLabel, 60, priceHub.kids.planLabel)
       };
       kidsState.config = Object.assign({}, kidsState.config, priceHub.kids, { updatedAt: new Date().toISOString() });
+    }
+
+    if (body.featureGate && typeof body.featureGate === 'object') {
+      const fg = body.featureGate;
+      priceHub.featureGate = {
+        userFreeAdvLv: Math.round(num(fg.userFreeAdvLv, 1, 25, priceHub.featureGate.userFreeAdvLv)),
+        kidsFreeAdvLv: Math.round(num(fg.kidsFreeAdvLv, 1, 10, priceHub.featureGate.kidsFreeAdvLv)),
+        kidsLockMode: ['both', 'level', 'days'].includes(fg.kidsLockMode) ? fg.kidsLockMode : priceHub.featureGate.kidsLockMode
+      };
     }
 
     if (body.donations && typeof body.donations === 'object') {

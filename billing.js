@@ -16,7 +16,7 @@ window.SG_BILLING = (function () {
       monthlyInr: 0,
       yearlyInr: 0,
       maxTier: 0,
-      maxLevelLabel: 'Lv.1 – Lv.5 (Sign In Req)',
+      maxLevelLabel: 'Basic Free • Adv Preview Lv.1–Lv.3',
       canSell: false,
       canVoiceCoach: false,
       canBidAuction: false,
@@ -139,11 +139,13 @@ window.SG_BILLING = (function () {
   }
 
   function canUseVoiceCoach() {
-    return Boolean(getCurrentSub().plan.canVoiceCoach);
+    if (getCurrentSub().plan.canVoiceCoach) return true;
+    return Boolean(window.SG_GATE && window.SG_GATE.canUseUserAdvanced('Voice Coach', 1).allowed);
   }
 
   function canBidAuction() {
-    return Boolean(getCurrentSub().plan.canBidAuction);
+    if (getCurrentSub().plan.canBidAuction) return true;
+    return Boolean(window.SG_GATE && window.SG_GATE.canUseUserAdvanced('Auction Bidding', 1).allowed);
   }
 
   // Developer Payment Integration Hook (plug Razorpay Order + Server Webhook here in Backend Step 4!)
