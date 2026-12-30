@@ -48,6 +48,7 @@
 
     <nav class="dev-tabs" role="tablist" aria-label="Developer sections">
       <button class="dev-tab active" data-tab="monitor" type="button">🤖 AI Monitor <span id="pendingTabBadge" class="badge-pill" hidden>0</span></button>
+      <button class="dev-tab" data-tab="ailog" type="button">📜 AI Log</button>
       <button class="dev-tab" data-tab="users" type="button">👥 Users DB</button>
       <button class="dev-tab" data-tab="payments" type="button">💳 Payments</button>
       <button class="dev-tab" data-tab="charts" type="button">📈 Score Charts</button>
@@ -80,14 +81,18 @@
           </div>
           <div id="devPaceBox" class="kpi-grid"></div>
         </div>
+      </section>
+
+      <!-- TAB 1B: DEDICATED SCROLLABLE LIVE AI LOG -->
+      <section id="panel-ailog" class="dev-panel">
         <div class="section-card">
           <div class="section-head">
             <div>
               <h2>📜 Live AI Log (Time-Scale, XP Holds &amp; Tree Sync)</h2>
-              <p>Every silent AI decision recorded for Developer auditing.</p>
+              <p>Dedicated scrollable view of every silent AI decision for Developer auditing.</p>
             </div>
           </div>
-          <div id="devAiLogList"></div>
+          <div id="devAiLogList" style="max-height:62vh;overflow-y:auto;padding-right:6px"></div>
         </div>
       </section>
 

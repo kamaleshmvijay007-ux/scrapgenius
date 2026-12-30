@@ -177,7 +177,7 @@
   // ---------- DEVELOPER SIDE DASHBOARD ----------
   function mountDevDashboard() {
     if (document.getElementById('sgDevSupportPanel')) return;
-    const host = document.querySelector('main') || document.body;
+    const host = document.getElementById('panel-audit') || document.querySelector('main') || document.body;
     const list = loadTickets();
     const openCnt = list.filter((t) => t.status === 'OPEN').length;
     const revCnt = list.filter((t) => t.status === 'IN_REVIEW').length;

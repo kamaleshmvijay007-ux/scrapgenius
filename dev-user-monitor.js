@@ -170,7 +170,7 @@
 
   function mountPanel() {
     if (document.getElementById('sgDevUserMonitorPanel')) return;
-    const host = document.querySelector('main') || document.body;
+    const host = document.getElementById('panel-users') || document.querySelector('main') || document.body;
     const alerts = loadAlerts();
     const panel = document.createElement('section');
     panel.id = 'sgDevUserMonitorPanel';

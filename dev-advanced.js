@@ -51,7 +51,7 @@
 
   function mountAdvancedSuite() {
     if (document.getElementById('sgDevAdvSuite')) return;
-    const host = document.querySelector('main') || document.body;
+    const host = document.getElementById('panel-controls') || document.querySelector('main') || document.body;
 
     const profitRows = [
       { period: 'Today', buyerFee: 7.5, sellerFee: 7.5, platform: 9, courier: 10, net: 34 },

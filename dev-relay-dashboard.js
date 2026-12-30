@@ -174,9 +174,13 @@
       e.target.textContent = paused ? 'Resume' : 'Pause';
     });
     document.getElementById('sgRelayExport').addEventListener('click', () => exportSnapshot(lastHealth));
-    document.getElementById('sgJumpUsers').addEventListener('click', () => document.getElementById('sgDevUserMonitorPanel')?.scrollIntoView({ behavior: 'smooth' }));
-    document.getElementById('sgJumpTickets').addEventListener('click', () => document.getElementById('sgDevSupportPanel')?.scrollIntoView({ behavior: 'smooth' }));
-    document.getElementById('sgJumpSuite').addEventListener('click', () => document.getElementById('sgDevAdvSuite')?.scrollIntoView({ behavior: 'smooth' }));
+    const jumpToTab = (tabName, elId) => {
+      document.querySelector(`.dev-tab[data-tab="${tabName}"]`)?.click();
+      setTimeout(() => document.getElementById(elId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    };
+    document.getElementById('sgJumpUsers').addEventListener('click', () => jumpToTab('users', 'sgDevUserMonitorPanel'));
+    document.getElementById('sgJumpTickets').addEventListener('click', () => jumpToTab('audit', 'sgDevSupportPanel'));
+    document.getElementById('sgJumpSuite').addEventListener('click', () => jumpToTab('controls', 'sgDevAdvSuite'));
 
     refresh();
     timerId = setInterval(() => { if (!paused) refresh(); }, REFRESH_MS);
