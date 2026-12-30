@@ -814,6 +814,7 @@ window.SG_KIDS = (function () {
   let activeTab = 'crafts';
   let activeCraftId = null;
   let activeCraftStep = 0;
+  const quizFeedback = {};
 
   function renderShell() {
     injectStyles();
@@ -893,7 +894,7 @@ window.SG_KIDS = (function () {
 
     shell.querySelector('#sgkParentBtn').addEventListener('click', () => askParentPin('Parent Corner', openParentCorner));
     shell.querySelector('#sgkSpeakBtn').addEventListener('click', () => speak(lastSpoken || L.welcome(prof.nickname)));
-    shell.querySelector('#sgkMuteBtn').addEventListener('click', () => { voiceMuted = !voiceMuted; if (voiceMuted && window.speechSynthesis) window.speechSynthesis.cancel(); renderShell(); });
+    shell.querySelector('#sgkMuteBtn').addEventListener('click', () => { voiceMuted = !voiceMuted; if (voiceMuted) { if (window.SG_VOICE && window.SG_VOICE.stop) window.SG_VOICE.stop(); if (window.speechSynthesis) window.speechSynthesis.cancel(); } renderShell(); });
     shell.querySelector('#sgkToneBtn').addEventListener('click', () => {
       voiceStyle = voiceStyle === 'soft' ? 'playful' : 'soft';
       speak(L.welcome(prof.nickname));
@@ -1117,12 +1118,32 @@ window.SG_KIDS = (function () {
         <h4 style="margin:0 0 8px;font-size:.92rem">🎮 True or False? Animal Safety Quiz</h4>
         ${PET_QUIZ.map((qz, idx) => {
           const solved = prog.quizDone.includes(idx);
-          return `<div style="padding:9px;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:8px;background:${solved ? '#f0fdf4' : '#f8fafc'}">
+          const attempt = quizFeedback[idx] || null;
+          const yesLbl = langKey === 'tamil' ? '✅ ஆம் (Yes)' : (langKey === 'tanglish' ? '✅ Aama (Yes)' : '✅ Yes / True');
+          const noLbl = langKey === 'tamil' ? '❌ இல்லை (No)' : (langKey === 'tanglish' ? '❌ Illa (No)' : '❌ No / False');
+          const ansTag = qz.ans
+            ? (langKey === 'tamil' ? 'ஆம் ✅' : 'YES ✅')
+            : (langKey === 'tamil' ? 'இல்லை ❌' : 'NO ❌');
+          const rightHead = langKey === 'tamil'
+            ? `🎉 சரியான பதில்! (${ansTag})`
+            : (langKey === 'tanglish' ? `🎉 Correct answer! (${ansTag})` : `🎉 Correct! Answer: ${ansTag}`);
+          const wrongHead = attempt && !attempt.correct
+            ? (langKey === 'tamil'
+                ? `💡 இது சரியில்லை (நீங்கள் ${attempt.picked ? 'ஆம்' : 'இல்லை'} தேர்ந்தெடுத்தீர்கள்) — மீண்டும் யோசித்து முயற்சி செய்!`
+                : (langKey === 'tanglish'
+                    ? `💡 Nice try chellam! Neenga ${attempt.picked ? 'Aama (Yes)' : 'Illa (No)'} click panneenga — innoru thadava try pannu!`
+                    : `💡 Oops! You picked ${attempt.picked ? 'Yes' : 'No'} — try the other answer!`))
+            : '';
+          return `<div style="padding:9px;border:2px solid ${solved ? '#34d399' : (attempt && !attempt.correct ? '#f59e0b' : '#e2e8f0')};border-radius:12px;margin-bottom:8px;background:${solved ? '#f0fdf4' : (attempt && !attempt.correct ? '#fffbeb' : '#f8fafc')}">
             <div style="font-size:.84rem;font-weight:700">${idx + 1}. ${esc(qz.q[langKey] || qz.q.en)}</div>
-            ${solved ? `<div style="font-size:.76rem;color:#047857;margin-top:4px">✅ ${esc(qz.why[langKey] || qz.why.en)}</div>` : `
+            ${solved ? `
+              <div style="font-size:.76rem;color:#047857;font-weight:700;margin-top:5px">${esc(rightHead)}</div>
+              <div style="font-size:.75rem;color:#065f46;margin-top:2px">${esc(qz.why[langKey] || qz.why.en)}</div>
+            ` : `
+              ${wrongHead ? `<div style="font-size:.75rem;color:#b45309;font-weight:700;margin-top:5px">${esc(wrongHead)}</div>` : ''}
               <div class="sgk-quiz-opt">
-                <button class="sgk-btn sm" data-qz="${idx}" data-ans="true" type="button">✅ Yes / True</button>
-                <button class="sgk-btn sm red" data-qz="${idx}" data-ans="false" type="button">❌ No / False</button>
+                <button class="sgk-btn sm" data-qz="${idx}" data-ans="true" type="button">${yesLbl}</button>
+                <button class="sgk-btn sm red" data-qz="${idx}" data-ans="false" type="button">${noLbl}</button>
               </div>
             `}
           </div>`;
@@ -1142,7 +1163,7 @@ window.SG_KIDS = (function () {
             prog.stars += 1;
             addSticker(prog, '🐾 Kind Heart');
             saveProgress(prog);
-            speak('Aww! Romba kind! You earned a Kind Heart star!');
+            speak(langKey === 'tamil' ? 'அருமை செல்லம்! உனக்கு ஒரு கருணை நட்சத்திரம் கிடைத்தது!' : 'Aww! Romba kind chellam! You earned a Kind Heart star!');
             renderShell();
           }
         };
@@ -1157,13 +1178,24 @@ window.SG_KIDS = (function () {
         const qz = PET_QUIZ[idx];
         if (!qz) return;
         if (ans === qz.ans) {
+          quizFeedback[idx] = { picked: ans, correct: true };
           if (!prog.quizDone.includes(idx)) { prog.quizDone.push(idx); prog.stars += 1; }
           if (prog.quizDone.length >= 3) addSticker(prog, '🐦 Bird Friend');
           saveProgress(prog);
-          speak(`Correct! ${qz.why[langKey] || qz.why.en}`);
+          const sayOk = langKey === 'tamil'
+            ? `சரியான பதில்! ${qz.why.tamil}`
+            : (langKey === 'tanglish' ? `Super correct! ${qz.why.tanglish}` : `Yay, correct! ${qz.why.en}`);
+          speak(sayOk);
           renderShell();
         } else {
-          speak(`Nice try! ${qz.why[langKey] || qz.why.en}`);
+          quizFeedback[idx] = { picked: ans, correct: false };
+          const sayNo = langKey === 'tamil'
+            ? `அது சரியில்லை செல்லம்! ${ans ? 'ஆம்' : 'இல்லை'} இல்லை, இன்னொரு பதிலை முயற்சி செய்!`
+            : (langKey === 'tanglish'
+                ? `Oops, adhu illa chellam! ${ans ? 'Aama' : 'Illa'} illa, innoru button click panni try pannu!`
+                : `Oops, not ${ans ? 'Yes' : 'No'}! Try the other button, sweetie!`);
+          speak(sayNo);
+          renderShell();
         }
       });
     });

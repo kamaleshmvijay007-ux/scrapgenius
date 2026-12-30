@@ -117,14 +117,100 @@ window.SG_VOICE = (function () {
     }
   }
 
-  function speak(text, lang = langMode, opts = {}) {
-    if (!hasTts || !text) return;
+  // Free Neural Open-Source Voice Player (msedge-tts via Render backend -> instant browser fallback)
+  let currentAudio = null;
+  const neuralCache = new Map(); // cacheKey -> blobUrl (max 25)
+  let neuralDownUntil = 0;
+
+  function stopNeuralAudio() {
+    if (currentAudio) {
+      try { currentAudio.pause(); currentAudio.currentTime = 0; } catch (_) {}
+      currentAudio = null;
+    }
+  }
+
+  function ttsEndpoint() {
+    const base = (window.SG_API && window.SG_API.BASE_URL)
+      ? window.SG_API.BASE_URL
+      : 'https://scrapgenius-backend.onrender.com';
+    return base + '/api/tts/speak';
+  }
+
+  async function tryNeuralSpeak(cleanText, lang, mode, style, myToken) {
+    if (typeof fetch !== 'function' || typeof Audio === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) {
+      return false;
+    }
+    if (Date.now() < neuralDownUntil) return false;
+    const clipped = cleanText.slice(0, 320);
+    const cacheKey = `${lang}|${mode}|${style}|${clipped}`;
+    try {
+      let url = neuralCache.get(cacheKey);
+      if (!url) {
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 5500) : null;
+        let res;
+        try {
+          res = await fetch(ttsEndpoint(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: clipped, lang, mode, style }),
+            signal: ctrl ? ctrl.signal : undefined
+          });
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+        if (!res || !res.ok || !String(res.headers.get('content-type') || '').includes('audio')) {
+          if (res && (res.status === 503 || res.status === 404)) {
+            // Avoid hitting server repeatedly when neural TTS isn't enabled yet
+            neuralDownUntil = Date.now() + 5 * 60 * 1000;
+          }
+          return false;
+        }
+        const blob = await res.blob();
+        if (!blob || blob.size < 200) return false;
+        url = URL.createObjectURL(blob);
+        neuralCache.set(cacheKey, url);
+        if (neuralCache.size > 25) {
+          const oldKey = neuralCache.keys().next().value;
+          const oldUrl = neuralCache.get(oldKey);
+          neuralCache.delete(oldKey);
+          try { URL.revokeObjectURL(oldUrl); } catch (_) {}
+        }
+      }
+      if (myToken !== speakToken) return true; // superseded by newer speak()
+      stopNeuralAudio();
+      if (hasTts) try { window.speechSynthesis.cancel(); } catch (_) {}
+      const audio = new Audio(url);
+      audio.volume = mode === 'kids' ? 0.92 : 1.0;
+      currentAudio = audio;
+      audio.onplay = () => {
+        if (myToken !== speakToken) return;
+        speaking = true;
+        emitState('speaking', { reply: cleanText, engine: 'neural' });
+      };
+      audio.onended = () => {
+        if (currentAudio === audio) currentAudio = null;
+        speaking = false;
+        emitState(active ? 'listening' : 'idle', { reply: cleanText });
+      };
+      audio.onerror = () => {
+        if (currentAudio === audio) currentAudio = null;
+        speaking = false;
+        speakBrowserFallback(cleanText, lang, { mode, style }, myToken);
+      };
+      await audio.play();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function speakBrowserFallback(text, lang, opts, myToken) {
+    if (!hasTts) return;
     const mode = opts.mode === 'kids' ? 'kids' : 'friend';
     const chunks = splitChunks(text);
     if (!chunks.length) return;
     try {
-      speakToken += 1;
-      const myToken = speakToken;
       window.speechSynthesis.cancel();
       const v = pickVoice(lang, mode);
       const targetLang = langCodeFor(lang);
@@ -150,7 +236,7 @@ window.SG_VOICE = (function () {
           u.onstart = () => {
             if (myToken !== speakToken) return;
             speaking = true;
-            emitState('speaking', { reply: text });
+            emitState('speaking', { reply: text, engine: 'browser' });
           };
         }
         u.onend = () => {
@@ -167,14 +253,42 @@ window.SG_VOICE = (function () {
     } catch (_) {}
   }
 
+  function speak(text, lang = langMode, opts = {}) {
+    if (!text) return;
+    const mode = opts.mode === 'kids' ? 'kids' : 'friend';
+    const style = opts.style === 'playful' ? 'playful' : 'soft';
+    const cleaned = cleanForSpeech(text);
+    if (!cleaned) return;
+    speakToken += 1;
+    const myToken = speakToken;
+    stopNeuralAudio();
+
+    if (opts.forceBrowser) {
+      speakBrowserFallback(text, lang, opts, myToken);
+      return;
+    }
+
+    // Try free Neural MP3 (ta-IN-PallaviNeural / en-IN-NeerjaNeural) first when available
+    if (typeof fetch === 'function' && typeof Audio !== 'undefined' && Date.now() >= neuralDownUntil) {
+      tryNeuralSpeak(cleaned, lang, mode, style, myToken).then((ok) => {
+        if (!ok && myToken === speakToken) {
+          speakBrowserFallback(text, lang, opts, myToken);
+        }
+      });
+      return;
+    }
+    speakBrowserFallback(text, lang, opts, myToken);
+  }
+
   function speakFriendly(text, lang = langMode) {
-    return speak(text, lang, { mode: 'friend', rate: 0.99, pitch: 1.03, volume: 1.0 });
+    return speak(text, lang, { mode: 'friend', style: 'soft', rate: 0.99, pitch: 1.03, volume: 1.0 });
   }
 
   function speakCute(text, lang = langMode, style = 'soft') {
     const playful = style === 'playful';
     return speak(text, lang, {
       mode: 'kids',
+      style: playful ? 'playful' : 'soft',
       rate: playful ? 0.94 : 0.89,
       pitch: playful ? 1.24 : 1.18,
       volume: 0.90
@@ -286,6 +400,8 @@ window.SG_VOICE = (function () {
 
   function stop() {
     active = false;
+    speakToken += 1;
+    stopNeuralAudio();
     stopRecognitionOnly();
     if (hasTts) {
       try { window.speechSynthesis.cancel(); } catch (_) {}

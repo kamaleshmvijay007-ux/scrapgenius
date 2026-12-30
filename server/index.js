@@ -191,6 +191,7 @@ const server = http.createServer(async (req, res) => {
       paymentMode: RAZORPAY_SECRET ? 'live-razorpay' : 'sandbox',
       dbMode: SUPABASE_ENABLED ? 'supabase' : 'memory',
       visionMode: GEMINI_API_KEY ? 'gemini-flash' : 'edge-fallback',
+      ttsMode: (() => { try { require.resolve('msedge-tts'); return 'neural-edge-tts'; } catch (_) { return 'browser-fallback'; } })(),
       project: process.env.GOOGLE_CLOUD_PROJECT || 'the-maxim-t7cdj',
       ordersCount: orders.size,
       ts: new Date().toISOString()
@@ -1167,6 +1168,79 @@ const server = http.createServer(async (req, res) => {
     sbInsert('sg_posts', { id: 'cfg-pricehub-' + Date.now().toString(36), kind: 'config_price_hub', data: priceHub });
     logEvent('DEV_PRICE_HUB_UPDATED', `Master Pricing Hub updated (${priceHub.customRates.length} custom rates)`);
     return origSendJson(200, { ok: true, hub: priceHub });
+  }
+
+  // ---- v109: Free Neural Open-Source TTS Endpoint (msedge-tts) ----
+  // Voices: Tamil (ta-IN-PallaviNeural), Indian English/Tanglish (en-IN-NeerjaNeural)
+  if (req.method === 'POST' && url === '/api/tts/speak') {
+    const body = await readBody(req);
+    const rawText = String(body.text || '').trim();
+    const cleanText = rawText
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ' ')
+      .replace(/[*#`~_]/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim()
+      .slice(0, 320);
+    if (!cleanText) return origSendJson(400, { ok: false, error: 'Text required.' });
+
+    let msedge;
+    try { msedge = require('msedge-tts'); } catch (_) {
+      return origSendJson(503, { ok: false, fallback: true, error: 'Neural TTS package not installed on server yet.' });
+    }
+
+    const lang = String(body.lang || 'tanglish').toLowerCase();
+    const mode = body.mode === 'kids' ? 'kids' : 'friend';
+    const style = body.style === 'playful' ? 'playful' : 'soft';
+    const hasTamil = /[\u0B80-\u0BFF]/.test(cleanText);
+    const voice = (lang === 'tamil' || hasTamil)
+      ? 'ta-IN-PallaviNeural'
+      : 'en-IN-NeerjaNeural';
+    const rate = mode === 'kids'
+      ? (style === 'playful' ? 0.98 : 0.91)
+      : 1.0;
+    const pitch = mode === 'kids'
+      ? (style === 'playful' ? '+14Hz' : '+8Hz')
+      : '+0Hz';
+
+    if (!server._sgTtsCache) server._sgTtsCache = new Map();
+    const cacheKey = `${voice}|${rate}|${pitch}|${cleanText}`;
+    let audioBuf = server._sgTtsCache.get(cacheKey) || null;
+    if (!audioBuf) {
+      let tts;
+      try {
+        tts = new msedge.MsEdgeTTS({ connectionTimeoutMs: 6000, synthesisTimeoutMs: 10000 });
+        await tts.setMetadata(voice, msedge.OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+        const { audioStream } = tts.toStream(cleanText, { rate, pitch });
+        const chunks = [];
+        for await (const c of audioStream) chunks.push(c);
+        audioBuf = Buffer.concat(chunks);
+        tts.close();
+        if (audioBuf.length > 0 && audioBuf.length < 350000) {
+          server._sgTtsCache.set(cacheKey, audioBuf);
+          if (server._sgTtsCache.size > 40) {
+            const oldestKey = server._sgTtsCache.keys().next().value;
+            server._sgTtsCache.delete(oldestKey);
+          }
+        }
+      } catch (err) {
+        if (tts) try { tts.close(); } catch (_) {}
+        return origSendJson(502, { ok: false, fallback: true, error: 'Neural TTS temporarily unavailable.' });
+      }
+    }
+
+    const origin = (reqOrigin && ALLOWED_ORIGINS.has(reqOrigin))
+      ? reqOrigin
+      : 'https://kamaleshmvijay007-ux.github.io';
+    res.writeHead(200, {
+      'Content-Type': 'audio/mpeg',
+      'Content-Length': audioBuf.length,
+      'Cache-Control': 'public, max-age=86400',
+      'Access-Control-Allow-Origin': origin,
+      'Vary': 'Origin',
+      'X-Content-Type-Options': 'nosniff',
+      'X-SG-Voice': voice
+    });
+    return res.end(audioBuf);
   }
 
   return origSendJson(404, { ok: false, error: 'Not found' });
