@@ -4202,7 +4202,11 @@ html, body {
 /* Visitor Read-Only Mode */
 body.visitor-mode .player-strip,
 body.visitor-mode #sgGuideBotFab,
-body.visitor-mode #sgGuideBotBackdrop {
+body.visitor-mode #sgGuideBotBackdrop,
+body.visitor-mode #sgNotifyBtn,
+body.visitor-mode #sgNotifyBackdrop,
+body.visitor-mode #sgSupportFab,
+body.visitor-mode #sgSupportBackdrop {
   display: none !important;
 }
 body.visitor-mode .nav-tab:not([data-view="market"]),
