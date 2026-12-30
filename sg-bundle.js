@@ -1,4 +1,4 @@
-/* ScrapGenius Core Bundle (v110) — 50 modules */
+/* ScrapGenius Core Bundle (v111) — 50 modules */
 
 ;
 /* === data.js === */
@@ -18373,10 +18373,61 @@ window.SG_KIDS_LIVE = (function () {
     if (nextBtn) nextBtn.textContent = stepIdx + 1 < craft.steps.length ? '✅ Next Step' : '🎉 Finish!';
   }
 
+  let activeCamera = 'user'; // PRIMARY default: Front Camera ('user'). Back Camera ('environment') requires Parent PIN!
+  let backCamUnlockedByParent = false;
+
+  function updateCameraControls() {
+    const badge = document.getElementById('sgkLiveCamBadge');
+    const btn = document.getElementById('sgkLiveFlipCamBtn');
+    const v = document.getElementById('sgkLiveVideo');
+    if (v) v.style.transform = activeCamera === 'user' ? 'scaleX(-1)' : 'none';
+    if (badge) {
+      badge.textContent = activeCamera === 'user'
+        ? '🤳 Front Camera (Default)'
+        : '📷 Back Camera (Parent Unlocked)';
+    }
+    if (btn) {
+      btn.textContent = activeCamera === 'user'
+        ? (backCamUnlockedByParent ? '📷 Switch to Back' : '🔒 Back Camera (Parent PIN)')
+        : '🤳 Switch to Front';
+      btn.className = activeCamera === 'user' ? 'sgk-btn yellow sm' : 'sgk-btn gray sm';
+    }
+  }
+
+  async function startCamera(facing) {
+    if (activeStream) {
+      try { activeStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      activeStream = null;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setPill('📷 Camera unavailable');
+      return false;
+    }
+    try {
+      activeStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facing }, width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false
+      });
+      activeCamera = facing;
+      const v = document.getElementById('sgkLiveVideo');
+      if (v) {
+        v.srcObject = activeStream;
+        try { await v.play(); } catch (_) {}
+      }
+      updateCameraControls();
+      return true;
+    } catch (_) {
+      setPill('📷 Camera blocked');
+      return false;
+    }
+  }
+
   async function launchLiveStudio(cfg) {
     currentCfg = cfg;
     studioOpen = true;
     micWanted = Boolean(cfg.voiceEnabled);
+    activeCamera = 'user';
+    backCamUnlockedByParent = false;
 
     const old = document.getElementById('sgkLiveStudio');
     if (old) old.remove();
@@ -18398,10 +18449,15 @@ window.SG_KIDS_LIVE = (function () {
           <div id="sgkLiveHeard" style="font-size:.72rem;color:#64748b;margin-top:2px"></div>
         </div>
 
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">
+          <span id="sgkLiveCamBadge" style="font-size:.74rem;font-weight:700;color:#065f46;background:#d1fae5;padding:4px 9px;border-radius:999px">🤳 Front Camera (Default)</span>
+          <button id="sgkLiveFlipCamBtn" class="sgk-btn yellow sm" type="button">🔒 Back Camera (Parent PIN)</button>
+        </div>
+
         <div style="position:relative;border-radius:16px;overflow:hidden;border:3px solid #10b981;background:#0f172a;aspect-ratio:4/3;margin-bottom:8px">
-          <video id="sgkLiveVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+          <video id="sgkLiveVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;transform:scaleX(-1)"></video>
           <div style="position:absolute;inset:12%;border:2px dashed #86efac;border-radius:14px;pointer-events:none;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px">
-            <span style="background:rgba(6,95,70,.82);color:#fff;font-size:.7rem;padding:2px 8px;border-radius:999px">Craft / Plant only — NO faces</span>
+            <span style="background:rgba(6,95,70,.82);color:#fff;font-size:.7rem;padding:2px 8px;border-radius:999px">Craft / Plant only inside box</span>
           </div>
         </div>
 
@@ -18416,6 +18472,7 @@ window.SG_KIDS_LIVE = (function () {
     `;
     document.body.appendChild(wrap);
     renderStudioCard();
+    updateCameraControls();
 
     wrap.querySelector('#sgkLiveStopBtn').addEventListener('click', closeStudio);
     wrap.querySelector('#sgkLiveCheckBtn').addEventListener('click', () => runAiCameraAudit('button'));
@@ -18429,25 +18486,45 @@ window.SG_KIDS_LIVE = (function () {
       const s = currentCfg.craft.steps[currentCfg.stepIdx];
       speakKid(s.txt[currentCfg.langKey] || s.txt.en, currentCfg.langKey);
     });
+    wrap.querySelector('#sgkLiveFlipCamBtn').addEventListener('click', () => {
+      if (activeCamera === 'user') {
+        const unlockAndSwitch = () => {
+          backCamUnlockedByParent = true;
+          startCamera('environment');
+          speakKid('Back camera unlocked by Parent! Point at the craft table.', currentCfg.langKey);
+        };
+        if (backCamUnlockedByParent) {
+          unlockAndSwitch();
+        } else if (typeof cfg.requestParentPin === 'function') {
+          pauseMicForEcho();
+          cfg.requestParentPin(
+            'Parent PIN to Open Back Camera',
+            () => { resumeMicAfterEcho(); unlockAndSwitch(); },
+            () => { resumeMicAfterEcho(); }
+          );
+        } else if (window.SG_KIDS && typeof window.SG_KIDS.askParentPin === 'function') {
+          pauseMicForEcho();
+          window.SG_KIDS.askParentPin(
+            'Parent PIN to Open Back Camera',
+            () => { resumeMicAfterEcho(); unlockAndSwitch(); },
+            () => { resumeMicAfterEcho(); }
+          );
+        } else {
+          speakKid('Ask Mom or Dad to unlock Back Camera!', currentCfg.langKey);
+        }
+      } else {
+        startCamera('user');
+        speakKid('Switched back to Front Camera!', currentCfg.langKey);
+      }
+    });
 
     // Request Screen Wake Lock (Android Chrome keeps tripod screen awake)
     if (navigator.wakeLock && navigator.wakeLock.request) {
       try { wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
     }
 
-    // Start Rear Table-Top Camera
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      try {
-        activeStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
-          audio: false
-        });
-        const v = document.getElementById('sgkLiveVideo');
-        if (v) v.srcObject = activeStream;
-      } catch (_) {
-        setPill('📷 Camera blocked');
-      }
-    }
+    // PRIMARY default: Front Camera ('user')
+    await startCamera('user');
 
     // Layer 1 light check every 3s (zero upload)
     monitorTimer = setInterval(() => {
@@ -18464,6 +18541,8 @@ window.SG_KIDS_LIVE = (function () {
   function closeStudio() {
     studioOpen = false;
     micWanted = false;
+    backCamUnlockedByParent = false;
+    activeCamera = 'user';
     if (monitorTimer) { clearInterval(monitorTimer); monitorTimer = null; }
     if (recognition) { try { recognition.onend = null; recognition.stop(); } catch (_) {} recognition = null; }
     if (activeStream) {
@@ -18489,7 +18568,7 @@ window.SG_KIDS_LIVE = (function () {
       ${getTripodSvg()}
       <ul style="font-size:.8rem;color:#334155;padding-left:18px;margin:10px 0">
         <li>Place phone on a <strong>tripod / stand</strong> or let <strong>Mom / Dad hold it</strong>.</li>
-        <li>Point rear camera at <strong>table / craft / plant ONLY</strong> (no child face).</li>
+        <li><strong>Front Camera</strong> opens first by default. <strong>Back Camera</strong> unlocks ONLY with <strong>Parent PIN</strong>!</li>
         <li>Keep safe distance from water, soil &amp; glue!</li>
       </ul>
       <label style="display:flex;gap:8px;align-items:center;font-size:.78rem;margin:5px 0">
@@ -18500,7 +18579,7 @@ window.SG_KIDS_LIVE = (function () {
       </label>
       <label style="display:flex;gap:8px;align-items:flex-start;font-size:.75rem;color:#92400e;background:#fef3c7;padding:8px;border-radius:10px;margin:8px 0">
         <input id="sgkTripodConsent" type="checkbox" style="margin-top:2px" />
-        <span><strong>Parent Consent:</strong> I am supervising and confirm camera faces only the craft/plant table.</span>
+        <span><strong>Parent Consent:</strong> I am supervising and approve Front Camera (and Back Camera only with my PIN).</span>
       </label>
       <p id="sgkTripodErr" style="color:#b91c1c;font-size:.76rem;margin:0 0 8px" hidden>Please tick Parent Consent to start!</p>
       <div style="display:flex;gap:8px">
@@ -18995,7 +19074,7 @@ window.SG_KIDS = (function () {
     m.querySelector('#sgkParentCancelBtn').addEventListener('click', closeModal);
   }
 
-  function askParentPin(title, onVerified) {
+  function askParentPin(title, onVerified, onCancel) {
     const prof = getProfile();
     if (!prof || !prof.pinHash) { if (onVerified) onVerified(); return; }
     const m = openModal(`
@@ -19020,22 +19099,32 @@ window.SG_KIDS = (function () {
         m.querySelector('#sgkPinErr').hidden = false;
       }
     };
+    const cancel = () => {
+      closeModal();
+      if (typeof onCancel === 'function') onCancel();
+    };
     m.querySelector('#sgkPinGo').addEventListener('click', verify);
     m.querySelector('#sgkPinVerifyInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') verify(); });
-    m.querySelector('#sgkPinCancel').addEventListener('click', closeModal);
+    m.querySelector('#sgkPinCancel').addEventListener('click', cancel);
   }
 
   function showTimeUpOverlay() {
+    if (timerTick) { clearInterval(timerTick); timerTick = null; }
+    if (window.SG_KIDS_LIVE && typeof window.SG_KIDS_LIVE.closeStudio === 'function') {
+      try { window.SG_KIDS_LIVE.closeStudio(); } catch (_) {}
+    }
     speak('Play time mudinjudhu! Well done today! Amma / Appa va koopidunga!');
     const m = openModal(`
       <div style="text-align:center">
         <div style="font-size:3.2rem">🌙</div>
         <h3 style="margin:6px 0;color:#1d4ed8">Great Job Today! Time's Up!</h3>
-        <p style="font-size:.88rem;color:#475569">Rest your eyes, drink water, and play outside! Ask Mom or Dad to add more time or close.</p>
+        <p style="font-size:.88rem;color:#475569">Rest your eyes, drink water, and play outside! Play mode stays locked until Mom or Dad unlocks it.</p>
         <button id="sgkTimeParentBtn" class="sgk-btn blue" type="button" style="width:100%;margin-top:8px">👨‍👩‍👧 Parent Corner (PIN)</button>
       </div>
     `);
-    m.querySelector('#sgkTimeParentBtn').addEventListener('click', () => askParentPin('Parent Corner', openParentCorner));
+    m.querySelector('#sgkTimeParentBtn').addEventListener('click', () => {
+      askParentPin('Parent Corner', openParentCorner, showTimeUpOverlay);
+    });
   }
 
   // ---------- Server Trial & Config Sync ----------
@@ -19186,7 +19275,13 @@ window.SG_KIDS = (function () {
       closeModal();
       exitKidsMode();
     });
-    m.querySelector('#sgkParentClose').addEventListener('click', closeModal);
+    m.querySelector('#sgkParentClose').addEventListener('click', () => {
+      if (getTimer().leftSec <= 0) {
+        showTimeUpOverlay();
+      } else {
+        closeModal();
+      }
+    });
   }
 
   async function startParentCheckout() {
@@ -19504,6 +19599,7 @@ window.SG_KIDS = (function () {
               craft: c,
               stepIdx: activeCraftStep,
               langKey,
+              requestParentPin: (title, onOk, onCancel) => askParentPin(title, onOk, onCancel),
               onStepComplete: (finishedCraft) => {
                 const p2 = getProgress();
                 if (!p2.craftsDone.includes(finishedCraft.id)) {
@@ -19794,14 +19890,26 @@ window.SG_KIDS = (function () {
     document.body.classList.add('kids-mode-active');
     const prof = getProfile();
     const L = LANGS[(prof && prof.lang) || 'tanglish'] || LANGS.tanglish;
-    speak(L.welcome((prof && prof.nickname) || 'Friend'));
     renderShell();
-    startTimer();
-    syncServerTrial().then((d) => { if (d && document.body.classList.contains('kids-mode-active')) renderShell(); });
+    if (getTimer().leftSec <= 0) {
+      showTimeUpOverlay();
+    } else {
+      speak(L.welcome((prof && prof.nickname) || 'Friend'));
+      startTimer();
+    }
+    syncServerTrial().then((d) => {
+      if (d && document.body.classList.contains('kids-mode-active')) {
+        renderShell();
+        if (getTimer().leftSec <= 0) showTimeUpOverlay();
+      }
+    });
   }
 
   function exitKidsMode() {
     if (timerTick) { clearInterval(timerTick); timerTick = null; }
+    if (window.SG_KIDS_LIVE && typeof window.SG_KIDS_LIVE.closeStudio === 'function') {
+      try { window.SG_KIDS_LIVE.closeStudio(); } catch (_) {}
+    }
     if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (_) {}
     document.body.classList.remove('kids-mode-active');
     const sh = document.getElementById('sgKidsShell');
@@ -19997,6 +20105,7 @@ window.SG_KIDS = (function () {
     exitKidsMode,
     openSetupModal,
     openParentCorner,
+    askParentPin,
     mountLoginPicker,
     mountDevPanel
   };

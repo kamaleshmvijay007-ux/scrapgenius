@@ -458,7 +458,7 @@ window.SG_KIDS = (function () {
     m.querySelector('#sgkParentCancelBtn').addEventListener('click', closeModal);
   }
 
-  function askParentPin(title, onVerified) {
+  function askParentPin(title, onVerified, onCancel) {
     const prof = getProfile();
     if (!prof || !prof.pinHash) { if (onVerified) onVerified(); return; }
     const m = openModal(`
@@ -483,22 +483,32 @@ window.SG_KIDS = (function () {
         m.querySelector('#sgkPinErr').hidden = false;
       }
     };
+    const cancel = () => {
+      closeModal();
+      if (typeof onCancel === 'function') onCancel();
+    };
     m.querySelector('#sgkPinGo').addEventListener('click', verify);
     m.querySelector('#sgkPinVerifyInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') verify(); });
-    m.querySelector('#sgkPinCancel').addEventListener('click', closeModal);
+    m.querySelector('#sgkPinCancel').addEventListener('click', cancel);
   }
 
   function showTimeUpOverlay() {
+    if (timerTick) { clearInterval(timerTick); timerTick = null; }
+    if (window.SG_KIDS_LIVE && typeof window.SG_KIDS_LIVE.closeStudio === 'function') {
+      try { window.SG_KIDS_LIVE.closeStudio(); } catch (_) {}
+    }
     speak('Play time mudinjudhu! Well done today! Amma / Appa va koopidunga!');
     const m = openModal(`
       <div style="text-align:center">
         <div style="font-size:3.2rem">🌙</div>
         <h3 style="margin:6px 0;color:#1d4ed8">Great Job Today! Time's Up!</h3>
-        <p style="font-size:.88rem;color:#475569">Rest your eyes, drink water, and play outside! Ask Mom or Dad to add more time or close.</p>
+        <p style="font-size:.88rem;color:#475569">Rest your eyes, drink water, and play outside! Play mode stays locked until Mom or Dad unlocks it.</p>
         <button id="sgkTimeParentBtn" class="sgk-btn blue" type="button" style="width:100%;margin-top:8px">👨‍👩‍👧 Parent Corner (PIN)</button>
       </div>
     `);
-    m.querySelector('#sgkTimeParentBtn').addEventListener('click', () => askParentPin('Parent Corner', openParentCorner));
+    m.querySelector('#sgkTimeParentBtn').addEventListener('click', () => {
+      askParentPin('Parent Corner', openParentCorner, showTimeUpOverlay);
+    });
   }
 
   // ---------- Server Trial & Config Sync ----------
@@ -649,7 +659,13 @@ window.SG_KIDS = (function () {
       closeModal();
       exitKidsMode();
     });
-    m.querySelector('#sgkParentClose').addEventListener('click', closeModal);
+    m.querySelector('#sgkParentClose').addEventListener('click', () => {
+      if (getTimer().leftSec <= 0) {
+        showTimeUpOverlay();
+      } else {
+        closeModal();
+      }
+    });
   }
 
   async function startParentCheckout() {
@@ -967,6 +983,7 @@ window.SG_KIDS = (function () {
               craft: c,
               stepIdx: activeCraftStep,
               langKey,
+              requestParentPin: (title, onOk, onCancel) => askParentPin(title, onOk, onCancel),
               onStepComplete: (finishedCraft) => {
                 const p2 = getProgress();
                 if (!p2.craftsDone.includes(finishedCraft.id)) {
@@ -1257,14 +1274,26 @@ window.SG_KIDS = (function () {
     document.body.classList.add('kids-mode-active');
     const prof = getProfile();
     const L = LANGS[(prof && prof.lang) || 'tanglish'] || LANGS.tanglish;
-    speak(L.welcome((prof && prof.nickname) || 'Friend'));
     renderShell();
-    startTimer();
-    syncServerTrial().then((d) => { if (d && document.body.classList.contains('kids-mode-active')) renderShell(); });
+    if (getTimer().leftSec <= 0) {
+      showTimeUpOverlay();
+    } else {
+      speak(L.welcome((prof && prof.nickname) || 'Friend'));
+      startTimer();
+    }
+    syncServerTrial().then((d) => {
+      if (d && document.body.classList.contains('kids-mode-active')) {
+        renderShell();
+        if (getTimer().leftSec <= 0) showTimeUpOverlay();
+      }
+    });
   }
 
   function exitKidsMode() {
     if (timerTick) { clearInterval(timerTick); timerTick = null; }
+    if (window.SG_KIDS_LIVE && typeof window.SG_KIDS_LIVE.closeStudio === 'function') {
+      try { window.SG_KIDS_LIVE.closeStudio(); } catch (_) {}
+    }
     if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (_) {}
     document.body.classList.remove('kids-mode-active');
     const sh = document.getElementById('sgKidsShell');
@@ -1460,6 +1489,7 @@ window.SG_KIDS = (function () {
     exitKidsMode,
     openSetupModal,
     openParentCorner,
+    askParentPin,
     mountLoginPicker,
     mountDevPanel
   };
