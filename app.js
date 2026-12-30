@@ -4106,7 +4106,6 @@
     switchView('market');
     if (SH) SH.updateWatermark();
     G.playSfx('pop');
-    showToast('👀 Visitor Read-Only Mode — Sign in to Buy, Sell or Bid!');
   }
 
   function syncAuthGate(advanceFresh = false) {

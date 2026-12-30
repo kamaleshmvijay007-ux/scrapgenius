@@ -115,7 +115,8 @@
           <select id="sgAnnTarget" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#09120e;color:#E2E8F0;font-size:0.8rem">
             <option value="all">All India Users</option>
             <option value="free">Free Plan Only</option>
-            <option value="lv25">Lv.25+ Heroes Only</option>
+            <option value="lv25">Lv.25+ Year-1 Heroes</option>
+            <option value="lv100">Lv.100 Grand Masters Only</option>
           </select>
           <input id="sgAnnText" type="text" placeholder="Type announcement message..." style="flex:1 1 180px;padding:8px 10px;border-radius:8px;border:1px solid #334155;background:#09120e;color:#F8FAFC;font-size:0.82rem" />
           <button id="sgAnnSend" type="button" style="padding:8px 12px;border-radius:8px;border:none;background:#3B82F6;color:#fff;font-weight:700;font-size:0.78rem;cursor:pointer">Schedule</button>

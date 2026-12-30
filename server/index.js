@@ -33,6 +33,33 @@ async function sbInsert(table, row) {
   }
 }
 
+async function sbSelect(table, query = 'select=*&limit=2000') {
+  if (!SUPABASE_ENABLED) return [];
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?${query}`, {
+      method: 'GET',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+      }
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+const hydrationState = {
+  done: false,
+  configEvents: null,
+  configKids: null,
+  configPriceHub: null,
+  kidsFamilies: new Map(),
+  pledges: new Map()
+};
+
 // In-memory store (synced to Supabase REST tables when SUPABASE_URL & SUPABASE_ANON_KEY are configured)
 const orders = new Map();
 const idempotency = new Map();
@@ -126,8 +153,13 @@ const rateMap = new Map();
 const devFailMap = new Map();
 
 function getClientIp(req) {
-  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  return fwd || (req.socket && req.socket.remoteAddress) || 'unknown';
+  const hops = Math.max(1, Number(process.env.TRUST_PROXY_HOPS || 1));
+  const raw = String(req.headers['x-forwarded-for'] || '').trim();
+  if (raw) {
+    const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
+    if (parts.length) return parts[Math.max(0, parts.length - hops)];
+  }
+  return (req.socket && req.socket.remoteAddress) || 'unknown';
 }
 
 function isRateLimited(ip, bucket, maxPerMin) {
@@ -596,6 +628,18 @@ const server = http.createServer(async (req, res) => {
       verifiedTotals: { seeds: 45, nursery: 28, pet_care: 16, cash: 0 }
     };
     server._sgPledges = new Map();
+    if (hydrationState.configEvents && typeof hydrationState.configEvents === 'object') {
+      const ce = hydrationState.configEvents;
+      if (Array.isArray(ce.banners)) server._sgEventsState.banners = ce.banners;
+      if (Array.isArray(ce.events)) server._sgEventsState.events = ce.events;
+      if (ce.donationConfig && typeof ce.donationConfig === 'object') {
+        server._sgEventsState.donationConfig = { ...server._sgEventsState.donationConfig, ...ce.donationConfig };
+      }
+      if (ce.verifiedTotals && typeof ce.verifiedTotals === 'object') {
+        server._sgEventsState.verifiedTotals = { ...server._sgEventsState.verifiedTotals, ...ce.verifiedTotals };
+      }
+    }
+    hydrationState.pledges.forEach((v, k) => { server._sgPledges.set(k, v); });
   }
 
   const evState = server._sgEventsState;
@@ -753,6 +797,10 @@ const server = http.createServer(async (req, res) => {
       families: new Map(), // familyId -> { familyId, nickname, trialStartedAt, paidUntil, status, lastOrderId, updatedAt }
       orders: new Map()    // orderId -> { orderId, familyId, amountPaise, billingCycle, createdAt, status }
     };
+    if (hydrationState.configKids && typeof hydrationState.configKids === 'object') {
+      server._sgKidsState.config = { ...server._sgKidsState.config, ...hydrationState.configKids };
+    }
+    hydrationState.kidsFamilies.forEach((v, k) => { server._sgKidsState.families.set(k, v); });
   }
   const kidsState = server._sgKidsState;
 
@@ -1032,6 +1080,20 @@ const server = http.createServer(async (req, res) => {
       audit: [],
       updatedAt: new Date().toISOString()
     };
+    if (hydrationState.configPriceHub && typeof hydrationState.configPriceHub === 'object') {
+      const ch = hydrationState.configPriceHub;
+      if (ch.plans) server._sgPriceHub.plans = { ...server._sgPriceHub.plans, ...ch.plans };
+      if (ch.marketplace) server._sgPriceHub.marketplace = { ...server._sgPriceHub.marketplace, ...ch.marketplace };
+      if (ch.scrapRates) server._sgPriceHub.scrapRates = { ...server._sgPriceHub.scrapRates, ...ch.scrapRates };
+      if (ch.referral) server._sgPriceHub.referral = { ...server._sgPriceHub.referral, ...ch.referral };
+      if (ch.pets) server._sgPriceHub.pets = { ...server._sgPriceHub.pets, ...ch.pets };
+      if (ch.kids) server._sgPriceHub.kids = { ...server._sgPriceHub.kids, ...ch.kids };
+      if (ch.featureGate) server._sgPriceHub.featureGate = { ...server._sgPriceHub.featureGate, ...ch.featureGate };
+      if (ch.donations) server._sgPriceHub.donations = { ...server._sgPriceHub.donations, ...ch.donations };
+      if (Array.isArray(ch.customRates)) server._sgPriceHub.customRates = ch.customRates;
+      if (Array.isArray(ch.audit)) server._sgPriceHub.audit = ch.audit;
+      if (ch.updatedAt) server._sgPriceHub.updatedAt = ch.updatedAt;
+    }
   }
   const priceHub = server._sgPriceHub;
 
@@ -1271,7 +1333,80 @@ const server = http.createServer(async (req, res) => {
   return origSendJson(404, { ok: false, error: 'Not found' });
 });
 
+async function hydrateFromSupabase() {
+  if (!SUPABASE_ENABLED) {
+    hydrationState.done = true;
+    return;
+  }
+  try {
+    const [ordRows, profRows, postRows] = await Promise.all([
+      sbSelect('sg_orders', 'select=*&limit=2000'),
+      sbSelect('sg_profiles', 'select=*&limit=2000'),
+      sbSelect('sg_posts', 'select=*&limit=3000')
+    ]);
+    let nOrd = 0, nProf = 0, nKids = 0, nPlg = 0, nPosts = 0;
+    for (const r of ordRows) {
+      if (!r || !r.id || !r.data) continue;
+      if (!orders.has(r.id)) { orders.set(r.id, r.data); nOrd++; }
+    }
+    for (const r of profRows) {
+      if (!r || !r.id || !r.data) continue;
+      if (!profiles.has(r.id)) { profiles.set(r.id, r.data); nProf++; }
+    }
+    // Sort by created timestamp / id ascending so latest config snapshot wins
+    const sortedPosts = postRows.slice().sort((a, b) => {
+      const ta = String((a && a.data && (a.data.updatedAt || a.data.createdAt)) || a.created_at || a.id || '');
+      const tb = String((b && b.data && (b.data.updatedAt || b.data.createdAt)) || b.created_at || b.id || '');
+      return ta.localeCompare(tb);
+    });
+    for (const r of sortedPosts) {
+      if (!r || !r.id || !r.data) continue;
+      const k = r.kind || (r.data && r.data.kind) || '';
+      if (k === 'config_rates' && typeof r.data === 'object') {
+        if (r.data.scrapRates) devControls.scrapRates = { ...devControls.scrapRates, ...r.data.scrapRates };
+        if (r.data.referral) devControls.referral = { ...devControls.referral, ...r.data.referral };
+      } else if (k === 'config_events') {
+        hydrationState.configEvents = r.data;
+        if (server._sgEventsState) {
+          if (Array.isArray(r.data.banners)) server._sgEventsState.banners = r.data.banners;
+          if (Array.isArray(r.data.events)) server._sgEventsState.events = r.data.events;
+          if (r.data.donationConfig) server._sgEventsState.donationConfig = { ...server._sgEventsState.donationConfig, ...r.data.donationConfig };
+          if (r.data.verifiedTotals) server._sgEventsState.verifiedTotals = { ...server._sgEventsState.verifiedTotals, ...r.data.verifiedTotals };
+        }
+      } else if (k === 'config_kids') {
+        hydrationState.configKids = r.data;
+        if (server._sgKidsState) server._sgKidsState.config = { ...server._sgKidsState.config, ...r.data };
+      } else if (k === 'config_price_hub') {
+        hydrationState.configPriceHub = r.data;
+        if (server._sgPriceHub) Object.assign(server._sgPriceHub, r.data);
+      } else if (k === 'kids_family' && r.data.familyId) {
+        hydrationState.kidsFamilies.set(r.data.familyId, r.data);
+        if (server._sgKidsState && !server._sgKidsState.families.has(r.data.familyId)) {
+          server._sgKidsState.families.set(r.data.familyId, r.data);
+        }
+        nKids++;
+      } else if (k === 'donation_pledge') {
+        const pid = r.data.id || r.id;
+        if (pid) {
+          hydrationState.pledges.set(pid, r.data);
+          if (server._sgPledges && !server._sgPledges.has(pid)) server._sgPledges.set(pid, r.data);
+          nPlg++;
+        }
+      } else if (!posts.has(r.id)) {
+        posts.set(r.id, r.data);
+        nPosts++;
+      }
+    }
+    hydrationState.done = true;
+    logEvent('SUPABASE_HYDRATE', `Hydrated orders=${nOrd}, profiles=${nProf}, kids=${nKids}, pledges=${nPlg}, posts=${nPosts}`);
+  } catch (err) {
+    hydrationState.done = true;
+    logEvent('SUPABASE_HYDRATE_ERR', String(err && err.message || err).slice(0, 120));
+  }
+}
+
 server.listen(PORT, () => {
   logEvent('SERVER_START', `ScrapGenius backend started on port ${PORT}`);
   console.log(`ScrapGenius backend listening on :${PORT}`);
+  hydrateFromSupabase().catch(() => {});
 });
