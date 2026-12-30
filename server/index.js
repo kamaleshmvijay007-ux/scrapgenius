@@ -377,15 +377,30 @@ const server = http.createServer(async (req, res) => {
     const goal = String(body.goal || '').slice(0, 120);
     const step = String(body.step || '').slice(0, 120);
 
-    const prompt = [
-      'You are ScrapGenius Precision Vision & DIY Audit Coach.',
-      'Analyze the photo carefully. Return ONLY valid JSON with keys:',
-      'detectedObject (string), confidence (0-100 integer), edgeScore (0-100 integer),',
-      'materialsFound (array of strings), auditPass (boolean), reason (string), nextStepTip (string).',
-      goal ? `User DIY goal: ${goal}.` : 'Identify the exact waste item, craft, or empty space.',
-      step ? `Current step: ${step}.` : '',
-      `Write reason and nextStepTip in simple friendly ${lang}.`
-    ].filter(Boolean).join(' ');
+    const isKids = Boolean(body.kidsMode);
+    const prompt = isKids
+      ? [
+          'You are Kutti Eco, a super gentle, cute, encouraging kids craft & plant buddy.',
+          'Analyze this table-top photo safely. Return ONLY valid JSON with keys:',
+          'detectedObject (string), confidence (0-100 integer), edgeScore (0-100 integer),',
+          'materialsFound (array of strings), auditPass (boolean),',
+          'hasHumanFace (boolean), hasScissorsOrSharp (boolean),',
+          'reason (string), nextStepTip (string).',
+          goal ? `Kid project: ${goal}.` : 'Identify the craft item or plant on the table.',
+          step ? `Current step: ${step}.` : '',
+          'If any human face is visible, set hasHumanFace=true and auditPass=false.',
+          'If scissors or blades are visible, set hasScissorsOrSharp=true.',
+          `Write reason and nextStepTip in very sweet, short, simple kid-friendly ${lang} (1 short sentence each).`
+        ].filter(Boolean).join(' ')
+      : [
+          'You are ScrapGenius Precision Vision & DIY Audit Coach.',
+          'Analyze the photo carefully. Return ONLY valid JSON with keys:',
+          'detectedObject (string), confidence (0-100 integer), edgeScore (0-100 integer),',
+          'materialsFound (array of strings), auditPass (boolean), reason (string), nextStepTip (string).',
+          goal ? `User DIY goal: ${goal}.` : 'Identify the exact waste item, craft, or empty space.',
+          step ? `Current step: ${step}.` : '',
+          `Write reason and nextStepTip in simple friendly ${lang}.`
+        ].filter(Boolean).join(' ');
 
     try {
       const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;

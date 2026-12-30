@@ -375,7 +375,7 @@ window.SG_KIDS = (function () {
       .sgk-pick-card.kids{border-color:#fde68a;background:linear-gradient(135deg,#fffbeb,#fef3c7);color:#92400e}
       .sgk-pick-card strong{display:block;font-size:.86rem;margin-top:2px}
       .sgk-pick-card small{display:block;font-size:.69rem;opacity:.85}
-      body.kids-mode-active > *:not(#sgKidsShell):not(#sgKidsModal){display:none !important}
+      body.kids-mode-active > *:not(#sgKidsShell):not(#sgKidsModal):not(#sgkLiveStudio):not(#sgkTripodModal){display:none !important}
       body.kids-mode-active{margin:0;padding:0;background:linear-gradient(160deg,#fefce8,#ecfdf5 55%,#eff6ff) !important;overflow-x:hidden}
       #sgKidsShell{min-height:100vh;padding:12px 12px 92px;max-width:640px;margin:0 auto;font-family:'Fredoka','Plus Jakarta Sans',system-ui,sans-serif;color:#1f2937;box-sizing:border-box}
       .sgk-top{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;border:2px solid #86efac;border-radius:20px;padding:10px 12px;box-shadow:0 6px 18px rgba(16,185,129,.12);flex-wrap:wrap}
@@ -942,19 +942,46 @@ window.SG_KIDS = (function () {
         <div class="sgk-card">
           <button id="sgkCraftBack" class="sgk-btn gray sm" type="button">← Back</button>
           <h3 style="margin:10px 0 4px">${c.icon} ${esc(c.title[langKey] || c.title.en)} <small style="color:#64748b">(Lv.${c.lv})</small></h3>
-          <p style="font-size:.78rem;color:#047857;font-weight:700;margin:0 0 10px">Step ${activeCraftStep + 1} of ${c.steps.length}</p>
+          <p style="font-size:.78rem;color:#047857;font-weight:700;margin:0 0 8px">Step ${activeCraftStep + 1} of ${c.steps.length}</p>
+          ${window.SG_KIDS_LIVE ? `<div id="sgkStepSvgBox" style="cursor:pointer;margin-bottom:10px" title="Tap to hear">${window.SG_KIDS_LIVE.getStepSvg(c.id, activeCraftStep, step.needParent)}</div>` : ''}
           ${step.needParent ? `<div style="background:#fef3c7;border:2px solid #f59e0b;border-radius:14px;padding:9px;font-size:.82rem;color:#92400e;margin-bottom:10px"><strong>👨‍👩‍👧 Safety Step!</strong> Call Mom or Dad before doing this!</div>` : ''}
           <p style="font-size:1rem;font-weight:600;line-height:1.45">${esc(step.txt[langKey] || step.txt.en)}</p>
           <div style="background:#eff6ff;border-radius:14px;padding:10px;margin:10px 0">
             <strong style="font-size:.8rem;color:#1d4ed8">🤖 Quick Check:</strong> ${esc(step.check[langKey] || step.check.en)}
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
             <button id="sgkStepDoneBtn" class="sgk-btn" type="button">${esc(L.doneBtn)}</button>
             <button id="sgkStepHelpBtn" class="sgk-btn yellow" type="button">${esc(L.helpBtn)}</button>
           </div>
+          ${window.SG_KIDS_LIVE ? `<button id="sgkOpenLiveBtn" class="sgk-btn blue" type="button" style="width:100%">🎥 Hands-Free Studio (Tripod • Voice • AI Check)</button>` : ''}
         </div>
       `;
       body.querySelector('#sgkCraftBack').addEventListener('click', () => { activeCraftId = null; renderShell(); });
+      const svgBox = body.querySelector('#sgkStepSvgBox');
+      if (svgBox) svgBox.addEventListener('click', () => speak(step.txt[langKey] || step.txt.en));
+      const liveBtn = body.querySelector('#sgkOpenLiveBtn');
+      if (liveBtn && window.SG_KIDS_LIVE) {
+        liveBtn.addEventListener('click', () => {
+          askParentPin('Parent PIN to Open Camera & Mic Studio', () => {
+            window.SG_KIDS_LIVE.openTripodSetup({
+              craft: c,
+              stepIdx: activeCraftStep,
+              langKey,
+              onStepComplete: (finishedCraft) => {
+                const p2 = getProgress();
+                if (!p2.craftsDone.includes(finishedCraft.id)) {
+                  p2.craftsDone.push(finishedCraft.id);
+                  p2.stars += 2;
+                  addSticker(p2, finishedCraft.sticker);
+                  saveProgress(p2);
+                }
+                activeCraftId = null;
+                renderShell();
+              }
+            });
+          });
+        });
+      }
       body.querySelector('#sgkStepHelpBtn').addEventListener('click', () => askParentHere(step.txt[langKey] || step.txt.en));
       body.querySelector('#sgkStepDoneBtn').addEventListener('click', () => {
         const proceed = () => {
@@ -1104,6 +1131,7 @@ window.SG_KIDS = (function () {
             ${PET_BUDDIES.map((p) => `<button class="sgk-btn sm ${p.id === prog.petType ? 'yellow' : 'gray'}" data-pet-pick="${p.id}" type="button">${p.icon} ${esc(p.name)}</button>`).join('')}
           </div>
         </div>
+        ${window.SG_KIDS_LIVE ? window.SG_KIDS_LIVE.getDoDontCardHtml(langKey) : ''}
         <h4 style="margin:8px 0 6px;font-size:.9rem">Kindness Missions</h4>
         ${PET_MISSIONS.map((ms) => {
           const done = prog.petMissions.includes(ms.id);
