@@ -185,13 +185,28 @@
             <div id="sgGrpMsg" style="font-size:0.74rem;color:#065F46;margin-top:5px"></div>
           </div>
           <div id="sgGrpList" style="display:flex;flex-direction:column;gap:8px"></div>
-          <div id="sgGrpChatBox" style="display:none;padding:11px 12px;border-radius:12px;background:#F8FAFC;border:1px solid #CBD5E1">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-              <strong id="sgGrpChatTitle" style="font-size:0.86rem;color:#0F172A">💬 Group Chat</strong>
-              <button id="sgGrpChatClose" type="button" style="border:1px solid #CBD5E1;background:#fff;border-radius:6px;padding:2px 7px;font-size:0.74rem;cursor:pointer">✕</button>
+          <div id="sgGrpChatBox" style="display:none;padding:12px;border-radius:14px;background:#F8FAFC;border:1px solid #CBD5E1">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px">
+              <strong id="sgGrpChatTitle" style="font-size:0.9rem;color:#0F172A">🏛️ Group Center</strong>
+              <button id="sgGrpChatClose" type="button" style="border:1px solid #CBD5E1;background:#fff;border-radius:6px;padding:2px 8px;font-size:0.74rem;cursor:pointer">✕</button>
             </div>
-            <div id="sgGrpChatMsgs" style="display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto;margin-bottom:8px"></div>
-            <div style="display:flex;gap:6px">
+            <div id="sgGrpMetaBar" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 9px;border-radius:9px;background:#ECFDF5;font-size:0.74rem;color:#065F46;margin-bottom:8px">
+              <span id="sgGrpMembersStat">🟢 Active: 1 • 🚪 Left: 0</span>
+              <button id="sgGrpJoinLeave" type="button" style="padding:3px 9px;border-radius:6px;border:none;background:#1B6B4A;color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer">Leave</button>
+            </div>
+            <div style="margin-bottom:8px">
+              <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:#475569;margin-bottom:3px">
+                <span>Task Completion</span><span id="sgGrpTaskLabel">0/50</span>
+              </div>
+              <div style="height:7px;border-radius:999px;background:#E2E8F0;overflow:hidden">
+                <div id="sgGrpTaskBar" style="height:100%;width:0%;background:#1B6B4A"></div>
+              </div>
+            </div>
+            <div id="sgGrpMembersList" style="font-size:0.72rem;color:#475569;margin-bottom:8px"></div>
+            <div id="sgGrpChatMsgs" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;margin-bottom:8px"></div>
+            <div style="display:flex;gap:6px;align-items:center">
+              <label for="sgGrpPhotoInput" title="Share Photo" style="padding:7px 9px;border-radius:8px;border:1px solid #CBD5E1;background:#fff;cursor:pointer;font-size:0.85rem">📷</label>
+              <input id="sgGrpPhotoInput" type="file" accept="image/*" style="display:none" />
               <input id="sgGrpChatInput" type="text" placeholder="Type a safe message (no links)..." style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid #CBD5E1;font-size:0.8rem" />
               <button id="sgGrpChatSend" type="button" style="padding:7px 11px;border-radius:8px;border:none;background:#1B6B4A;color:#fff;font-weight:700;font-size:0.78rem;cursor:pointer">Send</button>
             </div>
@@ -347,12 +362,13 @@
       const msgs = loadJson('sg_grp_msgs_' + activeGrpId, []).filter((m) => !m.hidden);
       box.innerHTML = msgs.length ? msgs.map((m) => `
         <div style="padding:7px 9px;border-radius:9px;background:#fff;border:1px solid #E2E8F0;font-size:0.78rem">
-          <strong>${esc(m.author)}:</strong> ${esc(m.text)}
+          <strong>${esc(m.author)}:</strong> ${esc(m.text || '')}
+          ${m.img ? `<img src="${m.img}" alt="Shared eco photo" style="display:block;max-width:100%;max-height:160px;border-radius:8px;margin-top:5px" />` : ''}
           <div style="margin-top:3px;display:flex;gap:6px">
             <button data-mrep="${esc(m.id)}" type="button" style="border:none;background:transparent;color:#DC2626;font-size:0.68rem;cursor:pointer;padding:0">🚩 Report</button>
           </div>
         </div>
-      `).join('') : '<div style="font-size:0.75rem;color:#64748B">No messages yet — say hi safely!</div>';
+      `).join('') : '<div style="font-size:0.75rem;color:#64748B">No messages yet — say hi or share a photo!</div>';
       box.querySelectorAll('button[data-mrep]').forEach((b) => {
         b.addEventListener('click', () => {
           const all = loadJson('sg_grp_msgs_' + activeGrpId, []);
@@ -367,15 +383,67 @@
       });
     };
 
+    const getMemberState = (grpId) => loadJson('sg_grp_members_' + grpId, { active: ['You (Leader)'], left: [] });
+
+    const renderGroupMeta = () => {
+      if (!activeGrpId) return;
+      const grp = loadJson(TEAMS_KEY, getDefaultTeams()).find((g) => g.id === activeGrpId);
+      if (!grp) return;
+      const mem = getMemberState(activeGrpId);
+      const isIn = mem.active.includes('You (Leader)');
+      const pct = Math.min(100, Math.round(((grp.progress || 0) / Math.max(1, grp.goal || 50)) * 100));
+      document.getElementById('sgGrpMembersStat').textContent = `🟢 Active: ${mem.active.length} • 🚪 Left: ${mem.left.length}`;
+      const jb = document.getElementById('sgGrpJoinLeave');
+      jb.textContent = isIn ? 'Leave Group' : 'Join Group';
+      jb.style.background = isIn ? '#DC2626' : '#1B6B4A';
+      document.getElementById('sgGrpTaskLabel').textContent = `${grp.progress || 0}/${grp.goal || 50} (${pct}%)`;
+      document.getElementById('sgGrpTaskBar').style.width = `${pct}%`;
+      document.getElementById('sgGrpMembersList').innerHTML = `<strong>Members:</strong> ${mem.active.map((n) => esc(n)).join(', ') || 'None'}${mem.left.length ? ` <span style="color:#94A3B8">• Left: ${mem.left.map((n) => esc(n)).join(', ')}</span>` : ''}`;
+    };
+
     const openGroupChat = (grpId) => {
       activeGrpId = grpId;
       const grp = loadJson(TEAMS_KEY, getDefaultTeams()).find((g) => g.id === grpId);
       const box = document.getElementById('sgGrpChatBox');
       if (!box || !grp) return;
-      document.getElementById('sgGrpChatTitle').textContent = `💬 ${grp.name}`;
+      document.getElementById('sgGrpChatTitle').textContent = `🏛️ ${grp.name}`;
       box.style.display = 'block';
+      renderGroupMeta();
       renderChatMsgs();
     };
+
+    document.getElementById('sgGrpJoinLeave').addEventListener('click', () => {
+      if (!activeGrpId) return;
+      const mem = getMemberState(activeGrpId);
+      const me = 'You (Leader)';
+      const idx = mem.active.indexOf(me);
+      if (idx >= 0) {
+        mem.active.splice(idx, 1);
+        if (!mem.left.includes(me)) mem.left.push(me);
+      } else {
+        mem.active.push(me);
+        mem.left = mem.left.filter((x) => x !== me);
+      }
+      saveJson('sg_grp_members_' + activeGrpId, mem);
+      renderGroupMeta();
+    });
+
+    document.getElementById('sgGrpPhotoInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      const err = document.getElementById('sgGrpChatErr');
+      if (!file || !activeGrpId) return;
+      if (!checkDailyTaskGate()) { err.textContent = '🔒 Complete 1 task today to share photos.'; e.target.value = ''; return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const all = loadJson('sg_grp_msgs_' + activeGrpId, []);
+        all.push({ id: 'P-' + Date.now().toString(36), author: 'Eco Hero', text: '📸 Shared photo', img: String(reader.result || ''), reports: 0, hidden: false, ts: new Date().toISOString() });
+        saveJson('sg_grp_msgs_' + activeGrpId, all.slice(-30));
+        e.target.value = '';
+        err.textContent = '';
+        renderChatMsgs();
+      };
+      reader.readAsDataURL(file);
+    });
 
     document.getElementById('sgGrpChatClose').addEventListener('click', () => {
       document.getElementById('sgGrpChatBox').style.display = 'none';
