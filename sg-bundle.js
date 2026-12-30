@@ -1,4 +1,4 @@
-/* ScrapGenius Core Bundle (v111) — 50 modules */
+/* ScrapGenius Core Bundle (v112) — 50 modules */
 
 ;
 /* === data.js === */
@@ -19020,7 +19020,7 @@ window.SG_KIDS = (function () {
       .sgk-tree-stage{text-align:center;padding:14px;background:linear-gradient(180deg,#e0f2fe,#dcfce7);border-radius:18px;margin-bottom:10px}
       .sgk-tree-big{font-size:3.5rem;line-height:1.1}
       .sgk-lock-box{background:linear-gradient(135deg,#fffbeb,#fee2e2);border:2px dashed #f59e0b;border-radius:20px;padding:16px;text-align:center;margin-bottom:12px}
-      .sgk-modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.62);z-index:10020;display:flex;align-items:center;justify-content:center;padding:14px}
+      .sgk-modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.62);z-index:10050;display:flex;align-items:center;justify-content:center;padding:14px}
       .sgk-modal{background:#fff;border-radius:22px;padding:18px;max-width:410px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 20px 45px rgba(0,0,0,.3);font-family:'Fredoka','Plus Jakarta Sans',system-ui,sans-serif;color:#1f2937}
       .sgk-input{width:100%;box-sizing:border-box;padding:10px 12px;border:2px solid #cbd5e1;border-radius:12px;font-size:.9rem;font-family:inherit;margin:5px 0 10px}
       .sgk-av-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 12px}
