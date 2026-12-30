@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="manifest" href="./developer-manifest.json" />
-  <link rel="stylesheet" href="./developer.css?v=116" />
+  <link rel="stylesheet" href="./developer.css?v=120" />
 </head>
 <body>
   <!-- Developer Login Gate -->
@@ -18,11 +18,11 @@
       <h1>ScrapGenius Developer App</h1>
       <p>Private console for AI Monitor, User DB, Payments, Eco Accountability, Score Charts & Audit Reports.</p>
       <form id="devLoginForm">
-        <input id="devPinInput" class="dev-input" type="password" inputmode="numeric" maxlength="12" placeholder="Enter Developer PIN" autocomplete="off" required />
+        <input id="devPinInput" class="dev-input" type="password" inputmode="numeric" maxlength="24" placeholder="Enter Server Developer PIN" autocomplete="off" required />
         <p id="devGateErr" class="dev-err" hidden>Incorrect PIN. Please try again.</p>
         <button class="btn btn-primary btn-block" type="submit">🔓 Unlock Developer Console</button>
       </form>
-      <p class="dev-hint">Demo Preview PIN: <strong>2026</strong> • In live online launch, move this behind server admin login.</p>
+      <p class="dev-hint">Verified securely against Render backend (DEV_PIN). 5 wrong attempts trigger a 15-minute lockout.</p>
       <div style="margin-top:14px">
         <a href="./index.html" class="btn btn-sm">← Back to User App</a>
       </div>
@@ -343,7 +343,7 @@
   <script src="./dev-controls.js?v=116"></script>
   <script src="./api-client.js?v=51"></script>
   <script src="./delivery-automation.js?v=51"></script>
-  <script src="./developer.js?v=117"></script>
+  <script src="./developer.js?v=120"></script>
   <script src="./dev-user-monitor.js?v=116"></script>
   <script src="./dev-advanced.js?v=118"></script>
   <script src="./support-center.js?v=116"></script>
@@ -352,8 +352,8 @@
   <script src="./dev-rates-config.js?v=103"></script>
   <script src="./dev-price-hub.js?v=116"></script>
   <script src="./events-donations.js?v=119"></script>
-  <script src="./kids-mode.js?v=119"></script>
-  <script src="./company-hub.js?v=119"></script>
+  <script src="./kids-mode.js?v=120"></script>
+  <script src="./company-hub.js?v=120"></script>
   <script src="./trust-ai-monitor.js?v=119"></script>
   <script src="./sentinel-engine.js?v=101"></script>
   <script>

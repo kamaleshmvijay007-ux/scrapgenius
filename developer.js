@@ -1,7 +1,8 @@
-// ScrapGenius — Standalone Developer Console Controller
+// ScrapGenius — Standalone Developer Console Controller (v120 Server-Verified PIN)
 (function () {
-  const DEV_PIN = '2026'; // Demo preview PIN; enforce server-side admin auth at online launch
   const SESSION_KEY = 'sg_dev_unlocked_v1';
+  const PIN_SESSION_KEY = 'sg_dev_pin';
+  const API_BASE = (window.SG_API && window.SG_API.BASE_URL) ? window.SG_API.BASE_URL : 'https://scrapgenius-backend.onrender.com';
   const MON = window.SG_MONITOR;
   const $ = (id) => document.getElementById(id);
 
@@ -42,6 +43,7 @@
 
   function lock() {
     sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(PIN_SESSION_KEY);
     $('devShell').hidden = true;
     $('devGate').hidden = false;
     if ($('devPinInput')) $('devPinInput').value = '';
@@ -371,14 +373,30 @@
     renderAudit(snap);
   }
 
-  // Events
-  $('devLoginForm').addEventListener('submit', (e) => {
+  // Events — Server-Verified Developer PIN (constant-time compare + 5-strike 429 lockout on backend)
+  $('devLoginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (($('devPinInput').value || '').trim() === DEV_PIN) {
-      $('devGateErr').hidden = true;
-      unlock();
-    } else {
-      $('devGateErr').hidden = false;
+    const pin = ($('devPinInput').value || '').trim();
+    const errEl = $('devGateErr');
+    if (!pin) { errEl.textContent = 'Enter Developer PIN.'; errEl.hidden = false; return; }
+    errEl.hidden = true;
+    try {
+      const res = await fetch(`${API_BASE}/api/dev/summary`, {
+        method: 'GET',
+        headers: { 'X-Dev-Pin': pin }
+      });
+      if (res.ok) {
+        sessionStorage.setItem(PIN_SESSION_KEY, pin);
+        errEl.hidden = true;
+        unlock();
+      } else {
+        const d = await res.json().catch(() => ({}));
+        errEl.textContent = d.error || (res.status === 429 ? 'Too many wrong attempts. Locked for 15 minutes.' : 'Incorrect Developer PIN.');
+        errEl.hidden = false;
+      }
+    } catch (_) {
+      errEl.textContent = 'Cannot reach backend right now. Please check internet and retry.';
+      errEl.hidden = false;
     }
   });
   $('devLockBtn').addEventListener('click', lock);

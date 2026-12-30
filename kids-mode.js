@@ -690,9 +690,26 @@ window.SG_KIDS = (function () {
       </p>
       <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap">
         <button id="sgkExitToMain" class="sgk-btn red sm" type="button">🚪 Exit to Eco Maker (13+)</button>
+        <button id="sgkDeleteKidBtn" class="sgk-btn red sm" type="button" style="background:#7F1D1D">🗑️ Delete Child Data</button>
         <button id="sgkParentClose" class="sgk-btn gray sm" type="button">Back to Kid</button>
       </div>
     `);
+    m.querySelector('#sgkDeleteKidBtn')?.addEventListener('click', async () => {
+      if (prompt('Type DELETE to permanently remove this child profile and progress:') !== 'DELETE') return;
+      const fid = getFamilyId();
+      try {
+        await fetch(`${apiBase()}/api/account/delete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirm: 'DELETE', familyId: fid })
+        });
+      } catch (_) {}
+      [PROFILE_KEY, PROGRESS_KEY, TIMER_KEY, TRIAL_KEY, 'sg_parent_receipt_email_v1'].forEach((k) => {
+        try { localStorage.removeItem(k); } catch (_) {}
+      });
+      closeModal();
+      exitKidsMode();
+    });
     m.querySelector('#sgkParentSaveTimer').addEventListener('click', () => {
       const p = getProfile();
       p.dailyLimitMin = Number(m.querySelector('#sgkParentLimit').value || 30);

@@ -9860,10 +9860,29 @@ window.SG_BILLING = (function () {
     return Boolean(window.SG_GATE && window.SG_GATE.canUseUserAdvanced('Auction Bidding', 1).allowed);
   }
 
-  // Developer Payment Integration Hook (plug Razorpay Order + Server Webhook here in Backend Step 4!)
-  async function startRealCheckout(_planId, _cycle, _pricing) {
-    // Intentionally returns null in static GitHub Pages mode so UI stays honest in Demo Billing Mode.
-    return null;
+  // Developer Payment Integration Hook (switches live automatically when Render RAZORPAY_KEY_SECRET is set!)
+  async function startRealCheckout(planId, cycle, pricing) {
+    const base = (window.SG_API && window.SG_API.BASE_URL) ? window.SG_API.BASE_URL : 'https://scrapgenius-backend.onrender.com';
+    try {
+      const hRes = await fetch(`${base}/health`);
+      const h = await hRes.json();
+      if (!hRes.ok || h.paymentMode !== 'live-razorpay') return null;
+      const res = await fetch(`${base}/api/orders/create`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: `ScrapGenius Plan: ${planId} (${cycle})`,
+          buyer: 'subscriber',
+          seller: 'scrapgenius_official',
+          itemPriceInr: Math.max(150, Number((pricing && pricing.finalInr) || 199)),
+          idempotencyKey: `PLAN-${planId}-${cycle}-${Date.now().toString(36)}`
+        })
+      });
+      const data = await res.json();
+      return (res.ok && data.ok) ? { mode: 'server-order-ready', order: data.order } : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   function activateDemoPlan(planId, cycle = 'monthly', discountPct = 0, isTrial = false) {
@@ -19402,9 +19421,26 @@ window.SG_KIDS = (function () {
       </p>
       <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap">
         <button id="sgkExitToMain" class="sgk-btn red sm" type="button">🚪 Exit to Eco Maker (13+)</button>
+        <button id="sgkDeleteKidBtn" class="sgk-btn red sm" type="button" style="background:#7F1D1D">🗑️ Delete Child Data</button>
         <button id="sgkParentClose" class="sgk-btn gray sm" type="button">Back to Kid</button>
       </div>
     `);
+    m.querySelector('#sgkDeleteKidBtn')?.addEventListener('click', async () => {
+      if (prompt('Type DELETE to permanently remove this child profile and progress:') !== 'DELETE') return;
+      const fid = getFamilyId();
+      try {
+        await fetch(`${apiBase()}/api/account/delete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirm: 'DELETE', familyId: fid })
+        });
+      } catch (_) {}
+      [PROFILE_KEY, PROGRESS_KEY, TIMER_KEY, TRIAL_KEY, 'sg_parent_receipt_email_v1'].forEach((k) => {
+        try { localStorage.removeItem(k); } catch (_) {}
+      });
+      closeModal();
+      exitKidsMode();
+    });
     m.querySelector('#sgkParentSaveTimer').addEventListener('click', () => {
       const p = getProfile();
       p.dailyLimitMin = Number(m.querySelector('#sgkParentLimit').value || 30);
@@ -21345,11 +21381,43 @@ window.SG_COMPANY = (function () {
           <button id="sgAboutClose" type="button" style="border:1px solid #CBD5E1;background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;font-weight:800">✕</button>
         </div>
         <div id="sgAboutModalBody">${renderCompanySectionsHtml(getData(), { prefix: 'sgm' })}</div>
+        <div style="margin-top:14px;padding:12px;border-radius:14px;background:#FEF2F2;border:1px solid #FCA5A5">
+          <strong style="font-size:.84rem;color:#991B1B;display:block;margin-bottom:4px">🗑️ Privacy &amp; DPDP Act 2023 — Delete My Data</strong>
+          <p style="margin:0 0 8px;font-size:.74rem;color:#7F1D1D">Clear your account profile, saved progress, and local device data anytime.</p>
+          <button id="sgDpdpDeleteBtn" type="button" style="border:none;background:#DC2626;color:#fff;border-radius:10px;padding:7px 12px;font-size:.76rem;font-weight:800;cursor:pointer">Delete My Account &amp; Data</button>
+          <div id="sgDpdpDeleteMsg" style="font-size:.74rem;color:#991B1B;margin-top:6px;font-weight:700"></div>
+        </div>
       </div>
     `;
     document.body.appendChild(wrap);
     wrap.querySelector('#sgAboutClose').addEventListener('click', () => wrap.remove());
     wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.remove(); });
+    wrap.querySelector('#sgDpdpDeleteBtn')?.addEventListener('click', async () => {
+      const typed = prompt('Type DELETE to permanently remove your local account & request server deletion:');
+      if (typed !== 'DELETE') return;
+      const msg = wrap.querySelector('#sgDpdpDeleteMsg');
+      let email = '';
+      try { email = JSON.parse(localStorage.getItem('scrapgenius_auth_v1') || '{}').currentEmail || ''; } catch (_) {}
+      try {
+        const res = await fetch(`${apiBase()}/api/account/delete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirm: 'DELETE', email })
+        });
+        const data = await res.json().catch(() => ({}));
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && (k.startsWith('scrapgenius_') || k.startsWith('sg_'))) keys.push(k);
+        }
+        keys.forEach((k) => localStorage.removeItem(k));
+        msg.style.color = '#065F46';
+        msg.textContent = `✅ Account & device data deleted (${data.requestId || 'LOCAL'}). Reloading...`;
+        setTimeout(() => window.location.reload(), 1100);
+      } catch (_) {
+        msg.textContent = '⚠️ Server unreachable — please retry when online.';
+      }
+    });
     wireCompanyEvents(wrap.querySelector('#sgAboutModalBody'), 'sgm');
     const live = await pullFromServer();
     const body = wrap.querySelector('#sgAboutModalBody');

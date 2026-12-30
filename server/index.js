@@ -14,6 +14,30 @@ const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
 const SUPABASE_ENABLED = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
+const ALERT_WEBHOOK_URL = process.env.ALERT_WEBHOOK_URL || '';
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
+const RESEND_FROM = process.env.RESEND_FROM || 'ScrapGenius <noreply@scrapgenius.in>';
+
+async function sendFounderAlert(severity, type, message) {
+  if (!ALERT_WEBHOOK_URL) return;
+  try {
+    const u = new URL(ALERT_WEBHOOK_URL);
+    if (u.protocol !== 'https:') return;
+    await fetch(ALERT_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: `[ScrapGenius ${severity}] ${type}: ${String(message || '').slice(0, 260)}`,
+        content: `[ScrapGenius ${severity}] ${type}: ${String(message || '').slice(0, 260)}`,
+        ts: new Date().toISOString()
+      })
+    });
+  } catch (_) {
+    // Non-fatal: never break API responses if alert webhook is down
+  }
+}
 
 async function sbInsert(table, row) {
   if (!SUPABASE_ENABLED) return;
@@ -110,6 +134,9 @@ function logEvent(type, message, orderId = '') {
   auditLogs.unshift({ ts, type, orderId, message, prevHash: prev, hash });
   if (auditLogs.length > 500) auditLogs.length = 500;
   sbInsert('sg_audit_logs', { hash, type, order_id: orderId, message, prev_hash: prev, ts });
+  if (/^(BLOCKED_TAMPER|PARTNER_BLOCK|DEV_AUTH_FAIL|RAZORPAY_WEBHOOK_INVALID|DONATION_BLOCK)$/i.test(type)) {
+    sendFounderAlert('HIGH', type, message).catch(() => {});
+  }
 }
 
 function calcSettlement({ itemPriceInr, isGreen = true, courierSize = 'small', paymentMethod = 'upi' }) {
@@ -185,7 +212,7 @@ function sendJson(res, status, obj, reqOrigin) {
     'Access-Control-Allow-Origin': origin,
     'Vary': 'Origin',
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type,X-Dev-Pin',
+    'Access-Control-Allow-Headers': 'Content-Type,X-Dev-Pin,Authorization,X-Razorpay-Signature',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin'
@@ -193,13 +220,22 @@ function sendJson(res, status, obj, reqOrigin) {
   res.end(JSON.stringify(obj));
 }
 
-function readBody(req) {
+function readRawBody(req) {
   return new Promise((resolve) => {
-    let raw = '';
-    req.on('data', (c) => { raw += c; if (raw.length > 1e6) req.destroy(); });
-    req.on('end', () => {
-      try { resolve(raw ? JSON.parse(raw) : {}); } catch (_) { resolve({}); }
+    const chunks = [];
+    let len = 0;
+    req.on('data', (c) => {
+      chunks.push(c);
+      len += c.length;
+      if (len > 1e6) req.destroy();
     });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+  });
+}
+
+function readBody(req) {
+  return readRawBody(req).then((buf) => {
+    try { return buf.length ? JSON.parse(buf.toString('utf8')) : {}; } catch (_) { return {}; }
   });
 }
 
@@ -223,6 +259,9 @@ const server = http.createServer(async (req, res) => {
       ok: true,
       service: 'scrapgenius-backend',
       paymentMode: RAZORPAY_SECRET ? 'live-razorpay' : 'sandbox',
+      razorpayWebhookConfigured: Boolean(RAZORPAY_WEBHOOK_SECRET),
+      otpDeliveryMode: RESEND_API_KEY ? 'resend-email' : 'sandbox-preview',
+      alertWebhookConfigured: Boolean(ALERT_WEBHOOK_URL),
       dbMode: SUPABASE_ENABLED ? 'supabase' : 'memory',
       visionMode: GEMINI_API_KEY ? 'gemini-flash' : 'edge-fallback',
       ttsMode: (() => { try { require.resolve('msedge-tts'); return 'neural-edge-tts'; } catch (_) { return 'browser-fallback'; } })(),
@@ -1738,6 +1777,207 @@ const server = http.createServer(async (req, res) => {
       }
       logEvent('PARTNER_' + action, `${app.name} marked ${action}`, id);
       return origSendJson(200, { ok: true, application: app, partnersCount: companyState.partners.length });
+    }
+  }
+
+  // ---- v120: Razorpay Webhook (Raw-Body HMAC), Server OTP Auth, DPDP Delete Account & Seller Payouts ----
+  if (!server._sgWebhookSeen) server._sgWebhookSeen = new Set();
+  if (!server._sgOtpStore) server._sgOtpStore = new Map();
+  if (!server._sgPayouts) server._sgPayouts = new Map();
+
+  // 1) Razorpay Server Webhook (payment.captured, payment.failed, refund.processed)
+  if (req.method === 'POST' && url === '/api/webhooks/razorpay') {
+    if (!RAZORPAY_WEBHOOK_SECRET) {
+      return origSendJson(503, { ok: false, error: 'Razorpay webhook secret not configured on server.' });
+    }
+    const rawBuf = await readRawBody(req);
+    const sig = String(req.headers['x-razorpay-signature'] || '').trim();
+    const expected = crypto.createHmac('sha256', RAZORPAY_WEBHOOK_SECRET).update(rawBuf).digest('hex');
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (!sig || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      logEvent('RAZORPAY_WEBHOOK_INVALID', `Rejected invalid webhook signature from ${ip}`);
+      return origSendJson(401, { ok: false, error: 'Invalid webhook signature.' });
+    }
+    let payload = {};
+    try { payload = JSON.parse(rawBuf.toString('utf8')); } catch (_) { return origSendJson(400, { ok: false, error: 'Invalid JSON.' }); }
+    const evtType = String(payload.event || '');
+    const evtId = String(req.headers['x-razorpay-event-id'] || (evtType + ':' + ((payload.payload && payload.payload.payment && payload.payload.payment.entity && payload.payload.payment.entity.id) || '') + ':' + (payload.created_at || '')));
+    if (evtId && server._sgWebhookSeen.has(evtId)) {
+      return origSendJson(200, { ok: true, duplicate: true });
+    }
+    if (evtId) server._sgWebhookSeen.add(evtId);
+    const payEntity = payload.payload && payload.payload.payment && payload.payload.payment.entity;
+    const refEntity = payload.payload && payload.payload.refund && payload.payload.refund.entity;
+    const notesOrderId = payEntity && payEntity.notes && String(payEntity.notes.sgOrderId || '');
+    const ord = notesOrderId ? orders.get(notesOrderId) : null;
+    if (evtType === 'payment.captured' && ord) {
+      ord.status = 'ESCROW_HOLD';
+      ord.razorpayPaymentId = String(payEntity.id || '');
+      ord.capturedAt = new Date().toISOString();
+      sbInsert('sg_orders', { id: ord.id, data: ord });
+      logEvent('WEBHOOK_CAPTURED', `Razorpay payment captured for ${ord.id}`, ord.id);
+    } else if (evtType === 'payment.failed' && ord) {
+      ord.status = 'PAYMENT_FAILED';
+      logEvent('WEBHOOK_FAILED', `Razorpay payment failed for ${ord.id}`, ord.id);
+    } else if (evtType === 'refund.processed' && refEntity) {
+      const refOrderId = refEntity.notes && String(refEntity.notes.sgOrderId || '');
+      const rOrd = refOrderId ? orders.get(refOrderId) : null;
+      if (rOrd) {
+        rOrd.status = 'REFUNDED';
+        rOrd.refundedAt = new Date().toISOString();
+        sbInsert('sg_orders', { id: rOrd.id, data: rOrd });
+        logEvent('WEBHOOK_REFUNDED', `Refund processed for ${rOrd.id}`, rOrd.id);
+      }
+    }
+    return origSendJson(200, { ok: true, event: evtType });
+  }
+
+  // 2) Real Server-Side Email OTP Auth Foundation (hashed salted 6-digit OTP + HMAC session token)
+  const signToken = (email) => {
+    const payload = Buffer.from(JSON.stringify({ email, iat: Date.now(), exp: Date.now() + 7 * 24 * 3600 * 1000 })).toString('base64url');
+    const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+    return `${payload}.${sig}`;
+  };
+  const verifyToken = (token) => {
+    if (!token || !token.includes('.')) return null;
+    const [payload, sig] = token.split('.');
+    const expSig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+    const a = Buffer.from(sig || ''), b = Buffer.from(expSig);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    try {
+      const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+      return data && data.exp > Date.now() ? data : null;
+    } catch (_) { return null; }
+  };
+
+  if (req.method === 'POST' && url === '/api/auth/otp/request') {
+    if (isRateLimited(ip, 'otp', 5)) return origSendJson(429, { ok: false, error: 'Too many OTP requests. Wait 1 minute.' });
+    const body = await readBody(req);
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 100) {
+      return origSendJson(400, { ok: false, error: 'Valid email address required.' });
+    }
+    const otp = String(crypto.randomInt(100000, 1000000));
+    const salt = crypto.randomBytes(12).toString('hex');
+    const hash = crypto.createHash('sha256').update(`${salt}:${otp}`).digest('hex');
+    server._sgOtpStore.set(email, { salt, hash, exp: Date.now() + 5 * 60 * 1000, fails: 0 });
+    if (RESEND_API_KEY) {
+      try {
+        const er = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${RESEND_API_KEY}` },
+          body: JSON.stringify({
+            from: RESEND_FROM,
+            to: [email],
+            subject: 'Your ScrapGenius Verification Code',
+            text: `Your ScrapGenius 6-digit OTP is ${otp}. Valid for 5 minutes. Never share this code with anyone.`
+          })
+        });
+        if (!er.ok) return origSendJson(502, { ok: false, error: 'Email delivery failed.' });
+        logEvent('OTP_SENT', `Email OTP sent (resend)`);
+        return origSendJson(200, { ok: true, deliveryMode: 'resend-email', expiresInSec: 300 });
+      } catch (_) {
+        return origSendJson(502, { ok: false, error: 'Email service unreachable.' });
+      }
+    }
+    logEvent('OTP_PREVIEW', 'Issued sandbox-preview OTP (configure RESEND_API_KEY for live email)');
+    return origSendJson(200, { ok: true, deliveryMode: 'sandbox-preview', previewOtp: otp, expiresInSec: 300 });
+  }
+
+  if (req.method === 'POST' && url === '/api/auth/otp/verify') {
+    const body = await readBody(req);
+    const email = String(body.email || '').trim().toLowerCase();
+    const otp = String(body.otp || '').trim();
+    const rec = server._sgOtpStore.get(email);
+    if (!rec || Date.now() > rec.exp) return origSendJson(400, { ok: false, error: 'OTP expired or not requested.' });
+    if (rec.fails >= 5) return origSendJson(429, { ok: false, error: 'Too many wrong OTP attempts. Request a new code.' });
+    const cand = crypto.createHash('sha256').update(`${rec.salt}:${otp}`).digest('hex');
+    const a = Buffer.from(cand), b = Buffer.from(rec.hash);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      rec.fails += 1;
+      return origSendJson(401, { ok: false, error: 'Incorrect OTP.' });
+    }
+    server._sgOtpStore.delete(email);
+    const token = signToken(email);
+    logEvent('OTP_VERIFIED', 'User session issued via OTP');
+    return origSendJson(200, { ok: true, email, token, expiresInSec: 7 * 24 * 3600 });
+  }
+
+  if (req.method === 'GET' && url === '/api/auth/me') {
+    const auth = String(req.headers.authorization || '');
+    const tok = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+    const data = verifyToken(tok);
+    if (!data) return origSendJson(401, { ok: false, error: 'Invalid or expired session token.' });
+    return origSendJson(200, { ok: true, email: data.email, exp: data.exp });
+  }
+
+  // 3) DPDP Act 2023 Self-Service Account & Child Profile Deletion
+  if (req.method === 'POST' && url === '/api/account/delete') {
+    const body = await readBody(req);
+    if (String(body.confirm || '') !== 'DELETE') {
+      return origSendJson(400, { ok: false, error: 'Confirmation string "DELETE" is required.' });
+    }
+    const email = String(body.email || '').trim().toLowerCase();
+    const familyId = String(body.familyId || '').trim();
+    let deletedProfiles = 0, deletedKids = 0;
+    if (email) {
+      for (const [k, v] of profiles.entries()) {
+        if (k.toLowerCase() === email || String((v && v.email) || '').toLowerCase() === email) {
+          profiles.delete(k);
+          deletedProfiles++;
+        }
+      }
+    }
+    if (familyId && server._sgKidsState && server._sgKidsState.families.has(familyId)) {
+      server._sgKidsState.families.delete(familyId);
+      deletedKids++;
+    }
+    const reqId = 'DEL-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+    logEvent('DPDP_DELETE_REQ', `Self-service deletion processed (profiles=${deletedProfiles}, kids=${deletedKids})`, reqId);
+    return origSendJson(200, { ok: true, requestId: reqId, deletedProfiles, deletedKids, note: 'Server memory cleared. Local device storage clears immediately in-app.' });
+  }
+
+  // 4) Developer Seller Payout Ledger & Mark Paid (PIN-protected)
+  if (url === '/api/dev/payouts' || url === '/api/dev/payouts/mark') {
+    const fRec = devFailMap.get(ip) || { count: 0, lockUntil: 0 };
+    if (fRec.lockUntil && Date.now() < fRec.lockUntil) {
+      return origSendJson(429, { ok: false, error: 'Too many failed PIN attempts. Try again in 15 minutes.' });
+    }
+    const pin = String(req.headers['x-dev-pin'] || '');
+    const pinBuf = Buffer.from(pin), devBuf = Buffer.from(String(DEV_PIN));
+    if (pinBuf.length !== devBuf.length || !crypto.timingSafeEqual(pinBuf, devBuf)) {
+      fRec.count += 1;
+      if (fRec.count >= 5) fRec.lockUntil = Date.now() + 15 * 60 * 1000;
+      devFailMap.set(ip, fRec);
+      logEvent('DEV_AUTH_FAIL', `Rejected ${url} from ${ip}`);
+      return origSendJson(401, { ok: false, error: 'Unauthorized Developer PIN.' });
+    }
+    devFailMap.delete(ip);
+    if (req.method === 'GET' && url === '/api/dev/payouts') {
+      const list = Array.from(orders.values()).map((o) => {
+        const po = server._sgPayouts.get(o.id) || { status: 'PENDING', utr: '', paidAt: null };
+        return {
+          orderId: o.id,
+          seller: o.seller,
+          sellerPayoutInr: o.settlement ? o.settlement.sellerPayoutInr : 0,
+          orderStatus: o.status,
+          payoutStatus: po.status,
+          utr: po.utr,
+          paidAt: po.paidAt
+        };
+      });
+      return origSendJson(200, { ok: true, payouts: list });
+    }
+    if (req.method === 'POST' && url === '/api/dev/payouts/mark') {
+      const body = await readBody(req);
+      const oid = String(body.orderId || '').trim();
+      const utr = String(body.utr || '').replace(/[<>]/g, '').trim().slice(0, 40);
+      if (!oid || !orders.has(oid)) return origSendJson(404, { ok: false, error: 'Order not found.' });
+      const rec = { status: 'PAID_OUT', utr: utr || 'MANUAL', paidAt: new Date().toISOString() };
+      server._sgPayouts.set(oid, rec);
+      logEvent('PAYOUT_PAID', `Seller payout marked PAID_OUT (${rec.utr})`, oid);
+      return origSendJson(200, { ok: true, orderId: oid, payout: rec });
     }
   }
 

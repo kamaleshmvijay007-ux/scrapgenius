@@ -291,6 +291,19 @@ select.dev-input {
   scrollbar-width: thin;
   -webkit-overflow-scrolling: touch;
 }
+@media (min-width: 721px) {
+  .dev-tabs {
+    flex-wrap: wrap;
+    justify-content: center;
+    overflow-x: visible;
+    gap: 6px;
+    padding: 10px 14px;
+  }
+  .dev-tab {
+    padding: 7px 11px;
+    font-size: 0.78rem;
+  }
+}
 @media (max-width: 640px) {
   .dev-topbar {
     padding: 8px 10px;

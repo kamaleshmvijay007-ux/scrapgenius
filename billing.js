@@ -148,10 +148,29 @@ window.SG_BILLING = (function () {
     return Boolean(window.SG_GATE && window.SG_GATE.canUseUserAdvanced('Auction Bidding', 1).allowed);
   }
 
-  // Developer Payment Integration Hook (plug Razorpay Order + Server Webhook here in Backend Step 4!)
-  async function startRealCheckout(_planId, _cycle, _pricing) {
-    // Intentionally returns null in static GitHub Pages mode so UI stays honest in Demo Billing Mode.
-    return null;
+  // Developer Payment Integration Hook (switches live automatically when Render RAZORPAY_KEY_SECRET is set!)
+  async function startRealCheckout(planId, cycle, pricing) {
+    const base = (window.SG_API && window.SG_API.BASE_URL) ? window.SG_API.BASE_URL : 'https://scrapgenius-backend.onrender.com';
+    try {
+      const hRes = await fetch(`${base}/health`);
+      const h = await hRes.json();
+      if (!hRes.ok || h.paymentMode !== 'live-razorpay') return null;
+      const res = await fetch(`${base}/api/orders/create`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: `ScrapGenius Plan: ${planId} (${cycle})`,
+          buyer: 'subscriber',
+          seller: 'scrapgenius_official',
+          itemPriceInr: Math.max(150, Number((pricing && pricing.finalInr) || 199)),
+          idempotencyKey: `PLAN-${planId}-${cycle}-${Date.now().toString(36)}`
+        })
+      });
+      const data = await res.json();
+      return (res.ok && data.ok) ? { mode: 'server-order-ready', order: data.order } : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   function activateDemoPlan(planId, cycle = 'monthly', discountPct = 0, isTrial = false) {

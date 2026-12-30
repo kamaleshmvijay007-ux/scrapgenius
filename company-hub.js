@@ -533,11 +533,43 @@ window.SG_COMPANY = (function () {
           <button id="sgAboutClose" type="button" style="border:1px solid #CBD5E1;background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;font-weight:800">✕</button>
         </div>
         <div id="sgAboutModalBody">${renderCompanySectionsHtml(getData(), { prefix: 'sgm' })}</div>
+        <div style="margin-top:14px;padding:12px;border-radius:14px;background:#FEF2F2;border:1px solid #FCA5A5">
+          <strong style="font-size:.84rem;color:#991B1B;display:block;margin-bottom:4px">🗑️ Privacy &amp; DPDP Act 2023 — Delete My Data</strong>
+          <p style="margin:0 0 8px;font-size:.74rem;color:#7F1D1D">Clear your account profile, saved progress, and local device data anytime.</p>
+          <button id="sgDpdpDeleteBtn" type="button" style="border:none;background:#DC2626;color:#fff;border-radius:10px;padding:7px 12px;font-size:.76rem;font-weight:800;cursor:pointer">Delete My Account &amp; Data</button>
+          <div id="sgDpdpDeleteMsg" style="font-size:.74rem;color:#991B1B;margin-top:6px;font-weight:700"></div>
+        </div>
       </div>
     `;
     document.body.appendChild(wrap);
     wrap.querySelector('#sgAboutClose').addEventListener('click', () => wrap.remove());
     wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.remove(); });
+    wrap.querySelector('#sgDpdpDeleteBtn')?.addEventListener('click', async () => {
+      const typed = prompt('Type DELETE to permanently remove your local account & request server deletion:');
+      if (typed !== 'DELETE') return;
+      const msg = wrap.querySelector('#sgDpdpDeleteMsg');
+      let email = '';
+      try { email = JSON.parse(localStorage.getItem('scrapgenius_auth_v1') || '{}').currentEmail || ''; } catch (_) {}
+      try {
+        const res = await fetch(`${apiBase()}/api/account/delete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirm: 'DELETE', email })
+        });
+        const data = await res.json().catch(() => ({}));
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && (k.startsWith('scrapgenius_') || k.startsWith('sg_'))) keys.push(k);
+        }
+        keys.forEach((k) => localStorage.removeItem(k));
+        msg.style.color = '#065F46';
+        msg.textContent = `✅ Account & device data deleted (${data.requestId || 'LOCAL'}). Reloading...`;
+        setTimeout(() => window.location.reload(), 1100);
+      } catch (_) {
+        msg.textContent = '⚠️ Server unreachable — please retry when online.';
+      }
+    });
     wireCompanyEvents(wrap.querySelector('#sgAboutModalBody'), 'sgm');
     const live = await pullFromServer();
     const body = wrap.querySelector('#sgAboutModalBody');
