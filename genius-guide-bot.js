@@ -180,7 +180,7 @@
             <button id="sgBotSend" type="button" style="padding:9px 12px;border-radius:10px;border:none;background:#1B6B4A;color:#fff;font-weight:700;cursor:pointer">Send</button>
           </div>
         </div>
-        <div id="sgBotGuidePane" hidden style="padding:12px;overflow:auto;display:flex;flex-direction:column;gap:8px">
+        <div id="sgBotGuidePane" style="padding:12px;overflow:auto;display:none;flex-direction:column;gap:8px;flex:1">
           ${(GUIDE[lang] || GUIDE.tanglish).map((g) => `
             <div style="padding:10px 12px;border-radius:12px;background:#F4F7F4;border:1px solid #D1E2D8">
               <strong style="font-size:0.9rem;color:#1B4D36">${g.icon} ${esc(g.title)}</strong>
@@ -198,14 +198,16 @@
     const tabGuide = document.getElementById('sgTabGuide');
     const showTab = (t) => {
       const isChat = t === 'chat';
-      chatPane.hidden = !isChat;
-      guidePane.hidden = isChat;
+      chatPane.style.display = isChat ? 'flex' : 'none';
+      guidePane.style.display = isChat ? 'none' : 'flex';
       tabChat.style.color = isChat ? '#1B6B4A' : '#475569';
+      tabChat.style.borderBottom = isChat ? '2px solid #1B6B4A' : '2px solid transparent';
       tabGuide.style.color = isChat ? '#475569' : '#1B6B4A';
+      tabGuide.style.borderBottom = isChat ? '2px solid transparent' : '2px solid #1B6B4A';
     };
     tabChat.addEventListener('click', () => showTab('chat'));
     tabGuide.addEventListener('click', () => showTab('guide'));
-    if (startTab === 'guide') showTab('guide');
+    showTab(startTab === 'guide' ? 'guide' : 'chat');
 
     document.getElementById('sgBotClose').addEventListener('click', () => wrap.remove());
     wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.remove(); });
