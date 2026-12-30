@@ -336,7 +336,8 @@
           <strong style="font-size:1.05rem;color:#1B6B4A">🎁 Eco Support &amp; Donation Pledge</strong>
           <button id="sgDonClose" type="button" style="border:1px solid #CBD5E1;background:#fff;border-radius:8px;padding:3px 9px;cursor:pointer">✕</button>
         </div>
-        <p style="margin:0 0 10px;font-size:0.76rem;color:#475569;line-height:1.35">Every pledge is reviewed &amp; verified by ScrapGenius before going live on the Impact Wall. <strong>No random UPI IDs allowed.</strong></p>
+        <p style="margin:0 0 6px;font-size:0.76rem;color:#475569;line-height:1.35">Every pledge is reviewed &amp; verified by ScrapGenius before going live on the Impact Wall. <strong>No random UPI IDs allowed.</strong></p>
+        ${(window.SG_COMPANY && window.SG_COMPANY.getPaymentWarningHtml) ? window.SG_COMPANY.getPaymentWarningHtml(undefined, { compact: true }) : ''}
         <select id="sgDonCat" style="width:100%;padding:9px 11px;border-radius:10px;border:1px solid #CBD5E1;margin-bottom:8px;background:#fff;font-size:0.86rem">
           ${enabledCats.map((c) => `<option value="${c.id}" ${c.id === startCat ? 'selected' : ''}>${c.icon} ${c.label}</option>`).join('')}
         </select>
@@ -350,6 +351,7 @@
         <textarea id="sgDonNote" rows="2" maxlength="180" placeholder="Short note (no links)..." style="width:100%;box-sizing:border-box;padding:8px 11px;border-radius:10px;border:1px solid #CBD5E1;margin-bottom:8px;font-size:0.82rem"></textarea>
         <button id="sgDonSubmit" type="button" style="width:100%;padding:10px;border-radius:12px;border:none;background:#1B6B4A;color:#fff;font-weight:700;font-size:0.88rem;cursor:pointer">Submit Safe Pledge</button>
         <div id="sgDonMsg" style="font-size:0.78rem;margin-top:8px;font-weight:600"></div>
+        <button id="sgDonReceiptBtn" type="button" hidden style="margin-top:8px;width:100%;padding:8px;border-radius:10px;border:1px solid #1B6B4A;background:#ECFDF5;color:#065F46;font-weight:800;font-size:0.8rem;cursor:pointer">🧾 Download Official Receipt (PNG)</button>
       </div>
     `;
     document.body.appendChild(wrap);
@@ -370,11 +372,13 @@
     document.getElementById('sgDonClose')?.addEventListener('click', () => wrap.remove());
     wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.remove(); });
     document.getElementById('sgDonSubmit')?.addEventListener('click', () => {
+      const amtVal = document.getElementById('sgDonAmount').value;
+      const cityVal = document.getElementById('sgDonCity').value;
       const r = submitPledge({
         category: catEl.value,
-        amount: document.getElementById('sgDonAmount').value,
+        amount: amtVal,
         donorName: document.getElementById('sgDonName').value,
-        city: document.getElementById('sgDonCity').value,
+        city: cityVal,
         note: document.getElementById('sgDonNote').value
       });
       const msg = document.getElementById('sgDonMsg');
@@ -382,6 +386,17 @@
       msg.style.color = '#059669';
       msg.textContent = `✅ Pledge ${r.pledge.id} submitted! Status: PENDING verification.`;
       document.getElementById('sgDonSubmit').disabled = true;
+      const rBtn = document.getElementById('sgDonReceiptBtn');
+      if (rBtn && window.SG_COMPANY && window.SG_COMPANY.downloadReceiptPng) {
+        rBtn.hidden = false;
+        rBtn.onclick = () => window.SG_COMPANY.downloadReceiptPng({
+          id: r.pledge.id,
+          kind: 'DONATION_PLEDGE',
+          title: `Eco Pledge: ${catEl.value.toUpperCase()}`,
+          amount: catEl.value === 'cash' ? `₹${amtVal}` : `${amtVal} units`,
+          city: cityVal || 'India'
+        });
+      }
     });
   }
 

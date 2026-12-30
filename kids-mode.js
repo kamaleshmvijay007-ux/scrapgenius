@@ -681,8 +681,12 @@ window.SG_KIDS = (function () {
         <button id="sgkParentSaveTimer" class="sgk-btn sm" type="button">💾 Save & Reset Today Timer</button>
         <button id="sgkParentRenewBtn" class="sgk-btn yellow sm" type="button">💳 Unlock / Renew (₹${cfg.planAmountInr})</button>
       </div>
-      <p style="font-size:.72rem;color:#64748b;margin:0 0 12px">
-        <strong>Zero-PII Promise:</strong> No GPS, no child selfie uploads, no public chat, no strangers, no ads. Stickers & School Project Certificate stay accessible even after trial ends. OS-level phone lock requires Android Family Link.
+      <div style="background:#ECFDF5;border:1px solid #86EFAC;border-radius:10px;padding:6px 10px;font-size:.71rem;font-weight:800;color:#065F46;text-align:center;margin-bottom:8px">
+        🛡️ Zero Ads • Zero External Links • Zero Child Purchases
+      </div>
+      ${(window.SG_COMPANY && window.SG_COMPANY.getPaymentWarningHtml) ? window.SG_COMPANY.getPaymentWarningHtml(prof.lang || 'tanglish', { compact: true }) : ''}
+      <p style="font-size:.72rem;color:#64748b;margin:0 0 10px">
+        <strong>Zero-PII Promise:</strong> No GPS, no child selfie uploads, no public chat, no strangers, no ads. Stickers &amp; School Project Certificate stay accessible even after trial ends. Parents can pause or stop renewal anytime by exiting or emailing official support. OS-level phone lock requires Android Family Link.
       </p>
       <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap">
         <button id="sgkExitToMain" class="sgk-btn red sm" type="button">🚪 Exit to Eco Maker (13+)</button>
@@ -715,18 +719,37 @@ window.SG_KIDS = (function () {
   async function startParentCheckout() {
     const cfg = getConfig();
     const fid = getFamilyId();
+    const prof = getProfile() || {};
     const m = openModal(`
       <h3 style="margin:0 0 6px">💳 ${esc(cfg.planLabel)}</h3>
-      <p style="font-size:.86rem;color:#334155">Amount set by Developer: <strong>₹${cfg.planAmountInr} / ${cycleText(cfg.billingCycle)}</strong></p>
+      <p style="font-size:.86rem;color:#334155;margin:0 0 6px">Amount set by Developer: <strong>₹${cfg.planAmountInr} / ${cycleText(cfg.billingCycle)}</strong></p>
+      ${(window.SG_COMPANY && window.SG_COMPANY.getPaymentWarningHtml) ? window.SG_COMPANY.getPaymentWarningHtml(prof.lang || 'tanglish', { compact: true }) : ''}
+      <label style="display:block;font-size:.75rem;color:#334155;margin-top:8px">Optional Parent Receipt Email (NOT stored in Kid profile)
+        <input id="sgkParentReceiptEmail" class="sgk-input" type="email" maxlength="80" placeholder="parent@example.com (optional)" style="margin:4px 0 6px" />
+      </label>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:.74rem;color:#1E293B;background:#FFFBEB;border:1px solid #FCD34D;border-radius:10px;padding:8px;margin-bottom:8px">
+        <input id="sgkParentPayConsent" type="checkbox" style="margin-top:2px" />
+        <span>I am the parent/guardian. I confirm I am paying <strong>ONLY through the official ScrapGenius checkout</strong> (not via any third party, agent, or personal UPI).</span>
+      </label>
       <div id="sgkPayMsg" style="font-size:.8rem;color:#065f46;margin:10px 0">Contacting secure server...</div>
       <div style="display:flex;gap:8px;margin-top:12px">
         <button id="sgkPayCancel" class="sgk-btn gray" type="button">Cancel</button>
-        <button id="sgkPayConfirm" class="sgk-btn" type="button" hidden>✅ Complete Family Pass</button>
+        <button id="sgkPayConfirm" class="sgk-btn" type="button" hidden disabled>✅ Complete Family Pass</button>
       </div>
     `);
     m.querySelector('#sgkPayCancel').addEventListener('click', closeModal);
     const msgEl = m.querySelector('#sgkPayMsg');
     const goBtn = m.querySelector('#sgkPayConfirm');
+    const consentChk = m.querySelector('#sgkParentPayConsent');
+    const emailInp = m.querySelector('#sgkParentReceiptEmail');
+    if (consentChk && goBtn) {
+      consentChk.addEventListener('change', () => {
+        goBtn.disabled = !consentChk.checked;
+        if (consentChk.checked && emailInp && emailInp.value.trim()) {
+          try { localStorage.setItem('sg_parent_receipt_email_v1', emailInp.value.trim().slice(0, 80)); } catch (_) {}
+        }
+      });
+    }
     try {
       const res = await fetch(`${apiBase()}/api/kids/plan/order`, {
         method: 'POST',

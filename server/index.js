@@ -56,8 +56,10 @@ const hydrationState = {
   configEvents: null,
   configKids: null,
   configPriceHub: null,
+  configCompany: null,
   kidsFamilies: new Map(),
-  pledges: new Map()
+  pledges: new Map(),
+  partnerApps: new Map()
 };
 
 // In-memory store (synced to Supabase REST tables when SUPABASE_URL & SUPABASE_ANON_KEY are configured)
@@ -1330,6 +1332,415 @@ const server = http.createServer(async (req, res) => {
     return res.end(audioBuf);
   }
 
+  // ---- v119: Company Hub, Donor Trust, Official-Only Payment Warning, Partners & 24/7 Trust AI ----
+  if (!server._sgCompanyState) {
+    server._sgCompanyState = {
+      profile: {
+        appName: 'ScrapGenius',
+        companyName: 'ScrapGenius Eco Innovation',
+        tagline: 'Turn Waste into Wealth & Real Green Impact',
+        story: 'ScrapGenius empowers families, students, makers, and communities to upcycle waste, verify street clean-ups, grow real-world trees, and trade safely with Escrow protection.',
+        mission: 'Build a cleaner, zero-waste, scam-free eco economy for every home and school.',
+        legalEntity: '',
+        cinOrReg: '',
+        gstOrPan: '',
+        ngo80g: '',
+        address: 'Tamil Nadu, India',
+        supportEmail: '',
+        supportPhone: '',
+        businessHours: 'Mon–Sat, 9:30 AM – 6:30 PM IST',
+        officialDomain: 'https://kamaleshmvijay007-ux.github.io/scrapgenius/',
+        officialPaymentChannel: 'Official ScrapGenius In-App Razorpay Checkout',
+        grievanceOfficer: '',
+        grievanceEmail: '',
+        grievanceSla: '48–72 hours',
+        refundPolicy: 'Escrow marketplace orders are protected for 48 hours after delivery confirmation. Digital passes can be paused/cancelled anytime from account settings.',
+        introVideoEmbed: '',
+        updatedAt: new Date().toISOString()
+      },
+      socials: [
+        { id: 'instagram', label: 'Instagram', icon: '📸', url: '', active: false },
+        { id: 'youtube', label: 'YouTube', icon: '▶️', url: '', active: false },
+        { id: 'x', label: 'X (Twitter)', icon: '𝕏', url: '', active: false },
+        { id: 'facebook', label: 'Facebook', icon: '📘', url: '', active: false },
+        { id: 'linkedin', label: 'LinkedIn', icon: '💼', url: '', active: false },
+        { id: 'whatsapp', label: 'WhatsApp Channel', icon: '💬', url: '', active: false }
+      ],
+      partners: [
+        {
+          id: 'pt-community-schools',
+          name: 'Tamil Nadu Eco Schools Network',
+          icon: '🏫',
+          category: 'School',
+          city: 'Chennai',
+          contribution: 'Weekend clean-up drives & student recycling education',
+          website: '',
+          verified: true,
+          active: true
+        }
+      ],
+      proofs: [
+        {
+          id: 'prf-seed-1',
+          title: 'Initial Verified Seed Distribution',
+          city: 'Chennai',
+          category: 'seeds',
+          qty: 45,
+          date: '2026-12-20',
+          summary: 'Verified native seed packs handed over to local green volunteers.',
+          photoUrl: '',
+          active: true
+        }
+      ],
+      paymentWarning: {
+        tanglish: 'Official ScrapGenius in-app checkout vazhiyaa mattum dhaan pay / donate pannanum. Personal UPI, WhatsApp/Telegram DM, third-party agents, or external links-ku endha kaasu-m anuppaadheenga. Veliyil yaarukkum panam anuppinaa adharkku company endha vithathilum poruppu illa.',
+        tamil: 'அதிகாரப்பூர்வ ScrapGenius செயலிக்குள் உள்ள checkout வழியாக மட்டுமே பணம் / நன்கொடை செலுத்தவும். தனிநபர் UPI, WhatsApp/Telegram DM, முகவர்கள் அல்லது வெளிப்புற இணைப்புகளுக்குப் பணம் அனுப்ப வேண்டாம். வெளியே யாருக்கும் பணம் அனுப்பினால் அதற்கு நிறுவனம் எந்த விதத்திலும் பொறுப்பாகாது.',
+        english: 'Pay or donate ONLY through the official ScrapGenius in-app checkout. Never send money to personal UPI numbers, WhatsApp/Telegram DMs, agents, or external links. The company is NOT responsible for any loss, dispute, or refund for payments sent outside official channels.'
+      },
+      scamAlert: { enabled: false, message: '' },
+      updatedAt: new Date().toISOString()
+    };
+    if (hydrationState.configCompany && typeof hydrationState.configCompany === 'object') {
+      const cc = hydrationState.configCompany;
+      if (cc.profile) server._sgCompanyState.profile = { ...server._sgCompanyState.profile, ...cc.profile };
+      if (Array.isArray(cc.socials)) server._sgCompanyState.socials = cc.socials;
+      if (Array.isArray(cc.partners)) server._sgCompanyState.partners = cc.partners;
+      if (Array.isArray(cc.proofs)) server._sgCompanyState.proofs = cc.proofs;
+      if (cc.paymentWarning) server._sgCompanyState.paymentWarning = { ...server._sgCompanyState.paymentWarning, ...cc.paymentWarning };
+      if (cc.scamAlert) server._sgCompanyState.scamAlert = { ...server._sgCompanyState.scamAlert, ...cc.scamAlert };
+      if (cc.updatedAt) server._sgCompanyState.updatedAt = cc.updatedAt;
+    }
+  }
+  if (!server._sgPartnerApps) {
+    server._sgPartnerApps = new Map();
+    hydrationState.partnerApps.forEach((v, k) => server._sgPartnerApps.set(k, v));
+  }
+  const companyState = server._sgCompanyState;
+  const partnerApps = server._sgPartnerApps;
+
+  const cleanStr = (s, max = 180) => String(s ?? '').replace(/[<>]/g, '').trim().slice(0, max);
+  const cleanHttpsUrl = (u) => {
+    const raw = String(u || '').trim();
+    if (!raw) return '';
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol !== 'https:') return '';
+      if (/(bit\.ly|tinyurl\.|t\.me|wa\.me|shorturl)/i.test(parsed.hostname)) return '';
+      return parsed.toString().slice(0, 300);
+    } catch (_) {
+      return '';
+    }
+  };
+  const cleanYtEmbed = (u) => {
+    const safe = cleanHttpsUrl(u);
+    if (!safe) return '';
+    try {
+      const p = new URL(safe);
+      if ((p.hostname === 'www.youtube-nocookie.com' || p.hostname === 'www.youtube.com') && p.pathname.startsWith('/embed/')) {
+        return safe;
+      }
+      return '';
+    } catch (_) { return ''; }
+  };
+
+  const buildTrustAiReport = () => {
+    const findings = [];
+    let score = 100;
+    const add = (severity, area, message, fix) => {
+      findings.push({ severity, area, message, fix, ts: new Date().toISOString() });
+      score -= severity === 'CRITICAL' ? 20 : severity === 'HIGH' ? 12 : severity === 'MEDIUM' ? 6 : 0;
+    };
+
+    const p = companyState.profile || {};
+    const w = companyState.paymentWarning || {};
+    if (!w.english || !w.tanglish || !w.tamil) {
+      add('CRITICAL', 'PAYMENT_WARNING', 'One or more languages missing Official-Only Payment Warning text.', 'Fill Tanglish, Tamil & English warnings in About & Trust.');
+    }
+    if (!p.supportEmail) add('MEDIUM', 'COMPANY_INFO', 'Official Support Email is blank.', 'Add verified company support email in About & Trust.');
+    if (!p.grievanceOfficer || !p.grievanceEmail) add('MEDIUM', 'COMPLIANCE', 'Grievance Officer name/email not configured (India IT Rules best practice).', 'Add Grievance Officer & Email in About & Trust.');
+    const cashOn = Boolean(server._sgEventsState && server._sgEventsState.donationConfig && server._sgEventsState.donationConfig.cashEnabled);
+    if (cashOn && (!p.legalEntity || !p.supportEmail || !p.grievanceEmail)) {
+      add('CRITICAL', 'DONOR_COMPLIANCE', 'Cash Donation Fund is ON while legal entity / support / grievance details are missing.', 'Complete legal & grievance details or pause Cash Fund.');
+    }
+    for (const s of (companyState.socials || [])) {
+      if (s.active && (!s.url || !cleanHttpsUrl(s.url))) {
+        add('HIGH', 'SOCIAL_URL', `Active social link "${s.label}" has missing or invalid non-HTTPS URL.`, 'Fix URL or turn toggle OFF.');
+      }
+    }
+    for (const pt of (companyState.partners || [])) {
+      if (pt.active && pt.website && !cleanHttpsUrl(pt.website)) {
+        add('HIGH', 'PARTNER_URL', `Partner "${pt.name}" website failed HTTPS allowlist check.`, 'Use valid https:// domain.');
+      }
+    }
+    if (p.introVideoEmbed && !cleanYtEmbed(p.introVideoEmbed)) {
+      add('HIGH', 'VIDEO_EMBED', 'Intro video URL is not an allowed youtube-nocookie/youtube /embed/ URL.', 'Clear or fix embed URL.');
+    }
+    const pendingApps = Array.from(partnerApps.values()).filter((a) => a.status === 'PENDING');
+    if (pendingApps.length) {
+      add('INFO', 'PARTNERS_QUEUE', `${pendingApps.length} partner application(s) waiting for Developer review.`, 'Review in About & Trust tab.');
+    }
+    const pendingPledges = server._sgPledges ? Array.from(server._sgPledges.values()).filter((x) => x.status === 'PENDING') : [];
+    if (pendingPledges.length) {
+      add('INFO', 'DONOR_QUEUE', `${pendingPledges.length} donor pledge(s) waiting for verification.`, 'Verify in Events tab.');
+    }
+    const scamBlocks = auditLogs.filter((l) => /BLOCK|TAMPER|RATE_LIMIT|HIJACK/i.test(l.type)).length;
+    if (scamBlocks > 0) {
+      add('INFO', 'SECURITY_SHIELD', `Server shield blocked ${scamBlocks} suspicious/tamper/rate-limit events.`, 'No action needed — shield active.');
+    }
+    if (companyState.scamAlert && companyState.scamAlert.enabled) {
+      add('INFO', 'SCAM_ALERT', 'Active Live Scam Alert Banner is broadcasting across all pages.', 'Disable once resolved.');
+    }
+    score = Math.max(0, Math.min(100, score));
+    return {
+      ok: true,
+      trustScore: score,
+      status: score >= 85 ? 'HEALTHY' : score >= 65 ? 'ATTENTION' : 'ACTION_REQUIRED',
+      metrics: {
+        ordersCount: orders.size,
+        verifiedPledges: server._sgPledges ? Array.from(server._sgPledges.values()).filter((x) => x.status === 'VERIFIED').length : 0,
+        pendingPledges: pendingPledges.length,
+        activeSocials: (companyState.socials || []).filter((x) => x.active && x.url).length,
+        activePartners: (companyState.partners || []).filter((x) => x.active).length,
+        pendingPartnerApps: pendingApps.length,
+        kidsFamilies: server._sgKidsState ? server._sgKidsState.families.size : 0,
+        blockedThreats: scamBlocks,
+        cashFundEnabled: cashOn,
+        dbMode: SUPABASE_ENABLED ? 'supabase' : 'memory',
+        paymentMode: RAZORPAY_SECRET ? 'live-razorpay' : 'sandbox'
+      },
+      findings,
+      pendingPartnerApps: pendingApps.slice(0, 50),
+      checkedAt: new Date().toISOString()
+    };
+  };
+
+  // Public read: Company, Social, Partners, Payment Warning & Transparency counts
+  if (req.method === 'GET' && url === '/api/config/company') {
+    const blockedCount = auditLogs.filter((l) => /BLOCK|TAMPER|RATE_LIMIT|HIJACK/i.test(l.type)).length;
+    const evVerified = (server._sgEventsState && server._sgEventsState.verifiedTotals) || { seeds: 0, nursery: 0, pet_care: 0, cash: 0 };
+    return origSendJson(200, {
+      ok: true,
+      company: {
+        profile: companyState.profile,
+        socials: (companyState.socials || []).filter((s) => s.active && cleanHttpsUrl(s.url)),
+        partners: (companyState.partners || []).filter((pt) => pt.active),
+        proofs: (companyState.proofs || []).filter((pf) => pf.active),
+        paymentWarning: companyState.paymentWarning,
+        scamAlert: companyState.scamAlert,
+        transparency: {
+          verifiedSeeds: Number(evVerified.seeds || 0),
+          verifiedNursery: Number(evVerified.nursery || 0),
+          verifiedPetCare: Number(evVerified.pet_care || 0),
+          verifiedCash: Number(evVerified.cash || 0),
+          activePartners: (companyState.partners || []).filter((pt) => pt.active).length,
+          scamsBlocked: blockedCount,
+          grievanceSla: companyState.profile.grievanceSla || '48–72 hours'
+        },
+        updatedAt: companyState.updatedAt
+      }
+    });
+  }
+
+  // Public read: Verify official Order ID or Pledge ID (ZERO PII returned!)
+  if (req.method === 'GET' && url === '/api/trust/verify') {
+    const qUrl = new URL(req.url || '/api/trust/verify', 'http://localhost');
+    const id = String(qUrl.searchParams.get('id') || '').trim().toUpperCase().slice(0, 64);
+    if (!id || id.length < 4) return origSendJson(400, { ok: false, verified: false, error: 'Valid Order or Pledge ID required.' });
+    const ord = orders.get(id);
+    if (ord) {
+      return origSendJson(200, {
+        ok: true,
+        verified: true,
+        kind: 'MARKETPLACE_ORDER',
+        id: ord.id,
+        status: ord.status || 'ESCROW_HOLD',
+        createdAt: ord.createdAt || null,
+        officialChannel: companyState.profile.officialPaymentChannel
+      });
+    }
+    const plg = server._sgPledges ? server._sgPledges.get(id) : null;
+    if (plg) {
+      return origSendJson(200, {
+        ok: true,
+        verified: true,
+        kind: 'DONATION_PLEDGE',
+        id: plg.id,
+        category: plg.category,
+        amount: plg.amount,
+        city: plg.city,
+        status: plg.status,
+        createdAt: plg.createdAt || null,
+        officialChannel: companyState.profile.officialPaymentChannel
+      });
+    }
+    return origSendJson(404, {
+      ok: true,
+      verified: false,
+      id,
+      message: 'ID not found in official ScrapGenius records. Do NOT trust unverified screenshots or third-party payment claims.'
+    });
+  }
+
+  // Public submit: Partner / Sponsor onboarding request (queued as PENDING — never auto-published!)
+  if (req.method === 'POST' && url === '/api/partners/apply') {
+    const body = await readBody(req);
+    const rawCheck = String(body.name || '') + ' ' + String(body.message || '') + ' ' + String(body.city || '') + ' ' + String(body.email || '');
+    if (/(<\s*script|javascript:|onerror\s*=|onload\s*=|<\s*iframe|bit\.ly|tinyurl\.|t\.me|wa\.me|send to my upi|dm me)/i.test(rawCheck)) {
+      logEvent('PARTNER_BLOCK', `Blocked suspicious partner application from ${ip}`);
+      return origSendJson(400, { ok: false, error: 'Unsafe text or shortened links blocked.' });
+    }
+    const orgName = cleanStr(body.name, 80);
+    const city = cleanStr(body.city, 40);
+    const category = cleanStr(body.category || 'NGO', 30);
+    const message = cleanStr(body.message, 240);
+    const contactEmail = cleanStr(body.email, 80);
+    const websiteRaw = String(body.website || '').trim();
+    const website = websiteRaw ? cleanHttpsUrl(websiteRaw) : '';
+    if (!orgName || orgName.length < 2) return origSendJson(400, { ok: false, error: 'Organization name required.' });
+    if (websiteRaw && !website) {
+      return origSendJson(400, { ok: false, error: 'Website must be a valid https:// URL.' });
+    }
+    const id = 'PTA-' + Date.now().toString(36).toUpperCase().slice(-5) + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+    const app = { id, name: orgName, category, city: city || 'India', email: contactEmail, website, message, status: 'PENDING', createdAt: new Date().toISOString() };
+    partnerApps.set(id, app);
+    sbInsert('sg_posts', { id, kind: 'partner_app', data: app });
+    logEvent('PARTNER_APPLY', `New partner application: ${orgName} (${category}, ${app.city})`, id);
+    return origSendJson(201, { ok: true, id, status: 'PENDING' });
+  }
+
+  // Developer PIN-protected routes: /api/dev/company, /api/dev/trust/report, /api/dev/partners/review
+  if (url === '/api/dev/company' || url === '/api/dev/trust/report' || url === '/api/dev/partners/review') {
+    const fRec = devFailMap.get(ip) || { count: 0, lockUntil: 0 };
+    if (fRec.lockUntil && Date.now() < fRec.lockUntil) {
+      return origSendJson(429, { ok: false, error: 'Too many failed PIN attempts. Try again in 15 minutes.' });
+    }
+    const pin = String(req.headers['x-dev-pin'] || '');
+    const pinBuf = Buffer.from(pin);
+    const devBuf = Buffer.from(String(DEV_PIN));
+    const okPin = pinBuf.length === devBuf.length && crypto.timingSafeEqual(pinBuf, devBuf);
+    if (!okPin) {
+      fRec.count += 1;
+      if (fRec.count >= 5) fRec.lockUntil = Date.now() + 15 * 60 * 1000;
+      devFailMap.set(ip, fRec);
+      logEvent('DEV_AUTH_FAIL', `Rejected ${url} from ${ip}`);
+      return origSendJson(401, { ok: false, error: 'Unauthorized Developer PIN.' });
+    }
+    devFailMap.delete(ip);
+
+    if (req.method === 'GET' && url === '/api/dev/trust/report') {
+      return origSendJson(200, buildTrustAiReport());
+    }
+
+    if (req.method === 'POST' && url === '/api/dev/company') {
+      const body = await readBody(req);
+      if (body.profile && typeof body.profile === 'object') {
+        const p = body.profile;
+        companyState.profile = {
+          appName: cleanStr(p.appName || 'ScrapGenius', 40),
+          companyName: cleanStr(p.companyName || 'ScrapGenius Eco Innovation', 80),
+          tagline: cleanStr(p.tagline, 120),
+          story: cleanStr(p.story, 500),
+          mission: cleanStr(p.mission, 240),
+          legalEntity: cleanStr(p.legalEntity, 100),
+          cinOrReg: cleanStr(p.cinOrReg, 60),
+          gstOrPan: cleanStr(p.gstOrPan, 60),
+          ngo80g: cleanStr(p.ngo80g, 60),
+          address: cleanStr(p.address, 180),
+          supportEmail: cleanStr(p.supportEmail, 80),
+          supportPhone: cleanStr(p.supportPhone, 24),
+          businessHours: cleanStr(p.businessHours, 80),
+          officialDomain: cleanHttpsUrl(p.officialDomain) || companyState.profile.officialDomain,
+          officialPaymentChannel: cleanStr(p.officialPaymentChannel || 'Official ScrapGenius In-App Razorpay Checkout', 100),
+          grievanceOfficer: cleanStr(p.grievanceOfficer, 80),
+          grievanceEmail: cleanStr(p.grievanceEmail, 80),
+          grievanceSla: cleanStr(p.grievanceSla || '48–72 hours', 40),
+          refundPolicy: cleanStr(p.refundPolicy, 400),
+          introVideoEmbed: cleanYtEmbed(p.introVideoEmbed),
+          updatedAt: new Date().toISOString()
+        };
+      }
+      if (Array.isArray(body.socials)) {
+        companyState.socials = body.socials.slice(0, 12).map((s, i) => ({
+          id: cleanStr(s.id || ('soc-' + i), 32),
+          label: cleanStr(s.label || 'Social', 40),
+          icon: cleanStr(s.icon || '🔗', 8),
+          url: cleanHttpsUrl(s.url),
+          active: Boolean(s.active && cleanHttpsUrl(s.url))
+        }));
+      }
+      if (Array.isArray(body.partners)) {
+        companyState.partners = body.partners.slice(0, 30).map((pt, i) => ({
+          id: cleanStr(pt.id || ('pt-' + Date.now().toString(36) + '-' + i), 40),
+          name: cleanStr(pt.name, 80),
+          icon: cleanStr(pt.icon || '🤝', 8),
+          category: cleanStr(pt.category || 'Partner', 30),
+          city: cleanStr(pt.city || 'India', 40),
+          contribution: cleanStr(pt.contribution, 180),
+          website: cleanHttpsUrl(pt.website),
+          verified: pt.verified !== false,
+          active: pt.active !== false
+        })).filter((pt) => pt.name);
+      }
+      if (Array.isArray(body.proofs)) {
+        companyState.proofs = body.proofs.slice(0, 40).map((pf, i) => ({
+          id: cleanStr(pf.id || ('prf-' + Date.now().toString(36) + '-' + i), 40),
+          title: cleanStr(pf.title, 90),
+          city: cleanStr(pf.city || 'India', 40),
+          category: cleanStr(pf.category || 'seeds', 24),
+          qty: Math.max(0, Math.min(1000000, Number(pf.qty || 0))),
+          date: cleanStr(pf.date, 20),
+          summary: cleanStr(pf.summary, 220),
+          photoUrl: cleanHttpsUrl(pf.photoUrl),
+          active: pf.active !== false
+        })).filter((pf) => pf.title);
+      }
+      if (body.paymentWarning && typeof body.paymentWarning === 'object') {
+        const w = body.paymentWarning;
+        companyState.paymentWarning = {
+          tanglish: cleanStr(w.tanglish || companyState.paymentWarning.tanglish, 500),
+          tamil: cleanStr(w.tamil || companyState.paymentWarning.tamil, 500),
+          english: cleanStr(w.english || companyState.paymentWarning.english, 500)
+        };
+      }
+      if (body.scamAlert && typeof body.scamAlert === 'object') {
+        companyState.scamAlert = {
+          enabled: Boolean(body.scamAlert.enabled),
+          message: cleanStr(body.scamAlert.message, 220)
+        };
+      }
+      companyState.updatedAt = new Date().toISOString();
+      sbInsert('sg_posts', { id: 'cfg-company-' + Date.now().toString(36) + '-' + crypto.randomBytes(2).toString('hex').toUpperCase(), kind: 'config_company', data: companyState });
+      logEvent('COMPANY_UPDATED', `Updated About & Trust config (${companyState.socials.filter((x) => x.active).length} socials, ${companyState.partners.filter((x) => x.active).length} partners)`);
+      return origSendJson(200, { ok: true, company: companyState, report: buildTrustAiReport() });
+    }
+
+    if (req.method === 'POST' && url === '/api/dev/partners/review') {
+      const body = await readBody(req);
+      const id = String(body.id || '').trim();
+      const action = body.action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+      const app = partnerApps.get(id);
+      if (!app) return origSendJson(404, { ok: false, error: 'Application not found.' });
+      app.status = action;
+      app.reviewedAt = new Date().toISOString();
+      if (action === 'APPROVED') {
+        companyState.partners.unshift({
+          id: 'pt-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
+          name: app.name,
+          icon: '🤝',
+          category: app.category || 'Partner',
+          city: app.city || 'India',
+          contribution: app.message || 'Verified ScrapGenius eco partner',
+          website: cleanHttpsUrl(app.website),
+          verified: true,
+          active: true
+        });
+        sbInsert('sg_posts', { id: 'cfg-company-' + Date.now().toString(36) + '-' + crypto.randomBytes(2).toString('hex').toUpperCase(), kind: 'config_company', data: companyState });
+      }
+      logEvent('PARTNER_' + action, `${app.name} marked ${action}`, id);
+      return origSendJson(200, { ok: true, application: app, partnersCount: companyState.partners.length });
+    }
+  }
+
   return origSendJson(404, { ok: false, error: 'Not found' });
 });
 
@@ -1379,6 +1790,22 @@ async function hydrateFromSupabase() {
       } else if (k === 'config_price_hub') {
         hydrationState.configPriceHub = r.data;
         if (server._sgPriceHub) Object.assign(server._sgPriceHub, r.data);
+      } else if (k === 'config_company') {
+        hydrationState.configCompany = r.data;
+        if (server._sgCompanyState) {
+          if (r.data.profile) server._sgCompanyState.profile = { ...server._sgCompanyState.profile, ...r.data.profile };
+          if (Array.isArray(r.data.socials)) server._sgCompanyState.socials = r.data.socials;
+          if (Array.isArray(r.data.partners)) server._sgCompanyState.partners = r.data.partners;
+          if (Array.isArray(r.data.proofs)) server._sgCompanyState.proofs = r.data.proofs;
+          if (r.data.paymentWarning) server._sgCompanyState.paymentWarning = { ...server._sgCompanyState.paymentWarning, ...r.data.paymentWarning };
+          if (r.data.scamAlert) server._sgCompanyState.scamAlert = { ...server._sgCompanyState.scamAlert, ...r.data.scamAlert };
+        }
+      } else if (k === 'partner_app') {
+        const aid = r.data.id || r.id;
+        if (aid) {
+          hydrationState.partnerApps.set(aid, r.data);
+          if (server._sgPartnerApps && !server._sgPartnerApps.has(aid)) server._sgPartnerApps.set(aid, r.data);
+        }
       } else if (k === 'kids_family' && r.data.familyId) {
         hydrationState.kidsFamilies.set(r.data.familyId, r.data);
         if (server._sgKidsState && !server._sgKidsState.families.has(r.data.familyId)) {
