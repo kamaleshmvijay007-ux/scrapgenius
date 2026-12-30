@@ -549,7 +549,8 @@
           <div style="font-size:0.72rem;color:#64748B;margin:3px 0 7px">🗓️ ${esc(c.time ? c.time.replace('T', ' ') : 'TBD')} • ✅ Going: ${c.going || 1}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button data-crsvp="${esc(c.id)}" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid #0F766E;background:#ECFDF5;color:#065F46;font-size:0.74rem;font-weight:700;cursor:pointer">✅ Going</button>
-            <a href="https://meet.jit.si/ScrapGenius-${encodeURIComponent(c.room)}" target="_blank" rel="noopener noreferrer" style="padding:5px 12px;border-radius:8px;background:#128C7E;color:#fff;font-size:0.74rem;font-weight:700;text-decoration:none">🎥 Join Call Room</a>
+            <a href="https://meet.google.com/new" target="_blank" rel="noopener noreferrer" style="padding:5px 12px;border-radius:8px;background:#128C7E;color:#fff;font-size:0.74rem;font-weight:700;text-decoration:none">🎥 Google Meet</a>
+            <a href="https://meet.jit.si/ScrapGenius-${encodeURIComponent(c.room)}" target="_blank" rel="noopener noreferrer" style="padding:5px 10px;border-radius:8px;border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-size:0.72rem;font-weight:600;text-decoration:none">Jitsi Backup</a>
           </div>
         </div>
       `).join('') : '<div style="font-size:0.78rem;color:#64748B;text-align:center;padding:10px">No calls scheduled yet.</div>';
