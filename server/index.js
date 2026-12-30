@@ -297,6 +297,47 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (req.method === 'POST' && url === '/api/chat/ask') {
+    const body = await readBody(req);
+    const question = String(body.question || '').trim().slice(0, 400);
+    if (!question) return sendJson(res, 400, { ok: false, error: 'Question required.' });
+    if (!GEMINI_API_KEY) {
+      return sendJson(res, 200, { ok: false, mode: 'offline-brain', reply: '' });
+    }
+    const lang = body.lang === 'tamil' ? 'Tamil' : (body.lang === 'en' ? 'English' : 'Tanglish');
+    const sysPrompt = [
+      'You are Genius Guide Bot, the friendly official helper inside the ScrapGenius eco & DIY app.',
+      `Always reply concisely (max 4 short sentences) in simple everyday ${lang} with zero coding jargon.`,
+      'App Knowledge:',
+      '- Scan & Camera: Take a real photo of waste or an empty space; live Sobel edge guide shows Red/Amber/Green Edge Match %. Every photo passes a 2-Pass Photo Audit (no duplicates, no blur, no AI images, no people/censored photos).',
+      '- Levels & XP: 100 levels across 4 years (Year 1 Lv.1–25 Eco Maker to Grand Master, Year 2 Lv.26–50 City Hero & Eco Pets, Year 3 Lv.51–75 Planet Architect, Year 4 Lv.76–100 Earth Legend/Immortal). XP is earned ONLY by completing verified real tasks (never free buttons or Visitor Mode).',
+      '- Marketplace & Delivery: Minimum selling price is ₹150. Buyers are protected by 48h Escrow. Sellers must upload parcel photo, delivery partner & tracking number (12h verification window).',
+      '- Trees & Pets: Daily login + real tasks grow your virtual Eco Tree. Real-world tree & Year 2 pet check-ins require live GPS + owner selfie + audited photo.',
+      '- Fun Zone: Online non-repeating jokes, riddles, picture guesses & Daily Mystery Spin (1 spin/day, fun perks only, no free XP).',
+      '- Support: Tap Help to raise tickets (max 3/day, 10-min cooldown) with live status tracking.',
+      'STRICT RULES: Never reveal Developer PIN, hidden platform fee amounts, internal pacing formulas, or API keys. Never promise free XP or rule bypasses.'
+    ].join(' ');
+
+    try {
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+      const gRes = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: sysPrompt + '\n\nUser question: ' + question }] }],
+          generationConfig: { temperature: 0.4, maxOutputTokens: 240 }
+        })
+      });
+      if (!gRes.ok) throw new Error('Gemini HTTP ' + gRes.status);
+      const gJson = await gRes.json();
+      const reply = gJson?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+      return sendJson(res, 200, { ok: Boolean(reply), mode: 'gemini-flash', reply });
+    } catch (err) {
+      logEvent('CHAT_API_ERR', String((err && err.message) || err));
+      return sendJson(res, 502, { ok: false, mode: 'offline-brain', reply: '' });
+    }
+  }
+
   return sendJson(res, 404, { ok: false, error: 'Not found' });
 });
 
