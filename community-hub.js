@@ -207,14 +207,19 @@
               </div>
               <div id="sgGrpMembersList" style="font-size:0.66rem;color:#115E59;margin-top:4px"></div>
             </div>
+            <!-- Pinned Rules Banner -->
+            <div style="background:#FFF8C5;color:#78350F;padding:5px 12px;font-size:0.66rem;border-bottom:1px solid rgba(217,119,6,0.2);font-weight:600">
+              📌 Rules: 1 Task/Day to chat • No links/spam • 3 Reports = Auto-Hide
+            </div>
             <!-- WhatsApp Wallpaper Messages Area -->
             <div id="sgGrpChatMsgs" style="display:flex;flex-direction:column;gap:8px;min-height:190px;max-height:260px;overflow-y:auto;padding:12px 10px;background:#ECE5DD"></div>
             <!-- WhatsApp-style Bottom Composer -->
-            <div style="display:flex;gap:6px;align-items:center;padding:8px 10px;background:#F0F2F5">
-              <label for="sgGrpPhotoInput" title="Share Photo" style="width:36px;height:36px;border-radius:999px;background:#fff;border:1px solid #CBD5E1;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:0.95rem;flex-shrink:0">📷</label>
+            <div style="display:flex;gap:5px;align-items:center;padding:8px 10px;background:#F0F2F5">
+              <label for="sgGrpPhotoInput" title="Share Photo" style="width:34px;height:34px;border-radius:999px;background:#fff;border:1px solid #CBD5E1;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:0.9rem;flex-shrink:0">📷</label>
               <input id="sgGrpPhotoInput" type="file" accept="image/*" style="display:none" />
-              <input id="sgGrpChatInput" type="text" placeholder="Message (safe • no links)..." style="flex:1;padding:9px 14px;border-radius:999px;border:none;background:#fff;font-size:0.84rem;outline:none;box-shadow:0 1px 2px rgba(0,0,0,0.08)" />
-              <button id="sgGrpChatSend" type="button" aria-label="Send" style="width:38px;height:38px;border-radius:999px;border:none;background:#128C7E;color:#fff;font-weight:700;font-size:0.95rem;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center">➤</button>
+              <button id="sgGrpJokeBtn" type="button" title="Drop a Fun Joke" style="width:34px;height:34px;border-radius:999px;background:#FFFBEB;border:1px solid #FCD34D;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:0.9rem;flex-shrink:0">🤣</button>
+              <input id="sgGrpChatInput" type="text" placeholder="Message (safe • no links)..." style="flex:1;padding:9px 12px;border-radius:999px;border:none;background:#fff;font-size:0.84rem;outline:none;box-shadow:0 1px 2px rgba(0,0,0,0.08)" />
+              <button id="sgGrpChatSend" type="button" aria-label="Send" style="width:36px;height:36px;border-radius:999px;border:none;background:#128C7E;color:#fff;font-weight:700;font-size:0.95rem;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center">➤</button>
             </div>
             <div id="sgGrpChatErr" style="font-size:0.72rem;color:#DC2626;padding:0 12px 6px;background:#F0F2F5"></div>
           </div>
@@ -362,37 +367,80 @@
     };
 
     let activeGrpId = null;
+    const addSystemMsg = (grpId, text) => {
+      if (!grpId) return;
+      const all = loadJson('sg_grp_msgs_' + grpId, []);
+      all.push({ id: 'SYS-' + Date.now().toString(36), system: true, text, ts: new Date().toISOString() });
+      saveJson('sg_grp_msgs_' + grpId, all.slice(-60));
+    };
+
     const renderChatMsgs = () => {
       const box = document.getElementById('sgGrpChatMsgs');
       if (!box || !activeGrpId) return;
       const msgs = loadJson('sg_grp_msgs_' + activeGrpId, []).filter((m) => !m.hidden);
       box.innerHTML = msgs.length ? msgs.map((m) => {
+        if (m.system) {
+          return `<div style="align-self:center;background:#E2F0EB;color:#075E54;padding:4px 10px;border-radius:999px;font-size:0.68rem;font-weight:600;text-align:center">${esc(m.text)}</div>`;
+        }
         const isMe = m.author === 'Eco Hero' || m.author === 'You (Leader)';
         const tLabel = m.ts ? new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+        const reacts = m.reacts || {};
         return `
-        <div style="align-self:${isMe ? 'flex-end' : 'flex-start'};max-width:82%;padding:7px 10px 6px;border-radius:${isMe ? '12px 2px 12px 12px' : '2px 12px 12px 12px'};background:${isMe ? '#DCF8C6' : '#FFFFFF'};box-shadow:0 1px 2px rgba(0,0,0,0.12);font-size:0.82rem;color:#111827">
+        <div style="align-self:${isMe ? 'flex-end' : 'flex-start'};max-width:84%;padding:7px 10px 6px;border-radius:${isMe ? '12px 2px 12px 12px' : '2px 12px 12px 12px'};background:${isMe ? '#DCF8C6' : '#FFFFFF'};box-shadow:0 1px 2px rgba(0,0,0,0.12);font-size:0.82rem;color:#111827">
           ${!isMe ? `<div style="font-size:0.68rem;font-weight:700;color:#075E54;margin-bottom:2px">${esc(m.author)}</div>` : ''}
           <div>${esc(m.text || '')}</div>
           ${m.img ? `<img src="${m.img}" alt="Shared eco photo" style="display:block;max-width:100%;max-height:170px;border-radius:8px;margin-top:5px" />` : ''}
-          <div style="margin-top:3px;display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:0.64rem;color:#667781">
-            <span>${esc(tLabel)}${isMe ? ' ✓✓' : ''}</span>
-            <button data-mrep="${esc(m.id)}" type="button" style="border:none;background:transparent;color:#DC2626;font-size:0.64rem;cursor:pointer;padding:0">🚩</button>
+          <div style="margin-top:4px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+            <div style="display:flex;gap:4px">
+              ${['👍', '♻️', '🤣'].map((em) => `<button data-react="${esc(m.id)}|${em}" type="button" style="border:1px solid rgba(0,0,0,0.08);background:rgba(255,255,255,0.7);border-radius:999px;padding:1px 5px;font-size:0.65rem;cursor:pointer">${em}${reacts[em] ? ' ' + reacts[em] : ''}</button>`).join('')}
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:0.63rem;color:#667781">
+              <span>${esc(tLabel)}${isMe ? ' ✓✓' : ''}</span>
+              ${isMe ? `<button data-mdel="${esc(m.id)}" type="button" style="border:none;background:transparent;color:#64748B;font-size:0.64rem;cursor:pointer;padding:0">🗑️</button>` : ''}
+              <button data-mrep="${esc(m.id)}" type="button" style="border:none;background:transparent;color:#DC2626;font-size:0.64rem;cursor:pointer;padding:0">🚩</button>
+            </div>
           </div>
         </div>
       `;
-      }).join('') : '<div style="align-self:center;background:rgba(255,255,255,0.85);padding:5px 12px;border-radius:999px;font-size:0.74rem;color:#475569">No messages yet — say hi safely!</div>';
+      }).join('') : '<div style="align-self:center;background:rgba(255,255,255,0.85);padding:5px 12px;border-radius:999px;font-size:0.74rem;color:#475569">No messages yet — say hi or drop a joke 🤣!</div>';
+      box.querySelectorAll('button[data-react]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const [id, em] = b.getAttribute('data-react').split('|');
+          const all = loadJson('sg_grp_msgs_' + activeGrpId, []);
+          const hit = all.find((x) => x.id === id);
+          if (hit) {
+            hit.reacts = hit.reacts || {};
+            hit.reacts[em] = (hit.reacts[em] || 0) + 1;
+            saveJson('sg_grp_msgs_' + activeGrpId, all);
+            renderChatMsgs();
+          }
+        });
+      });
+      box.querySelectorAll('button[data-mdel]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const all = loadJson('sg_grp_msgs_' + activeGrpId, []).filter((x) => x.id !== b.getAttribute('data-mdel'));
+          saveJson('sg_grp_msgs_' + activeGrpId, all);
+          renderChatMsgs();
+        });
+      });
       box.querySelectorAll('button[data-mrep]').forEach((b) => {
         b.addEventListener('click', () => {
           const all = loadJson('sg_grp_msgs_' + activeGrpId, []);
           const hit = all.find((x) => x.id === b.getAttribute('data-mrep'));
           if (hit) {
             hit.reports = (hit.reports || 0) + 1;
-            if (hit.reports >= AUTO_HIDE_REPORTS) hit.hidden = true;
+            if (hit.reports >= AUTO_HIDE_REPORTS) {
+              hit.hidden = true;
+              all.push({ id: 'SYS-' + Date.now().toString(36), system: true, text: '🛡️ Message auto-hidden after 3 reports', ts: new Date().toISOString() });
+            } else {
+              all.push({ id: 'SYS-' + Date.now().toString(36), system: true, text: `🚩 Message reported (${hit.reports}/${AUTO_HIDE_REPORTS})`, ts: new Date().toISOString() });
+            }
             saveJson('sg_grp_msgs_' + activeGrpId, all);
             renderChatMsgs();
           }
         });
       });
+      box.scrollTop = box.scrollHeight;
     };
 
     const getMemberState = (grpId) => loadJson('sg_grp_members_' + grpId, { active: ['You (Leader)'], left: [] });
@@ -406,11 +454,11 @@
       const pct = Math.min(100, Math.round(((grp.progress || 0) / Math.max(1, grp.goal || 50)) * 100));
       document.getElementById('sgGrpMembersStat').textContent = `🟢 Active: ${mem.active.length} • 🚪 Left: ${mem.left.length}`;
       const jb = document.getElementById('sgGrpJoinLeave');
-      jb.textContent = isIn ? 'Leave Group' : 'Join Group';
-      jb.style.background = isIn ? '#DC2626' : '#1B6B4A';
+      jb.textContent = isIn ? 'Leave' : 'Join';
+      jb.style.background = isIn ? 'rgba(220,38,38,0.85)' : '#10B981';
       document.getElementById('sgGrpTaskLabel').textContent = `${grp.progress || 0}/${grp.goal || 50} (${pct}%)`;
       document.getElementById('sgGrpTaskBar').style.width = `${pct}%`;
-      document.getElementById('sgGrpMembersList').innerHTML = `<strong>Members:</strong> ${mem.active.map((n) => esc(n)).join(', ') || 'None'}${mem.left.length ? ` <span style="color:#94A3B8">• Left: ${mem.left.map((n) => esc(n)).join(', ')}</span>` : ''}`;
+      document.getElementById('sgGrpMembersList').innerHTML = `<strong>Members:</strong> ${mem.active.map((n) => esc(n)).join(', ') || 'None'}${mem.left.length ? ` <span style="color:#64748B">• Left: ${mem.left.map((n) => esc(n)).join(', ')}</span>` : ''}`;
     };
 
     const openGroupChat = (grpId) => {
@@ -432,12 +480,33 @@
       if (idx >= 0) {
         mem.active.splice(idx, 1);
         if (!mem.left.includes(me)) mem.left.push(me);
+        addSystemMsg(activeGrpId, '🚪 You left the group');
       } else {
         mem.active.push(me);
         mem.left = mem.left.filter((x) => x !== me);
+        addSystemMsg(activeGrpId, '🟢 You joined the group');
       }
       saveJson('sg_grp_members_' + activeGrpId, mem);
       renderGroupMeta();
+      renderChatMsgs();
+    });
+
+    document.getElementById('sgGrpJokeBtn').addEventListener('click', async () => {
+      if (!activeGrpId) return;
+      const err = document.getElementById('sgGrpChatErr');
+      if (!checkDailyTaskGate()) { err.textContent = '🔒 Complete 1 task today to drop jokes.'; return; }
+      err.textContent = '';
+      let text = '🤣 Why did the plastic bottle go to school? To become a bright planter!';
+      try {
+        if (window.SG_FUN_ONLINE && typeof window.SG_FUN_ONLINE.fetchFreshJoke === 'function') {
+          const j = await window.SG_FUN_ONLINE.fetchFreshJoke();
+          if (j && j.setup && j.punchline) text = `🤣 ${j.setup} — ${j.punchline}`;
+        }
+      } catch (_) {}
+      const all = loadJson('sg_grp_msgs_' + activeGrpId, []);
+      all.push({ id: 'J-' + Date.now().toString(36), author: 'Eco Hero', text, reacts: {}, reports: 0, hidden: false, ts: new Date().toISOString() });
+      saveJson('sg_grp_msgs_' + activeGrpId, all.slice(-60));
+      renderChatMsgs();
     });
 
     document.getElementById('sgGrpPhotoInput').addEventListener('change', (e) => {
