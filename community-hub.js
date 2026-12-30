@@ -251,6 +251,7 @@
                 <strong style="display:block;font-size:0.84rem;color:#075E54;margin-bottom:6px">📞 Plan Group Conference Call (Free)</strong>
                 <input id="sgCallTopic" type="text" placeholder="Topic (e.g. Sunday Clean-Up Plan)" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid #CBD5E1;margin-bottom:6px;font-size:0.82rem" />
                 <input id="sgCallTime" type="datetime-local" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid #CBD5E1;margin-bottom:6px;font-size:0.8rem" />
+                <input id="sgCallMeetLink" type="url" placeholder="Google Meet link (https://meet.google.com/...)" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid #CBD5E1;margin-bottom:6px;font-size:0.78rem" />
                 <button id="sgCallAddBtn" type="button" style="width:100%;padding:8px;border-radius:8px;border:none;background:#128C7E;color:#fff;font-weight:700;font-size:0.8rem;cursor:pointer">📅 Schedule Call</button>
               </div>
               <div id="sgCallListBox" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -544,22 +545,46 @@
       const box = document.getElementById('sgCallListBox');
       if (!box || !activeGrpId) return;
       const items = loadJson('sg_grp_calls_' + activeGrpId, []);
-      box.innerHTML = items.length ? items.map((c) => `
+      box.innerHTML = items.length ? items.map((c) => {
+        const safeMeet = (c.meetLink && /^https:\/\/meet\.google\.com\//i.test(c.meetLink))
+          ? c.meetLink
+          : 'https://meet.google.com/new';
+        return `
         <div style="background:#fff;border:1px solid #CBD5E1;border-radius:10px;padding:10px">
           <div style="font-size:0.84rem;font-weight:700;color:#0F172A">📞 ${esc(c.topic)}</div>
-          <div style="font-size:0.72rem;color:#64748B;margin:3px 0 7px">🗓️ ${esc(c.time ? c.time.replace('T', ' ') : 'TBD')} • ✅ Going: ${c.going || 1}</div>
+          <div style="font-size:0.72rem;color:#64748B;margin:3px 0 7px">🗓️ ${esc(c.time ? c.time.replace('T', ' ') : 'TBD')} • ✅ Going: ${c.going || 1}${c.meetLink ? ' • 🔗 Link Ready' : ''}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button data-crsvp="${esc(c.id)}" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid #0F766E;background:#ECFDF5;color:#065F46;font-size:0.74rem;font-weight:700;cursor:pointer">✅ Going</button>
-            <a href="https://meet.google.com/new" target="_blank" rel="noopener noreferrer" style="padding:5px 12px;border-radius:8px;background:#128C7E;color:#fff;font-size:0.74rem;font-weight:700;text-decoration:none">🎥 Google Meet</a>
-            <a href="https://meet.jit.si/ScrapGenius-${encodeURIComponent(c.room)}" target="_blank" rel="noopener noreferrer" style="padding:5px 10px;border-radius:8px;border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-size:0.72rem;font-weight:600;text-decoration:none">Jitsi Backup</a>
+            <a href="${esc(safeMeet)}" target="_blank" rel="noopener noreferrer" style="padding:5px 12px;border-radius:8px;background:#128C7E;color:#fff;font-size:0.74rem;font-weight:700;text-decoration:none">🎥 ${c.meetLink ? 'Join Google Meet' : 'Google Meet'}</a>
+            <button data-cedit="${esc(c.id)}" type="button" style="padding:5px 9px;border-radius:8px;border:1px solid #CBD5E1;background:#F8FAFC;color:#334155;font-size:0.72rem;font-weight:600;cursor:pointer">✏️ Edit Link</button>
           </div>
         </div>
-      `).join('') : '<div style="font-size:0.78rem;color:#64748B;text-align:center;padding:10px">No calls scheduled yet.</div>';
+      `;
+      }).join('') : '<div style="font-size:0.78rem;color:#64748B;text-align:center;padding:10px">No calls scheduled yet.</div>';
       box.querySelectorAll('button[data-crsvp]').forEach((b) => {
         b.addEventListener('click', () => {
           const all = loadJson('sg_grp_calls_' + activeGrpId, []);
           const hit = all.find((x) => x.id === b.getAttribute('data-crsvp'));
           if (hit) { hit.going = (hit.going || 1) + 1; saveJson('sg_grp_calls_' + activeGrpId, all); renderGroupCalls(); }
+        });
+      });
+      box.querySelectorAll('button[data-cedit]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const all = loadJson('sg_grp_calls_' + activeGrpId, []);
+          const hit = all.find((x) => x.id === b.getAttribute('data-cedit'));
+          if (!hit) return;
+          const next = prompt('Paste Google Meet link (https://meet.google.com/...):', hit.meetLink || '');
+          if (next === null) return;
+          const trimmed = next.trim();
+          if (trimmed && !/^https:\/\/meet\.google\.com\//i.test(trimmed)) {
+            alert('Only https://meet.google.com/... links are allowed.');
+            return;
+          }
+          hit.meetLink = trimmed;
+          saveJson('sg_grp_calls_' + activeGrpId, all);
+          addSystemMsg(activeGrpId, `🔗 Meeting link updated for: ${hit.topic}`);
+          renderGroupCalls();
+          renderChatMsgs();
         });
       });
     };
@@ -584,11 +609,14 @@
       const topic = String(document.getElementById('sgCallTopic').value || '').trim();
       if (!topic) return;
       const time = document.getElementById('sgCallTime').value || '';
+      const rawLink = String((document.getElementById('sgCallMeetLink')?.value) || '').trim();
+      const meetLink = /^https:\/\/meet\.google\.com\//i.test(rawLink) ? rawLink : '';
       const all = loadJson('sg_grp_calls_' + activeGrpId, []);
-      all.unshift({ id: 'C-' + Date.now().toString(36), topic: topic.slice(0, 60), time, room: activeGrpId + '-' + Date.now().toString(36).slice(-4), going: 1 });
+      all.unshift({ id: 'C-' + Date.now().toString(36), topic: topic.slice(0, 60), time, meetLink, room: activeGrpId + '-' + Date.now().toString(36).slice(-4), going: 1 });
       saveJson('sg_grp_calls_' + activeGrpId, all.slice(0, 20));
-      addSystemMsg(activeGrpId, `📞 Call Planned: ${topic.slice(0, 40)}`);
+      addSystemMsg(activeGrpId, `📞 Call Planned: ${topic.slice(0, 40)}${meetLink ? ' (Meet link attached)' : ''}`);
       document.getElementById('sgCallTopic').value = '';
+      if (document.getElementById('sgCallMeetLink')) document.getElementById('sgCallMeetLink').value = '';
       renderGroupCalls();
       renderChatMsgs();
     });
