@@ -216,6 +216,7 @@
   }
 
   function grantXp(amount, skillKey, anchorEl, challengeType) {
+    if (AU && !AU.isLoggedIn()) return null;
     let finalAmount = amount;
     if (window.SG_MONITOR) {
       if (AU && AU.isLoggedIn()) {

@@ -63,11 +63,11 @@
     st.id = 'sgRecyclerStyles';
     st.textContent = `
       #sgRecyclerFab {
-        position: fixed; right: 14px; bottom: 76px; z-index: 900;
-        padding: 9px 13px; border-radius: 999px;
+        position: fixed; right: 10px; bottom: 72px; z-index: 40;
+        padding: 7px 11px; border-radius: 999px;
         background: #1B6B4A; color: #FFFFFF; border: 2px solid #FFFDF8;
-        font-size: 0.78rem; font-weight: 700; cursor: pointer;
-        box-shadow: 0 6px 18px rgba(27, 107, 74, 0.35);
+        font-size: 0.72rem; font-weight: 700; cursor: pointer;
+        box-shadow: 0 4px 12px rgba(27, 107, 74, 0.3);
       }
       #sgRecyclerBackdrop {
         position: fixed; inset: 0; z-index: 9997;

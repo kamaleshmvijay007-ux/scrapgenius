@@ -169,7 +169,7 @@
     btn.id = 'sgSupportFab';
     btn.type = 'button';
     btn.textContent = '💬 Help';
-    btn.style.cssText = 'position:fixed;left:14px;bottom:76px;z-index:900;padding:9px 13px;border-radius:999px;background:#0F172A;color:#fff;border:2px solid #FFFDF8;font-size:0.78rem;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(15,23,42,0.3);';
+    btn.style.cssText = 'position:fixed;left:10px;bottom:72px;z-index:40;padding:7px 11px;border-radius:999px;background:#0F172A;color:#fff;border:2px solid #FFFDF8;font-size:0.72rem;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(15,23,42,0.28);';
     btn.addEventListener('click', openUserModal);
     document.body.appendChild(btn);
   }

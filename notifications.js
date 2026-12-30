@@ -129,7 +129,7 @@
     btn.id = 'sgNotifyBtn';
     btn.type = 'button';
     btn.setAttribute('aria-label', 'Notifications');
-    btn.style.cssText = 'position:fixed;right:14px;top:14px;z-index:920;width:40px;height:40px;border-radius:999px;background:#FFFDF8;color:#1B6B4A;border:1px solid rgba(27,107,74,0.25);font-size:1.05rem;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.14);display:flex;align-items:center;justify-content:center;';
+    btn.style.cssText = 'position:fixed;right:12px;top:12px;z-index:45;width:36px;height:36px;border-radius:999px;background:#FFFDF8;color:#1B6B4A;border:1px solid rgba(27,107,74,0.25);font-size:0.95rem;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.14);display:flex;align-items:center;justify-content:center;';
     btn.innerHTML = `🔔<span id="sgNotifyBadge" hidden style="position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#EF4444;color:#fff;font-size:0.65rem;font-weight:800;display:flex;align-items:center;justify-content:center;">0</span>`;
     btn.addEventListener('click', openDrawer);
     document.body.appendChild(btn);
