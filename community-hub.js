@@ -934,6 +934,10 @@
     reportPost,
     voteHelpful,
     getRareEarthRank,
+    haversineKm,
+    checkDailyTaskGate,
+    markDailyTaskDone,
+    getCommunityStatus,
     mountCommunityHub,
     openCommunityTab,
     closeCommunityTab
