@@ -112,13 +112,13 @@
   }
 
   function mountCommunityHub() {
-    const host = document.querySelector('#view-live .social-layout') || document.getElementById('view-live') || document.querySelector('#panel-social');
+    const host = document.querySelector('main') || document.getElementById('view-live') || document.body;
     if (!host || document.getElementById('sgCommunityHub')) return;
 
     const teams = loadJson(TEAMS_KEY, getDefaultTeams());
     const sec = document.createElement('section');
     sec.id = 'sgCommunityHub';
-    sec.style.cssText = 'margin-top:16px;padding:16px;border-radius:18px;background:#FFFDF8;border:1px solid rgba(27,107,74,0.22);color:#1F2421;box-sizing:border-box;width:100%;max-width:100%;';
+    sec.style.cssText = 'display:none;margin:12px auto 80px;padding:16px;border-radius:18px;background:#FFFDF8;border:1px solid rgba(27,107,74,0.22);color:#1F2421;box-sizing:border-box;width:100%;max-width:720px;';
     sec.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <strong style="font-size:1.02rem;color:#1B6B4A">🛡️ Community Leadership &amp; Teams Hub</strong>
@@ -230,6 +230,52 @@
     loadLeaderboard();
   }
 
+  function openCommunityTab() {
+    let sec = document.getElementById('sgCommunityHub');
+    if (!sec) {
+      mountCommunityHub();
+      sec = document.getElementById('sgCommunityHub');
+    }
+    if (!sec) return;
+    document.querySelectorAll('.nav-tab, .bnav-btn').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-community-tab') === '1');
+    });
+    sec.style.display = 'block';
+    sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function closeCommunityTab() {
+    const sec = document.getElementById('sgCommunityHub');
+    if (sec) sec.style.display = 'none';
+    document.querySelectorAll('[data-community-tab="1"]').forEach((b) => b.classList.remove('active'));
+  }
+
+  function injectNavTabs() {
+    const dNav = document.querySelector('.desktop-nav');
+    if (dNav && !dNav.querySelector('[data-community-tab="1"]')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'nav-tab';
+      btn.setAttribute('data-community-tab', '1');
+      btn.innerHTML = '<span aria-hidden="true">🛡️</span> <span>Community</span>';
+      btn.addEventListener('click', openCommunityTab);
+      dNav.appendChild(btn);
+    }
+    const bNav = document.querySelector('.bottom-nav');
+    if (bNav && !bNav.querySelector('[data-community-tab="1"]')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bnav-btn';
+      btn.setAttribute('data-community-tab', '1');
+      btn.innerHTML = '<span class="bnav-ico" aria-hidden="true">🛡️</span><span>Hub</span>';
+      btn.addEventListener('click', openCommunityTab);
+      bNav.appendChild(btn);
+    }
+    document.querySelectorAll('.nav-tab:not([data-community-tab]), .bnav-btn:not([data-community-tab])').forEach((b) => {
+      b.addEventListener('click', closeCommunityTab);
+    });
+  }
+
   window.SG_COMMUNITY = {
     MAX_POSTS_PER_DAY,
     AUTO_HIDE_REPORTS,
@@ -239,12 +285,14 @@
     reportPost,
     voteHelpful,
     getRareEarthRank,
-    mountCommunityHub
+    mountCommunityHub,
+    openCommunityTab,
+    closeCommunityTab
   };
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => setTimeout(mountCommunityHub, 500));
+    document.addEventListener('DOMContentLoaded', () => setTimeout(() => { mountCommunityHub(); injectNavTabs(); }, 450));
   } else {
-    setTimeout(mountCommunityHub, 500);
+    setTimeout(() => { mountCommunityHub(); injectNavTabs(); }, 450);
   }
 })();
