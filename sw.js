@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scrapgenius-v100';
+const CACHE_NAME = 'scrapgenius-v101';
 const ASSETS = [
   './',
   './welcome.html',
