@@ -185,32 +185,38 @@
             <div id="sgGrpMsg" style="font-size:0.74rem;color:#065F46;margin-top:5px"></div>
           </div>
           <div id="sgGrpList" style="display:flex;flex-direction:column;gap:8px"></div>
-          <div id="sgGrpChatBox" style="display:none;padding:12px;border-radius:14px;background:#F8FAFC;border:1px solid #CBD5E1">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px">
-              <strong id="sgGrpChatTitle" style="font-size:0.9rem;color:#0F172A">🏛️ Group Center</strong>
-              <button id="sgGrpChatClose" type="button" style="border:1px solid #CBD5E1;background:#fff;border-radius:6px;padding:2px 8px;font-size:0.74rem;cursor:pointer">✕</button>
-            </div>
-            <div id="sgGrpMetaBar" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 9px;border-radius:9px;background:#ECFDF5;font-size:0.74rem;color:#065F46;margin-bottom:8px">
-              <span id="sgGrpMembersStat">🟢 Active: 1 • 🚪 Left: 0</span>
-              <button id="sgGrpJoinLeave" type="button" style="padding:3px 9px;border-radius:6px;border:none;background:#1B6B4A;color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer">Leave</button>
-            </div>
-            <div style="margin-bottom:8px">
-              <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:#475569;margin-bottom:3px">
-                <span>Task Completion</span><span id="sgGrpTaskLabel">0/50</span>
+          <div id="sgGrpChatBox" style="display:none;border-radius:16px;overflow:hidden;border:1px solid #CBD5E1;box-shadow:0 8px 24px rgba(0,0,0,0.12);background:#ECE5DD">
+            <!-- WhatsApp-style Green Header -->
+            <div style="background:#075E54;color:#fff;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                <button id="sgGrpChatClose" type="button" style="border:none;background:transparent;color:#fff;font-size:1.1rem;cursor:pointer;padding:2px 4px">←</button>
+                <div style="min-width:0">
+                  <strong id="sgGrpChatTitle" style="display:block;font-size:0.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🏛️ Group Center</strong>
+                  <span id="sgGrpMembersStat" style="font-size:0.68rem;color:#D9FDD3">🟢 Active: 1 • 🚪 Left: 0</span>
+                </div>
               </div>
-              <div style="height:7px;border-radius:999px;background:#E2E8F0;overflow:hidden">
-                <div id="sgGrpTaskBar" style="height:100%;width:0%;background:#1B6B4A"></div>
-              </div>
+              <button id="sgGrpJoinLeave" type="button" style="flex-shrink:0;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.45);background:rgba(255,255,255,0.15);color:#fff;font-size:0.7rem;font-weight:700;cursor:pointer">Leave</button>
             </div>
-            <div id="sgGrpMembersList" style="font-size:0.72rem;color:#475569;margin-bottom:8px"></div>
-            <div id="sgGrpChatMsgs" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;margin-bottom:8px"></div>
-            <div style="display:flex;gap:6px;align-items:center">
-              <label for="sgGrpPhotoInput" title="Share Photo" style="padding:7px 9px;border-radius:8px;border:1px solid #CBD5E1;background:#fff;cursor:pointer;font-size:0.85rem">📷</label>
+            <!-- Compact Rules & Task Bar Strip -->
+            <div id="sgGrpMetaBar" style="background:#DCF8C6;padding:6px 12px;border-bottom:1px solid rgba(7,94,84,0.12)">
+              <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:#075E54;font-weight:700;margin-bottom:3px">
+                <span>🎯 Task Progress</span><span id="sgGrpTaskLabel">0/50</span>
+              </div>
+              <div style="height:5px;border-radius:999px;background:rgba(7,94,84,0.18);overflow:hidden">
+                <div id="sgGrpTaskBar" style="height:100%;width:0%;background:#128C7E"></div>
+              </div>
+              <div id="sgGrpMembersList" style="font-size:0.66rem;color:#115E59;margin-top:4px"></div>
+            </div>
+            <!-- WhatsApp Wallpaper Messages Area -->
+            <div id="sgGrpChatMsgs" style="display:flex;flex-direction:column;gap:8px;min-height:190px;max-height:260px;overflow-y:auto;padding:12px 10px;background:#ECE5DD"></div>
+            <!-- WhatsApp-style Bottom Composer -->
+            <div style="display:flex;gap:6px;align-items:center;padding:8px 10px;background:#F0F2F5">
+              <label for="sgGrpPhotoInput" title="Share Photo" style="width:36px;height:36px;border-radius:999px;background:#fff;border:1px solid #CBD5E1;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:0.95rem;flex-shrink:0">📷</label>
               <input id="sgGrpPhotoInput" type="file" accept="image/*" style="display:none" />
-              <input id="sgGrpChatInput" type="text" placeholder="Type a safe message (no links)..." style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid #CBD5E1;font-size:0.8rem" />
-              <button id="sgGrpChatSend" type="button" style="padding:7px 11px;border-radius:8px;border:none;background:#1B6B4A;color:#fff;font-weight:700;font-size:0.78rem;cursor:pointer">Send</button>
+              <input id="sgGrpChatInput" type="text" placeholder="Message (safe • no links)..." style="flex:1;padding:9px 14px;border-radius:999px;border:none;background:#fff;font-size:0.84rem;outline:none;box-shadow:0 1px 2px rgba(0,0,0,0.08)" />
+              <button id="sgGrpChatSend" type="button" aria-label="Send" style="width:38px;height:38px;border-radius:999px;border:none;background:#128C7E;color:#fff;font-weight:700;font-size:0.95rem;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center">➤</button>
             </div>
-            <div id="sgGrpChatErr" style="font-size:0.72rem;color:#DC2626;margin-top:4px"></div>
+            <div id="sgGrpChatErr" style="font-size:0.72rem;color:#DC2626;padding:0 12px 6px;background:#F0F2F5"></div>
           </div>
         </div>
 
@@ -360,15 +366,21 @@
       const box = document.getElementById('sgGrpChatMsgs');
       if (!box || !activeGrpId) return;
       const msgs = loadJson('sg_grp_msgs_' + activeGrpId, []).filter((m) => !m.hidden);
-      box.innerHTML = msgs.length ? msgs.map((m) => `
-        <div style="padding:7px 9px;border-radius:9px;background:#fff;border:1px solid #E2E8F0;font-size:0.78rem">
-          <strong>${esc(m.author)}:</strong> ${esc(m.text || '')}
-          ${m.img ? `<img src="${m.img}" alt="Shared eco photo" style="display:block;max-width:100%;max-height:160px;border-radius:8px;margin-top:5px" />` : ''}
-          <div style="margin-top:3px;display:flex;gap:6px">
-            <button data-mrep="${esc(m.id)}" type="button" style="border:none;background:transparent;color:#DC2626;font-size:0.68rem;cursor:pointer;padding:0">🚩 Report</button>
+      box.innerHTML = msgs.length ? msgs.map((m) => {
+        const isMe = m.author === 'Eco Hero' || m.author === 'You (Leader)';
+        const tLabel = m.ts ? new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+        return `
+        <div style="align-self:${isMe ? 'flex-end' : 'flex-start'};max-width:82%;padding:7px 10px 6px;border-radius:${isMe ? '12px 2px 12px 12px' : '2px 12px 12px 12px'};background:${isMe ? '#DCF8C6' : '#FFFFFF'};box-shadow:0 1px 2px rgba(0,0,0,0.12);font-size:0.82rem;color:#111827">
+          ${!isMe ? `<div style="font-size:0.68rem;font-weight:700;color:#075E54;margin-bottom:2px">${esc(m.author)}</div>` : ''}
+          <div>${esc(m.text || '')}</div>
+          ${m.img ? `<img src="${m.img}" alt="Shared eco photo" style="display:block;max-width:100%;max-height:170px;border-radius:8px;margin-top:5px" />` : ''}
+          <div style="margin-top:3px;display:flex;justify-content:flex-end;align-items:center;gap:8px;font-size:0.64rem;color:#667781">
+            <span>${esc(tLabel)}${isMe ? ' ✓✓' : ''}</span>
+            <button data-mrep="${esc(m.id)}" type="button" style="border:none;background:transparent;color:#DC2626;font-size:0.64rem;cursor:pointer;padding:0">🚩</button>
           </div>
         </div>
-      `).join('') : '<div style="font-size:0.75rem;color:#64748B">No messages yet — say hi or share a photo!</div>';
+      `;
+      }).join('') : '<div style="align-self:center;background:rgba(255,255,255,0.85);padding:5px 12px;border-radius:999px;font-size:0.74rem;color:#475569">No messages yet — say hi safely!</div>';
       box.querySelectorAll('button[data-mrep]').forEach((b) => {
         b.addEventListener('click', () => {
           const all = loadJson('sg_grp_msgs_' + activeGrpId, []);
