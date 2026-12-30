@@ -118,50 +118,55 @@
     const teams = loadJson(TEAMS_KEY, getDefaultTeams());
     const sec = document.createElement('section');
     sec.id = 'sgCommunityHub';
-    sec.style.cssText = 'display:none;margin:12px auto 80px;padding:16px;border-radius:18px;background:#FFFDF8;border:1px solid rgba(27,107,74,0.22);color:#1F2421;box-sizing:border-box;width:100%;max-width:720px;';
+    sec.style.cssText = 'display:none;margin:8px auto 96px;padding:16px;border-radius:18px;background:#FFFDF8;border:1px solid rgba(27,107,74,0.22);color:#1F2421;box-sizing:border-box;width:100%;max-width:720px;';
     sec.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-        <strong style="font-size:1.02rem;color:#1B6B4A">🛡️ Community Leadership &amp; Teams Hub</strong>
-        <span style="font-size:0.7rem;font-weight:700;padding:3px 8px;border-radius:999px;background:#ECFDF5;color:#065F46">Secured • No PII</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+        <strong style="font-size:1.05rem;color:#1B6B4A">🛡️ Eco Community Hub</strong>
+        <span style="font-size:0.7rem;font-weight:700;padding:3px 8px;border-radius:999px;background:#ECFDF5;color:#065F46">Safe &amp; Private</span>
       </div>
-      <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">
-        <button data-ch-tab="board" type="button" style="padding:6px 11px;border-radius:999px;border:none;background:#1B6B4A;color:#fff;font-size:0.76rem;font-weight:700;cursor:pointer">🏆 Leaderboard</button>
-        <button data-ch-tab="teams" type="button" style="padding:6px 11px;border-radius:999px;border:1px solid #C9D3CE;background:#fff;color:#334155;font-size:0.76rem;font-weight:700;cursor:pointer">👥 Group Teams</button>
-        <button data-ch-tab="share" type="button" style="padding:6px 11px;border-radius:999px;border:1px solid #C9D3CE;background:#fff;color:#334155;font-size:0.76rem;font-weight:700;cursor:pointer">💬 Share Experience</button>
+      <p style="margin:0 0 10px;font-size:0.78rem;color:#475569">Swipe left/right (← →) to switch: Top Heroes • Teams • Tips</p>
+      <div id="sgChTabsBar" style="display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;-webkit-overflow-scrolling:touch">
+        <button data-ch-tab="board" type="button" style="flex-shrink:0;padding:7px 12px;border-radius:999px;border:none;background:#1B6B4A;color:#fff;font-size:0.78rem;font-weight:700;cursor:pointer">🏆 Leaderboard</button>
+        <button data-ch-tab="teams" type="button" style="flex-shrink:0;padding:7px 12px;border-radius:999px;border:1px solid #C9D3CE;background:#fff;color:#334155;font-size:0.78rem;font-weight:700;cursor:pointer">👥 Group Teams</button>
+        <button data-ch-tab="share" type="button" style="flex-shrink:0;padding:7px 12px;border-radius:999px;border:1px solid #C9D3CE;background:#fff;color:#334155;font-size:0.78rem;font-weight:700;cursor:pointer">💬 Share Tips</button>
       </div>
 
-      <div id="sgChBoard" style="font-size:0.8rem;color:#334155">Loading verified cloud leaderboard…</div>
+      <div id="sgChSwipeArea" style="min-height:180px;touch-action:pan-y">
+        <div id="sgChBoard" style="font-size:0.82rem;color:#334155">Loading top eco heroes…</div>
 
-      <div id="sgChTeams" style="display:none;flex-direction:column;gap:8px">
-        ${teams.map((t) => {
-          const pct = Math.min(100, Math.round((t.progress / Math.max(1, t.goal)) * 100));
-          return `
-            <div style="padding:10px 12px;border-radius:12px;background:#F4F7F4;border:1px solid #D1E2D8">
-              <div style="display:flex;justify-content:space-between;font-size:0.84rem;font-weight:700;color:#1B4D36">
-                <span>👥 ${esc(t.name)}</span><span>${t.progress}/${t.goal}</span>
+        <div id="sgChTeams" style="display:none;flex-direction:column;gap:8px">
+          ${teams.map((t) => {
+            const pct = Math.min(100, Math.round((t.progress / Math.max(1, t.goal)) * 100));
+            return `
+              <div style="padding:11px 12px;border-radius:12px;background:#F4F7F4;border:1px solid #D1E2D8">
+                <div style="display:flex;justify-content:space-between;font-size:0.86rem;font-weight:700;color:#1B4D36">
+                  <span>👥 ${esc(t.name)}</span><span>${t.progress}/${t.goal}</span>
+                </div>
+                <div style="height:8px;border-radius:999px;background:#E2E8F0;overflow:hidden;margin:6px 0">
+                  <div style="height:100%;width:${pct}%;background:#1B6B4A"></div>
+                </div>
+                <div style="font-size:0.74rem;color:#475569">${pct}% done • ${esc(t.unit)}</div>
               </div>
-              <div style="height:8px;border-radius:999px;background:#E2E8F0;overflow:hidden;margin:6px 0">
-                <div style="height:100%;width:${pct}%;background:#1B6B4A"></div>
-              </div>
-              <div style="font-size:0.72rem;color:#475569">${pct}% complete • ${esc(t.unit)} (Photo Audit + GPS verified)</div>
-            </div>
-          `;
-        }).join('')}
-      </div>
+            `;
+          }).join('')}
+        </div>
 
-      <div id="sgChShare" style="display:none;flex-direction:column;gap:8px">
-        <div style="font-size:0.72rem;color:#475569">Safe rules: Max 3 posts/day • No external links • Auto-hide after 3 reports.</div>
-        <textarea id="sgChText" rows="2" placeholder="Share a DIY tip or eco experience..." style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1px solid #C9D3CE;font-size:0.82rem"></textarea>
-        <button id="sgChPostBtn" type="button" style="align-self:flex-start;padding:7px 14px;border-radius:10px;border:none;background:#1B6B4A;color:#fff;font-weight:700;font-size:0.8rem;cursor:pointer">Post Experience</button>
-        <div id="sgChMsg" style="font-size:0.76rem;color:#0F766E"></div>
-        <div id="sgChPostsList" style="display:flex;flex-direction:column;gap:7px"></div>
+        <div id="sgChShare" style="display:none;flex-direction:column;gap:8px">
+          <div style="font-size:0.74rem;color:#475569">Max 3 posts/day • No external links • Auto-hide after 3 reports.</div>
+          <textarea id="sgChText" rows="2" placeholder="Share a DIY tip or eco experience..." style="width:100%;box-sizing:border-box;padding:9px 11px;border-radius:10px;border:1px solid #C9D3CE;font-size:0.84rem"></textarea>
+          <button id="sgChPostBtn" type="button" style="align-self:flex-start;padding:8px 14px;border-radius:10px;border:none;background:#1B6B4A;color:#fff;font-weight:700;font-size:0.82rem;cursor:pointer">Post Tip</button>
+          <div id="sgChMsg" style="font-size:0.76rem;color:#0F766E"></div>
+          <div id="sgChPostsList" style="display:flex;flex-direction:column;gap:7px"></div>
+        </div>
       </div>
     `;
-    host.appendChild(sec);
+    host.prepend(sec);
 
     const pBoard = document.getElementById('sgChBoard');
     const pTeams = document.getElementById('sgChTeams');
     const pShare = document.getElementById('sgChShare');
+    const tabOrder = ['board', 'teams', 'share'];
+    let currentTab = 'board';
 
     const renderPosts = () => {
       const box = document.getElementById('sgChPostsList');
@@ -176,11 +181,11 @@
             <button data-rep="${esc(p.id)}" type="button" style="padding:3px 8px;border-radius:6px;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;font-size:0.72rem;cursor:pointer">🚩 Report</button>
           </div>
         </div>
-      `).join('') : '<div style="font-size:0.76rem;color:#64748B">No experience posts yet — be the first to share!</div>';
+      `).join('') : '<div style="font-size:0.78rem;color:#64748B">No tips shared yet — be the first!</div>';
       box.querySelectorAll('button[data-help]').forEach((b) => b.addEventListener('click', () => { voteHelpful(b.getAttribute('data-help')); renderPosts(); }));
       box.querySelectorAll('button[data-rep]').forEach((b) => b.addEventListener('click', () => {
         const r = reportPost(b.getAttribute('data-rep'));
-        document.getElementById('sgChMsg').textContent = r.hidden ? '🛡️ Post auto-hidden for Developer review.' : '🚩 Reported for safety review.';
+        document.getElementById('sgChMsg').textContent = r.hidden ? '🛡️ Post hidden for review.' : '🚩 Reported for safety review.';
         renderPosts();
       }));
     };
@@ -193,42 +198,68 @@
         if (list.length) {
           pBoard.innerHTML = list.slice(0, 10).map((u, idx) => {
             const rk = getRareEarthRank(u.level || 1);
-            return `<div style="display:flex;justify-content:space-between;padding:7px 9px;border-radius:9px;background:#F4F7F4;margin-bottom:5px"><span><strong>#${idx + 1}</strong> ${esc(u.name)} • Lv.${u.level}</span><span style="font-weight:700;color:${rk.color}">${rk.label} • ${u.score} pts</span></div>`;
+            return `<div style="display:flex;justify-content:space-between;padding:8px 10px;border-radius:10px;background:#F4F7F4;margin-bottom:6px"><span><strong>#${idx + 1}</strong> ${esc(u.name)} • Lv.${u.level}</span><span style="font-weight:700;color:${rk.color}">${rk.label} • ${u.score} pts</span></div>`;
           }).join('');
           return;
         }
       } catch (_) {}
-      pBoard.innerHTML = '<div style="font-size:0.78rem;color:#64748B">Verified cloud leaderboard ready — complete tasks &amp; sync to appear here!</div>';
+      pBoard.innerHTML = '<div style="padding:12px;border-radius:12px;background:#F4F7F4;font-size:0.82rem;color:#475569">Complete real tasks to earn points and appear in the Top Eco Heroes list here! 🏆</div>';
+    };
+
+    const switchChTab = (t) => {
+      currentTab = t;
+      pBoard.style.display = t === 'board' ? 'block' : 'none';
+      pTeams.style.display = t === 'teams' ? 'flex' : 'none';
+      pShare.style.display = t === 'share' ? 'flex' : 'none';
+      sec.querySelectorAll('button[data-ch-tab]').forEach((b) => {
+        const on = b.getAttribute('data-ch-tab') === t;
+        b.style.background = on ? '#1B6B4A' : '#fff';
+        b.style.color = on ? '#fff' : '#334155';
+        b.style.border = on ? 'none' : '1px solid #C9D3CE';
+      });
+      if (t === 'share') renderPosts();
     };
 
     sec.querySelectorAll('button[data-ch-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const t = btn.getAttribute('data-ch-tab');
-        pBoard.style.display = t === 'board' ? 'block' : 'none';
-        pTeams.style.display = t === 'teams' ? 'flex' : 'none';
-        pShare.style.display = t === 'share' ? 'flex' : 'none';
-        sec.querySelectorAll('button[data-ch-tab]').forEach((b) => {
-          const on = b === btn;
-          b.style.background = on ? '#1B6B4A' : '#fff';
-          b.style.color = on ? '#fff' : '#334155';
-        });
-        if (t === 'share') renderPosts();
-      });
+      btn.addEventListener('click', () => switchChTab(btn.getAttribute('data-ch-tab')));
     });
+
+    // Left/Right touch swipe between Leaderboard <-> Teams <-> Share Tips
+    const swipeArea = document.getElementById('sgChSwipeArea');
+    let touchStartX = 0;
+    let touchStartY = 0;
+    swipeArea.addEventListener('touchstart', (e) => {
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      touchStartX = t.screenX;
+      touchStartY = t.screenY;
+    }, { passive: true });
+    swipeArea.addEventListener('touchend', (e) => {
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      const dx = t.screenX - touchStartX;
+      const dy = t.screenY - touchStartY;
+      if (Math.abs(dx) < 55 || Math.abs(dy) > Math.abs(dx)) return;
+      const idx = tabOrder.indexOf(currentTab);
+      if (dx < 0 && idx < tabOrder.length - 1) switchChTab(tabOrder[idx + 1]);
+      if (dx > 0 && idx > 0) switchChTab(tabOrder[idx - 1]);
+    }, { passive: true });
 
     document.getElementById('sgChPostBtn').addEventListener('click', () => {
       const text = document.getElementById('sgChText').value;
-      const r = addExperiencePost({ author: 'Eco Maker', tag: '# Verified User', text });
+      const r = addExperiencePost({ author: 'Eco Maker', tag: '# Eco Hero', text });
       const msg = document.getElementById('sgChMsg');
       if (!r.ok) { msg.style.color = '#DC2626'; msg.textContent = r.error; return; }
       msg.style.color = '#059669';
-      msg.textContent = '✅ Experience shared safely!';
+      msg.textContent = '✅ Tip shared safely!';
       document.getElementById('sgChText').value = '';
       renderPosts();
     });
 
     loadLeaderboard();
   }
+
+  let hiddenSiblings = [];
 
   function openCommunityTab() {
     let sec = document.getElementById('sgCommunityHub');
@@ -237,16 +268,30 @@
       sec = document.getElementById('sgCommunityHub');
     }
     if (!sec) return;
+    // Hide other main sections so Hub opens cleanly at the VERY TOP with zero scrolling
+    const parent = sec.parentElement;
+    if (parent && !hiddenSiblings.length) {
+      Array.from(parent.children).forEach((el) => {
+        if (el !== sec && el.tagName === 'SECTION') {
+          hiddenSiblings.push({ el, prev: el.style.display });
+          el.style.display = 'none';
+        }
+      });
+    }
     document.querySelectorAll('.nav-tab, .bnav-btn').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-community-tab') === '1');
     });
     sec.style.display = 'block';
-    sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function closeCommunityTab() {
     const sec = document.getElementById('sgCommunityHub');
     if (sec) sec.style.display = 'none';
+    if (hiddenSiblings.length) {
+      hiddenSiblings.forEach(({ el, prev }) => { el.style.display = prev; });
+      hiddenSiblings = [];
+    }
     document.querySelectorAll('[data-community-tab="1"]').forEach((b) => b.classList.remove('active'));
   }
 
