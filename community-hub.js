@@ -188,11 +188,12 @@
           <div id="sgGrpChatBox" style="display:none;position:fixed;inset:0;z-index:9990;flex-direction:column;background:#ECE5DD;box-sizing:border-box">
             <!-- WhatsApp-style Green Header -->
             <div style="background:#075E54;color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-shrink:0">
-              <div style="display:flex;align-items:center;gap:8px;min-width:0">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0;cursor:pointer" id="sgGrpHeaderInfoBtn" title="Tap for Group Info & Members">
                 <button id="sgGrpChatClose" type="button" style="border:none;background:transparent;color:#fff;font-size:1.25rem;cursor:pointer;padding:2px 6px">←</button>
+                <div style="width:32px;height:32px;border-radius:999px;background:#128C7E;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0">🏛️</div>
                 <div style="min-width:0">
-                  <strong id="sgGrpChatTitle" style="display:block;font-size:0.96rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🏛️ Group Center</strong>
-                  <span id="sgGrpMembersStat" style="font-size:0.7rem;color:#D9FDD3">🟢 Active: 1 • 🚪 Left: 0</span>
+                  <strong id="sgGrpChatTitle" style="display:block;font-size:0.94rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Group Center</strong>
+                  <span id="sgGrpMembersStat" style="font-size:0.68rem;color:#D9FDD3">Tap for members &amp; info</span>
                 </div>
               </div>
               <button id="sgGrpJoinLeave" type="button" style="flex-shrink:0;padding:4px 11px;border-radius:999px;border:1px solid rgba(255,255,255,0.45);background:rgba(255,255,255,0.15);color:#fff;font-size:0.72rem;font-weight:700;cursor:pointer">Leave</button>
@@ -591,6 +592,88 @@
       renderGroupCalls();
       renderChatMsgs();
     });
+
+    const getCallHost = (grpId) => loadJson('sg_grp_call_host_' + grpId, { host: 'You (Leader)' });
+    const setCallHost = (grpId, hostName) => {
+      saveJson('sg_grp_call_host_' + grpId, { host: hostName, updatedAt: new Date().toISOString() });
+      addSystemMsg(grpId, `👑 Admin assigned ${hostName} as Call Host`);
+    };
+
+    const openGroupInfoModal = () => {
+      if (!activeGrpId) return;
+      const old = document.getElementById('sgGrpInfoModal');
+      if (old) old.remove();
+      const grp = loadJson(TEAMS_KEY, getDefaultTeams()).find((g) => g.id === activeGrpId);
+      if (!grp) return;
+      const mem = getMemberState(activeGrpId);
+      const ch = getCallHost(activeGrpId);
+      const nowLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const avatars = ['🙂', '😊', '🧑', '👩', '🌱', '♻️'];
+      const wrap = document.createElement('div');
+      wrap.id = 'sgGrpInfoModal';
+      wrap.style.cssText = 'position:fixed;inset:0;z-index:9995;background:rgba(0,0,0,0.65);display:flex;align-items:flex-end;justify-content:center;';
+      wrap.innerHTML = `
+        <div style="width:100%;max-width:520px;max-height:84vh;overflow-y:auto;background:#FFFDF8;color:#0F172A;border-radius:20px 20px 0 0;padding:16px;box-sizing:border-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <strong style="font-size:1.05rem;color:#075E54">🏛️ ${esc(grp.name)} — Info</strong>
+            <button id="sgGrpInfoClose" type="button" style="border:1px solid #CBD5E1;background:#fff;border-radius:8px;padding:3px 9px;cursor:pointer">✕</button>
+          </div>
+          <div style="padding:10px 12px;border-radius:12px;background:#ECFDF5;border:1px solid #A7F3D0;margin-bottom:10px;font-size:0.8rem">
+            <div><strong>👑 Group Admin:</strong> You (Leader)</div>
+            <div style="margin-top:4px"><strong>📞 Assigned Call Host (1 person):</strong> <span id="sgInfoHostLabel" style="color:#075E54;font-weight:700">${esc(ch.host)}</span></div>
+            <div style="display:flex;gap:6px;margin-top:8px;align-items:center">
+              <select id="sgInfoHostSelect" style="flex:1;padding:6px 8px;border-radius:8px;border:1px solid #A7F3D0;background:#fff;font-size:0.78rem">
+                ${mem.active.map((n) => `<option value="${esc(n)}" ${n === ch.host ? 'selected' : ''}>${esc(n)}</option>`).join('')}
+              </select>
+              <button id="sgInfoHostSave" type="button" style="padding:6px 11px;border-radius:8px;border:none;background:#075E54;color:#fff;font-size:0.76rem;font-weight:700;cursor:pointer">Assign Host</button>
+            </div>
+          </div>
+          <strong style="display:block;font-size:0.84rem;color:#059669;margin-bottom:6px">🟢 Active Members (${mem.active.length})</strong>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px">
+            ${mem.active.map((n, i) => `
+              <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#F4F7F4">
+                <div style="width:34px;height:34px;border-radius:999px;background:#DCF8C6;display:flex;align-items:center;justify-content:center;font-size:1.1rem">${avatars[i % avatars.length]}</div>
+                <div style="min-width:0;flex:1">
+                  <div style="font-size:0.84rem;font-weight:700">${esc(n)} ${n === 'You (Leader)' ? '<span style="font-size:0.65rem;color:#075E54">👑 Admin</span>' : ''} ${n === ch.host ? '<span style="font-size:0.65rem;color:#0284C7">📞 Call Host</span>' : ''}</div>
+                  <div style="font-size:0.7rem;color:#64748B">Active • ${nowLabel}</div>
+                </div>
+              </div>
+            `).join('') || '<div style="font-size:0.78rem;color:#64748B">No active members.</div>'}
+          </div>
+          <strong style="display:block;font-size:0.84rem;color:#DC2626;margin-bottom:6px">🚪 Left Members (${mem.left.length})</strong>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            ${mem.left.map((n) => `
+              <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#FEF2F2">
+                <div style="width:34px;height:34px;border-radius:999px;background:#FEE2E2;display:flex;align-items:center;justify-content:center;font-size:1.1rem">🫥</div>
+                <div style="min-width:0;flex:1">
+                  <div style="font-size:0.84rem;font-weight:600;color:#475569">${esc(n)}</div>
+                  <div style="font-size:0.7rem;color:#94A3B8">Left • ${nowLabel}</div>
+                </div>
+              </div>
+            `).join('') || '<div style="font-size:0.76rem;color:#94A3B8">No one has left yet.</div>'}
+          </div>
+        </div>
+      `;
+      document.body.appendChild(wrap);
+      document.getElementById('sgGrpInfoClose').addEventListener('click', () => wrap.remove());
+      wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.remove(); });
+      document.getElementById('sgInfoHostSave').addEventListener('click', () => {
+        const chosen = document.getElementById('sgInfoHostSelect').value;
+        if (!chosen) return;
+        setCallHost(activeGrpId, chosen);
+        document.getElementById('sgInfoHostLabel').textContent = chosen;
+        renderChatMsgs();
+        openGroupInfoModal();
+      });
+    };
+
+    const hdrInfoBtn = document.getElementById('sgGrpHeaderInfoBtn');
+    if (hdrInfoBtn) {
+      hdrInfoBtn.addEventListener('click', (e) => {
+        if (e.target && e.target.id === 'sgGrpChatClose') return;
+        openGroupInfoModal();
+      });
+    }
 
     const openGroupChat = (grpId) => {
       activeGrpId = grpId;
