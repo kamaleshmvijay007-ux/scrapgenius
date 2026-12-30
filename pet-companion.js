@@ -40,7 +40,13 @@
   }
 
   function getCatalog() {
-    return [...STARTER_PETS, ...RARE_PETS];
+    return [...STARTER_PETS, ...RARE_PETS].map((p) => {
+      if (p.priceInr > 0 && window.SG_PRICE_HUB && typeof window.SG_PRICE_HUB.getPetPrice === 'function') {
+        const ov = window.SG_PRICE_HUB.getPetPrice(p.id, p.priceInr);
+        return { ...p, priceInr: Number.isFinite(Number(ov)) ? Number(ov) : p.priceInr };
+      }
+      return p;
+    });
   }
 
   function getStage(careCount) {

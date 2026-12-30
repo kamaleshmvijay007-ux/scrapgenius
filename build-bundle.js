@@ -28,6 +28,7 @@ const MODULES = [
   'step-auditor.js',
   'reconnect-manager.js',
   'auth-audit.js',
+  'dev-price-hub.js',
   'billing.js',
   'voice-coach.js',
   'marketplace.js',
@@ -57,7 +58,7 @@ const MODULES = [
   'app.js'
 ];
 
-const parts = [`/* ScrapGenius Core Bundle (v105) — ${MODULES.length} modules */\n`];
+const parts = [`/* ScrapGenius Core Bundle (v106) — ${MODULES.length} modules */\n`];
 let rawTotal = 0;
 
 for (const file of MODULES) {

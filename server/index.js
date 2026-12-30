@@ -981,6 +981,194 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // ---- v106: Unified Master Pricing Control Center Routes ----
+  if (!server._sgPriceHub) {
+    server._sgPriceHub = {
+      plans: {
+        beginner_free: { monthlyInr: 0, yearlyInr: 0 },
+        pro: { monthlyInr: 99, yearlyInr: 949 },
+        master: { monthlyInr: 199, yearlyInr: 1899 }
+      },
+      marketplace: {
+        minPriceInr: 150,
+        buyerFeePct: 5.0,
+        sellerFeePct: 5.0,
+        buyerPlatformFeeInr: 4.5,
+        sellerPlatformFeeInr: 4.5,
+        maxAiDiscountPct: 10.0,
+        overpriceWarnPct: 20.0,
+        courierSmallInr: 50,
+        courierMediumInr: 90,
+        courierLargeInr: 160,
+        courierBufferInr: 10,
+        gatewayFeePct: 2.0,
+        greenTaxPct: 0.0,
+        nonGreenDefaultTaxPct: 12.0,
+        escrowHours: 48
+      },
+      scrapRates: { paper: 12, plastic: 18, metal: 32, glass: 6, ewaste: 45 },
+      referral: { enabled: true, couponInr: 20, rareSeeds: 1, minTasksRequired: 1 },
+      pets: { peacock: 199, golden_turtle: 299, phoenix: 499 },
+      kids: { enabled: true, trialDays: 30, planAmountInr: 49, billingCycle: 'monthly', planLabel: 'Kids Eco Buddy Family Pass' },
+      donations: { cashEnabled: false, presetsInr: [50, 100, 250, 500], cashGoalInr: 25000 },
+      customRates: [],
+      audit: [],
+      updatedAt: new Date().toISOString()
+    };
+  }
+  const priceHub = server._sgPriceHub;
+
+  if (req.method === 'GET' && url === '/api/config/pricing-hub') {
+    return origSendJson(200, { ok: true, hub: priceHub });
+  }
+
+  if (req.method === 'POST' && url === '/api/dev/pricing-hub') {
+    // DEV_PIN & 5-attempt lockout already verified by /api/dev/ guard above
+    const body = await readBody(req);
+    const num = (v, min, max, fb) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n * 100) / 100)) : fb;
+    };
+    const cleanTxt = (s, maxLen, fb = '') => String(s || fb).replace(/[<>"'`]/g, '').trim().slice(0, maxLen);
+
+    if (body.plans && typeof body.plans === 'object') {
+      priceHub.plans = {
+        beginner_free: {
+          monthlyInr: num(body.plans.beginner_free?.monthlyInr, 0, 99999, priceHub.plans.beginner_free.monthlyInr),
+          yearlyInr: num(body.plans.beginner_free?.yearlyInr, 0, 999999, priceHub.plans.beginner_free.yearlyInr)
+        },
+        pro: {
+          monthlyInr: num(body.plans.pro?.monthlyInr, 0, 99999, priceHub.plans.pro.monthlyInr),
+          yearlyInr: num(body.plans.pro?.yearlyInr, 0, 999999, priceHub.plans.pro.yearlyInr)
+        },
+        master: {
+          monthlyInr: num(body.plans.master?.monthlyInr, 0, 99999, priceHub.plans.master.monthlyInr),
+          yearlyInr: num(body.plans.master?.yearlyInr, 0, 999999, priceHub.plans.master.yearlyInr)
+        }
+      };
+    }
+
+    if (body.marketplace && typeof body.marketplace === 'object') {
+      const m = body.marketplace;
+      const cur = priceHub.marketplace;
+      priceHub.marketplace = {
+        minPriceInr: num(m.minPriceInr, 1, 999999, cur.minPriceInr),
+        buyerFeePct: num(m.buyerFeePct, 0, 50, cur.buyerFeePct),
+        sellerFeePct: num(m.sellerFeePct, 0, 50, cur.sellerFeePct),
+        buyerPlatformFeeInr: num(m.buyerPlatformFeeInr, 0, 5000, cur.buyerPlatformFeeInr),
+        sellerPlatformFeeInr: num(m.sellerPlatformFeeInr, 0, 5000, cur.sellerPlatformFeeInr),
+        maxAiDiscountPct: num(m.maxAiDiscountPct, 0, 50, cur.maxAiDiscountPct),
+        overpriceWarnPct: num(m.overpriceWarnPct, 0, 200, cur.overpriceWarnPct),
+        courierSmallInr: num(m.courierSmallInr, 0, 5000, cur.courierSmallInr),
+        courierMediumInr: num(m.courierMediumInr, 0, 10000, cur.courierMediumInr),
+        courierLargeInr: num(m.courierLargeInr, 0, 25000, cur.courierLargeInr),
+        courierBufferInr: num(m.courierBufferInr, 0, 5000, cur.courierBufferInr),
+        gatewayFeePct: num(m.gatewayFeePct, 0, 15, cur.gatewayFeePct),
+        greenTaxPct: num(m.greenTaxPct, 0, 28, cur.greenTaxPct),
+        nonGreenDefaultTaxPct: num(m.nonGreenDefaultTaxPct, 0, 28, cur.nonGreenDefaultTaxPct),
+        escrowHours: Math.round(num(m.escrowHours, 1, 720, cur.escrowHours))
+      };
+      // Mirror core rules into devControls so /api/pricing/calculate stays aligned
+      devControls.rules = Object.assign({}, devControls.rules || {}, {
+        minPriceInr: priceHub.marketplace.minPriceInr,
+        buyerFeePct: priceHub.marketplace.buyerFeePct,
+        sellerFeePct: priceHub.marketplace.sellerFeePct,
+        buyerPlatformFeeInr: priceHub.marketplace.buyerPlatformFeeInr,
+        sellerPlatformFeeInr: priceHub.marketplace.sellerPlatformFeeInr,
+        maxAiDiscountPct: priceHub.marketplace.maxAiDiscountPct,
+        courierBufferInr: priceHub.marketplace.courierBufferInr,
+        nonGreenDefaultTaxPct: priceHub.marketplace.nonGreenDefaultTaxPct
+      });
+    }
+
+    if (body.scrapRates && typeof body.scrapRates === 'object') {
+      const sr = body.scrapRates;
+      const cur = priceHub.scrapRates;
+      priceHub.scrapRates = {
+        paper: num(sr.paper, 0, 5000, cur.paper),
+        plastic: num(sr.plastic, 0, 5000, cur.plastic),
+        metal: num(sr.metal, 0, 5000, cur.metal),
+        glass: num(sr.glass, 0, 5000, cur.glass),
+        ewaste: num(sr.ewaste, 0, 5000, cur.ewaste)
+      };
+      devControls.scrapRates = Object.assign({}, priceHub.scrapRates);
+    }
+
+    if (body.referral && typeof body.referral === 'object') {
+      const rf = body.referral;
+      const cur = priceHub.referral;
+      priceHub.referral = {
+        enabled: typeof rf.enabled === 'boolean' ? rf.enabled : cur.enabled,
+        couponInr: num(rf.couponInr, 0, 10000, cur.couponInr),
+        rareSeeds: Math.round(num(rf.rareSeeds, 0, 50, cur.rareSeeds)),
+        minTasksRequired: Math.round(num(rf.minTasksRequired, 1, 20, cur.minTasksRequired))
+      };
+      devControls.referral = Object.assign({}, priceHub.referral);
+    }
+
+    if (body.pets && typeof body.pets === 'object') {
+      const p = body.pets;
+      priceHub.pets = {
+        peacock: num(p.peacock, 0, 99999, priceHub.pets.peacock),
+        golden_turtle: num(p.golden_turtle, 0, 99999, priceHub.pets.golden_turtle),
+        phoenix: num(p.phoenix, 0, 99999, priceHub.pets.phoenix)
+      };
+    }
+
+    if (body.kids && typeof body.kids === 'object') {
+      const k = body.kids;
+      const allowedCycles = ['monthly', 'yearly', 'onetime'];
+      priceHub.kids = {
+        enabled: typeof k.enabled === 'boolean' ? k.enabled : priceHub.kids.enabled,
+        trialDays: Math.round(num(k.trialDays, 1, 365, priceHub.kids.trialDays)),
+        planAmountInr: num(k.planAmountInr, 1, 99999, priceHub.kids.planAmountInr),
+        billingCycle: allowedCycles.includes(k.billingCycle) ? k.billingCycle : priceHub.kids.billingCycle,
+        planLabel: cleanTxt(k.planLabel, 60, priceHub.kids.planLabel)
+      };
+      kidsState.config = Object.assign({}, kidsState.config, priceHub.kids, { updatedAt: new Date().toISOString() });
+    }
+
+    if (body.donations && typeof body.donations === 'object') {
+      const d = body.donations;
+      const presets = Array.isArray(d.presetsInr)
+        ? d.presetsInr.map((x) => Math.max(1, Math.round(Number(x) || 0))).filter((x) => x > 0 && x <= 100000).slice(0, 8)
+        : priceHub.donations.presetsInr;
+      priceHub.donations = {
+        cashEnabled: typeof d.cashEnabled === 'boolean' ? d.cashEnabled : priceHub.donations.cashEnabled,
+        presetsInr: presets.length ? presets : [50, 100, 250, 500],
+        cashGoalInr: Math.round(num(d.cashGoalInr, 100, 10000000, priceHub.donations.cashGoalInr))
+      };
+      if (evState && evState.donationConfig) {
+        evState.donationConfig.cashEnabled = priceHub.donations.cashEnabled;
+        evState.donationConfig.presetsInr = priceHub.donations.presetsInr;
+        if (evState.donationConfig.goals) evState.donationConfig.goals.cash = priceHub.donations.cashGoalInr;
+      }
+    }
+
+    if (Array.isArray(body.customRates)) {
+      priceHub.customRates = body.customRates.slice(0, 50).map((r, i) => ({
+        id: cleanTxt(r && r.id, 32, 'cr-' + (Date.now().toString(36)) + '-' + i),
+        label: cleanTxt(r && r.label, 60, 'Custom Rate'),
+        category: cleanTxt(r && r.category, 24, 'General'),
+        amountInr: num(r && r.amountInr, 0, 999999, 0),
+        unit: cleanTxt(r && r.unit, 20, '₹/item'),
+        active: !(r && r.active === false)
+      }));
+    }
+
+    priceHub.updatedAt = new Date().toISOString();
+    priceHub.audit.unshift({
+      id: 'PH-' + Date.now().toString(36).toUpperCase(),
+      ts: priceHub.updatedAt,
+      note: cleanTxt(body.note, 140, 'Developer updated Master Pricing Hub')
+    });
+    if (priceHub.audit.length > 50) priceHub.audit.length = 50;
+
+    sbInsert('sg_posts', { id: 'cfg-pricehub-' + Date.now().toString(36), kind: 'config_price_hub', data: priceHub });
+    logEvent('DEV_PRICE_HUB_UPDATED', `Master Pricing Hub updated (${priceHub.customRates.length} custom rates)`);
+    return origSendJson(200, { ok: true, hub: priceHub });
+  }
+
   return origSendJson(404, { ok: false, error: 'Not found' });
 });
 

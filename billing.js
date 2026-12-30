@@ -93,7 +93,18 @@ window.SG_BILLING = (function () {
   }
 
   function getPlan(planId) {
-    return PLANS.find((p) => p.id === planId) || PLANS[0];
+    const base = PLANS.find((p) => p.id === planId) || PLANS[0];
+    if (window.SG_PRICE_HUB && typeof window.SG_PRICE_HUB.getPlanPrice === 'function') {
+      const ov = window.SG_PRICE_HUB.getPlanPrice(base.id);
+      if (ov) {
+        return {
+          ...base,
+          monthlyInr: Number.isFinite(Number(ov.monthlyInr)) ? Number(ov.monthlyInr) : base.monthlyInr,
+          yearlyInr: Number.isFinite(Number(ov.yearlyInr)) ? Number(ov.yearlyInr) : base.yearlyInr
+        };
+      }
+    }
+    return base;
   }
 
   function getCurrentSub() {
