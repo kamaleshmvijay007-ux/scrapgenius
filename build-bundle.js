@@ -40,6 +40,7 @@ const MODULES = [
   'social.js',
   'genius-coach.js',
   'onboarding.js',
+  'dev-rates-config.js',
   'recycler-finder.js',
   'edge-guide.js',
   'support-center.js',
@@ -54,7 +55,7 @@ const MODULES = [
   'app.js'
 ];
 
-const parts = [`/* ScrapGenius Core Bundle (v102) — ${MODULES.length} modules */\n`];
+const parts = [`/* ScrapGenius Core Bundle (v103) — ${MODULES.length} modules */\n`];
 let rawTotal = 0;
 
 for (const file of MODULES) {

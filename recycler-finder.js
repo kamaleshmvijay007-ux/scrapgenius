@@ -115,11 +115,30 @@
     if (el) el.remove();
   }
 
+  function getLiveRates() {
+    let custom = {};
+    try {
+      if (window.SG_DEV_RATES && typeof window.SG_DEV_RATES.getScrapRates === 'function') {
+        custom = window.SG_DEV_RATES.getScrapRates() || {};
+      } else {
+        const raw = JSON.parse(localStorage.getItem('sg_dev_rates_v1') || 'null');
+        if (raw && raw.scrapRates) custom = raw.scrapRates;
+      }
+    } catch (_) {}
+    return RATES.map((r) => {
+      const override = Number(custom[r.key]);
+      return Object.assign({}, r, {
+        rate: (Number.isFinite(override) && override >= 0) ? override : r.rate
+      });
+    });
+  }
+
   function open() {
     if (document.getElementById('sgRecyclerBackdrop')) return;
     injectStyles();
     const lang = getLang();
     const c = COPY[lang];
+    const liveRates = getLiveRates();
     const wrap = document.createElement('div');
     wrap.id = 'sgRecyclerBackdrop';
     wrap.setAttribute('role', 'dialog');
@@ -129,13 +148,13 @@
         <h2>${c.title}</h2>
         <p class="rc-sub">${c.sub}</p>
         <select id="rcType" class="rc-select" aria-label="Scrap type">
-          ${RATES.map((r) => `<option value="${r.rate}">${r.icon} ${r.label[lang]} (~₹${r.rate}/kg)</option>`).join('')}
+          ${liveRates.map((r) => `<option value="${r.rate}">${r.icon} ${r.label[lang]} (~₹${r.rate}/kg)</option>`).join('')}
         </select>
         <label class="rc-label" for="rcKg">${c.weightLabel}</label>
         <input id="rcKg" class="rc-input" type="number" min="1" max="500" step="0.5" value="5" />
         <div class="rc-est">
           <span>${c.estLabel}</span>
-          <strong id="rcValue">₹60</strong>
+          <strong id="rcValue">₹${Math.round((liveRates[0]?.rate || 0) * 5).toLocaleString('en-IN')}</strong>
         </div>
         <p class="rc-note">${c.note}</p>
         <div class="rc-actions">

@@ -55,6 +55,19 @@ const devControls = {
     gatewayFeePct: 2.0,
     greenTaxPct: 0.0,
     nonGreenDefaultTaxPct: 12.0
+  },
+  scrapRates: {
+    paper: 12,
+    plastic: 18,
+    metal: 32,
+    glass: 6,
+    ewaste: 45
+  },
+  referral: {
+    enabled: true,
+    couponInr: 20,
+    rareSeeds: 1,
+    minTasksRequired: 1
   }
 };
 
@@ -256,8 +269,49 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       Object.assign(devControls, body);
       logEvent('DEV_CONTROLS_UPDATED', 'Developer updated live controls/rules');
-      return sendJson(res, 200, { ok: true, controls: devControls });
+      return origSendJson(200, { ok: true, controls: devControls });
     }
+    if (req.method === 'POST' && url === '/api/dev/rates') {
+      const body = await readBody(req);
+      const clamp = (v, min, max, fb) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n * 100) / 100)) : fb;
+      };
+      if (body.scrapRates && typeof body.scrapRates === 'object') {
+        const sr = body.scrapRates;
+        devControls.scrapRates = {
+          paper: clamp(sr.paper, 0, 5000, devControls.scrapRates.paper),
+          plastic: clamp(sr.plastic, 0, 5000, devControls.scrapRates.plastic),
+          metal: clamp(sr.metal, 0, 5000, devControls.scrapRates.metal),
+          glass: clamp(sr.glass, 0, 5000, devControls.scrapRates.glass),
+          ewaste: clamp(sr.ewaste, 0, 5000, devControls.scrapRates.ewaste)
+        };
+      }
+      if (body.referral && typeof body.referral === 'object') {
+        const rf = body.referral;
+        devControls.referral = {
+          enabled: typeof rf.enabled === 'boolean' ? rf.enabled : devControls.referral.enabled,
+          couponInr: clamp(rf.couponInr, 0, 1000, devControls.referral.couponInr),
+          rareSeeds: Math.round(clamp(rf.rareSeeds, 0, 10, devControls.referral.rareSeeds)),
+          minTasksRequired: Math.round(clamp(rf.minTasksRequired, 1, 10, devControls.referral.minTasksRequired))
+        };
+      }
+      sbInsert('sg_posts', {
+        id: 'cfg-rates-' + Date.now().toString(36),
+        kind: 'config_rates',
+        data: { scrapRates: devControls.scrapRates, referral: devControls.referral, updatedAt: new Date().toISOString() }
+      });
+      logEvent('DEV_RATES_UPDATED', 'Developer updated live scrap & referral rates');
+      return origSendJson(200, { ok: true, scrapRates: devControls.scrapRates, referral: devControls.referral });
+    }
+  }
+
+  if (req.method === 'GET' && url === '/api/config/rates') {
+    return origSendJson(200, {
+      ok: true,
+      scrapRates: devControls.scrapRates,
+      referral: devControls.referral
+    });
   }
 
   if (req.method === 'POST' && url === '/api/sync/profile') {

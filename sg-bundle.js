@@ -1,4 +1,4 @@
-/* ScrapGenius Core Bundle (v102) — 45 modules */
+/* ScrapGenius Core Bundle (v103) — 46 modules */
 
 ;
 /* === data.js === */
@@ -12514,6 +12514,295 @@ window.SG_GENIUS = (function () {
 
 
 ;
+/* === dev-rates-config.js === */
+/* ScrapGenius — Developer-Editable Scrap Rates & Referral Reward Config (v103)
+ * Single source of truth for:
+ *   - Scrap rates (₹/kg): paper, plastic, metal, glass, ewaste
+ *   - Referral reward config: couponInr, rareSeeds, minTasksRequired, enabled
+ * Syncs with Render backend (/api/config/rates public read, /api/dev/rates PIN-protected write).
+ */
+(function () {
+  'use strict';
+
+  const KEY = 'sg_dev_rates_v1';
+
+  const DEFAULTS = {
+    scrapRates: {
+      paper: 12,
+      plastic: 18,
+      metal: 32,
+      glass: 6,
+      ewaste: 45
+    },
+    referral: {
+      enabled: true,
+      couponInr: 20,
+      rareSeeds: 1,
+      minTasksRequired: 1
+    },
+    updatedAt: null
+  };
+
+  const SCRAP_META = [
+    { key: 'paper', icon: '📦', label: 'Paper / Cardboard' },
+    { key: 'plastic', icon: '🧴', label: 'Hard Plastic' },
+    { key: 'metal', icon: '🔩', label: 'Iron / Metal' },
+    { key: 'glass', icon: '🍾', label: 'Glass Bottles' },
+    { key: 'ewaste', icon: '🔌', label: 'E-Waste / Cables' }
+  ];
+
+  function apiBase() {
+    return (window.SG_API && window.SG_API.BASE_URL)
+      ? window.SG_API.BASE_URL
+      : 'https://scrapgenius-backend.onrender.com';
+  }
+
+  function clampNum(v, min, max, fallback) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, Math.round(n * 100) / 100));
+  }
+
+  function normalize(input) {
+    const src = input && typeof input === 'object' ? input : {};
+    const sr = src.scrapRates && typeof src.scrapRates === 'object' ? src.scrapRates : {};
+    const rf = src.referral && typeof src.referral === 'object' ? src.referral : {};
+    return {
+      scrapRates: {
+        paper: clampNum(sr.paper, 0, 5000, DEFAULTS.scrapRates.paper),
+        plastic: clampNum(sr.plastic, 0, 5000, DEFAULTS.scrapRates.plastic),
+        metal: clampNum(sr.metal, 0, 5000, DEFAULTS.scrapRates.metal),
+        glass: clampNum(sr.glass, 0, 5000, DEFAULTS.scrapRates.glass),
+        ewaste: clampNum(sr.ewaste, 0, 5000, DEFAULTS.scrapRates.ewaste)
+      },
+      referral: {
+        enabled: typeof rf.enabled === 'boolean' ? rf.enabled : DEFAULTS.referral.enabled,
+        couponInr: clampNum(rf.couponInr, 0, 1000, DEFAULTS.referral.couponInr),
+        rareSeeds: Math.round(clampNum(rf.rareSeeds, 0, 10, DEFAULTS.referral.rareSeeds)),
+        minTasksRequired: Math.round(clampNum(rf.minTasksRequired, 1, 10, DEFAULTS.referral.minTasksRequired))
+      },
+      updatedAt: src.updatedAt || null
+    };
+  }
+
+  function getConfig() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) return normalize(JSON.parse(raw));
+    } catch (_) {}
+    return normalize(DEFAULTS);
+  }
+
+  function saveConfig(next) {
+    const merged = normalize({
+      scrapRates: Object.assign({}, getConfig().scrapRates, (next && next.scrapRates) || {}),
+      referral: Object.assign({}, getConfig().referral, (next && next.referral) || {}),
+      updatedAt: new Date().toISOString()
+    });
+    try { localStorage.setItem(KEY, JSON.stringify(merged)); } catch (_) {}
+    return merged;
+  }
+
+  function resetDefaults() {
+    const d = normalize(Object.assign({}, DEFAULTS, { updatedAt: new Date().toISOString() }));
+    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (_) {}
+    return d;
+  }
+
+  function getScrapRates() {
+    return getConfig().scrapRates;
+  }
+
+  function getReferralConfig() {
+    return getConfig().referral;
+  }
+
+  async function syncFromBackend() {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 6000);
+      const res = await fetch(`${apiBase()}/api/config/rates`, { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(timer);
+      if (!res.ok) return null;
+      const json = await res.json();
+      if (json && json.ok && (json.scrapRates || json.referral)) {
+        return saveConfig({ scrapRates: json.scrapRates, referral: json.referral });
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  async function pushToBackend(pin, cfg) {
+    const res = await fetch(`${apiBase()}/api/dev/rates`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Dev-Pin': String(pin || '')
+      },
+      body: JSON.stringify(cfg)
+    });
+    const json = await res.json().catch(() => ({}));
+    return { ok: res.ok && json.ok, status: res.status, data: json };
+  }
+
+  function mountDevPanel() {
+    if (document.getElementById('sgDevRatesPanel')) return;
+    const payPanel = document.getElementById('panel-payments');
+    if (!payPanel) return;
+    const cfg = getConfig();
+
+    const card = document.createElement('section');
+    card.id = 'sgDevRatesPanel';
+    card.className = 'section-card';
+    card.innerHTML = `
+      <div class="section-head">
+        <div>
+          <h2>♻️ Scrap Rates &amp; 🤝 Referral Reward Control</h2>
+          <p>Developer sets all ₹/kg scrap estimates and referral coupon/seed rewards. Saved locally &amp; synced to live backend with PIN.</p>
+        </div>
+      </div>
+      <h3 style="margin:0 0 8px;font-size:0.9rem">♻️ Scrap Rates (₹ / kg)</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:14px">
+        ${SCRAP_META.map((m) => `
+          <label style="font-size:0.74rem;color:var(--muted)">
+            ${m.icon} ${m.label} (₹/kg)
+            <input id="drScrap_${m.key}" class="dev-input" style="margin:4px 0 0" type="number" min="0" max="5000" step="0.5" value="${cfg.scrapRates[m.key]}" />
+          </label>
+        `).join('')}
+      </div>
+      <h3 style="margin:0 0 8px;font-size:0.9rem">🤝 Referral Reward Rules</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px">
+        <label style="font-size:0.74rem;color:var(--muted)">
+          🎟️ Coupon Reward (₹)
+          <input id="drRefCoupon" class="dev-input" style="margin:4px 0 0" type="number" min="0" max="1000" step="1" value="${cfg.referral.couponInr}" />
+        </label>
+        <label style="font-size:0.74rem;color:var(--muted)">
+          🌱 Rare Seeds Bonus
+          <input id="drRefSeeds" class="dev-input" style="margin:4px 0 0" type="number" min="0" max="10" step="1" value="${cfg.referral.rareSeeds}" />
+        </label>
+        <label style="font-size:0.74rem;color:var(--muted)">
+          ✅ Min Verified Tasks
+          <input id="drRefMinTasks" class="dev-input" style="margin:4px 0 0" type="number" min="1" max="10" step="1" value="${cfg.referral.minTasksRequired}" />
+        </label>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;margin-bottom:10px">
+        <input id="drRefEnabled" type="checkbox" ${cfg.referral.enabled ? 'checked' : ''} />
+        Referral Rewards System Active
+      </label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="drDevPin" class="dev-input" type="password" inputmode="numeric" placeholder="Server PIN (to sync live)" style="max-width:190px;margin:0;padding:7px 10px;font-size:0.8rem" />
+        <button id="drSaveBtn" class="btn btn-primary btn-sm" type="button">💾 Save &amp; Sync Rates</button>
+        <button id="drResetBtn" class="btn btn-sm" type="button">↺ Reset Defaults</button>
+      </div>
+      <div id="drMsg" style="font-size:0.78rem;color:#9ff0bf;margin-top:8px;font-weight:700"></div>
+    `;
+
+    // Place right after first pricing card inside Payments tab
+    const firstCard = payPanel.querySelector('.section-card');
+    if (firstCard && firstCard.nextSibling) payPanel.insertBefore(card, firstCard.nextSibling);
+    else payPanel.appendChild(card);
+
+    const fillInputs = (c) => {
+      SCRAP_META.forEach((m) => {
+        const el = document.getElementById(`drScrap_${m.key}`);
+        if (el) el.value = c.scrapRates[m.key];
+      });
+      const cp = document.getElementById('drRefCoupon');
+      const sd = document.getElementById('drRefSeeds');
+      const mt = document.getElementById('drRefMinTasks');
+      const en = document.getElementById('drRefEnabled');
+      if (cp) cp.value = c.referral.couponInr;
+      if (sd) sd.value = c.referral.rareSeeds;
+      if (mt) mt.value = c.referral.minTasksRequired;
+      if (en) en.checked = c.referral.enabled;
+    };
+
+    const setMsg = (t, isWarn) => {
+      const el = document.getElementById('drMsg');
+      if (!el) return;
+      el.style.color = isWarn ? '#FCD34D' : '#9ff0bf';
+      el.textContent = t;
+    };
+
+    document.getElementById('drSaveBtn')?.addEventListener('click', async () => {
+      const scrapRates = {};
+      SCRAP_META.forEach((m) => {
+        scrapRates[m.key] = Number(document.getElementById(`drScrap_${m.key}`)?.value || 0);
+      });
+      const referral = {
+        enabled: Boolean(document.getElementById('drRefEnabled')?.checked),
+        couponInr: Number(document.getElementById('drRefCoupon')?.value || 0),
+        rareSeeds: Number(document.getElementById('drRefSeeds')?.value || 0),
+        minTasksRequired: Number(document.getElementById('drRefMinTasks')?.value || 1)
+      };
+      const saved = saveConfig({ scrapRates, referral });
+      fillInputs(saved);
+      try {
+        if (window.SG_PAY_GUARD && typeof window.SG_PAY_GUARD.appendLog === 'function') {
+          window.SG_PAY_GUARD.appendLog(
+            'DEV_RATES_UPDATED',
+            `Scrap(paper ₹${saved.scrapRates.paper}, metal ₹${saved.scrapRates.metal}, ewaste ₹${saved.scrapRates.ewaste}) | Ref(₹${saved.referral.couponInr}, seeds ${saved.referral.rareSeeds}, tasks ${saved.referral.minTasksRequired})`,
+            'RATES_CFG'
+          );
+        }
+      } catch (_) {}
+
+      const pin = (document.getElementById('drDevPin')?.value || '').trim();
+      if (pin) {
+        try {
+          const remote = await pushToBackend(pin, saved);
+          if (remote.ok) {
+            setMsg('✅ Saved locally & synced live to backend for all users!');
+          } else {
+            setMsg(`⚠️ Saved locally. Backend sync failed (${remote.status === 401 ? 'wrong PIN' : 'HTTP ' + remote.status}).`, true);
+          }
+        } catch (_) {
+          setMsg('⚠️ Saved locally. Could not reach backend right now.', true);
+        }
+      } else {
+        setMsg('✅ Saved locally! Enter Server PIN to sync live to all users.');
+      }
+    });
+
+    document.getElementById('drResetBtn')?.addEventListener('click', () => {
+      const d = resetDefaults();
+      fillInputs(d);
+      setMsg('↺ Restored default scrap & referral rates.');
+    });
+
+    // Pull latest from backend once when Developer opens Payments tab
+    syncFromBackend().then((remote) => {
+      if (remote) fillInputs(remote);
+    });
+  }
+
+  window.SG_DEV_RATES = {
+    DEFAULTS,
+    SCRAP_META,
+    getConfig,
+    saveConfig,
+    resetDefaults,
+    getScrapRates,
+    getReferralConfig,
+    syncFromBackend,
+    pushToBackend,
+    mountDevPanel
+  };
+
+  if (/developer\.html/i.test(window.location.pathname || '')) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => setTimeout(mountDevPanel, 400));
+    } else {
+      setTimeout(mountDevPanel, 400);
+    }
+  } else {
+    // Non-blocking background sync for users so they always get latest Developer rates
+    syncFromBackend();
+  }
+})();
+
+
+;
 /* === recycler-finder.js === */
 /* ScrapGenius — Local Scrap Pickup & Recycler Finder (v63)
  * Helps users who have bulk waste that cannot be DIY'd:
@@ -12632,11 +12921,30 @@ window.SG_GENIUS = (function () {
     if (el) el.remove();
   }
 
+  function getLiveRates() {
+    let custom = {};
+    try {
+      if (window.SG_DEV_RATES && typeof window.SG_DEV_RATES.getScrapRates === 'function') {
+        custom = window.SG_DEV_RATES.getScrapRates() || {};
+      } else {
+        const raw = JSON.parse(localStorage.getItem('sg_dev_rates_v1') || 'null');
+        if (raw && raw.scrapRates) custom = raw.scrapRates;
+      }
+    } catch (_) {}
+    return RATES.map((r) => {
+      const override = Number(custom[r.key]);
+      return Object.assign({}, r, {
+        rate: (Number.isFinite(override) && override >= 0) ? override : r.rate
+      });
+    });
+  }
+
   function open() {
     if (document.getElementById('sgRecyclerBackdrop')) return;
     injectStyles();
     const lang = getLang();
     const c = COPY[lang];
+    const liveRates = getLiveRates();
     const wrap = document.createElement('div');
     wrap.id = 'sgRecyclerBackdrop';
     wrap.setAttribute('role', 'dialog');
@@ -12646,13 +12954,13 @@ window.SG_GENIUS = (function () {
         <h2>${c.title}</h2>
         <p class="rc-sub">${c.sub}</p>
         <select id="rcType" class="rc-select" aria-label="Scrap type">
-          ${RATES.map((r) => `<option value="${r.rate}">${r.icon} ${r.label[lang]} (~₹${r.rate}/kg)</option>`).join('')}
+          ${liveRates.map((r) => `<option value="${r.rate}">${r.icon} ${r.label[lang]} (~₹${r.rate}/kg)</option>`).join('')}
         </select>
         <label class="rc-label" for="rcKg">${c.weightLabel}</label>
         <input id="rcKg" class="rc-input" type="number" min="1" max="500" step="0.5" value="5" />
         <div class="rc-est">
           <span>${c.estLabel}</span>
-          <strong id="rcValue">₹60</strong>
+          <strong id="rcValue">₹${Math.round((liveRates[0]?.rate || 0) * 5).toLocaleString('en-IN')}</strong>
         </div>
         <p class="rc-note">${c.note}</p>
         <div class="rc-actions">
@@ -15116,12 +15424,30 @@ window.SG_GENIUS = (function () {
 
   const KEY = 'sg_referral_v1';
   const APP_URL = 'https://kamaleshmvijay007-ux.github.io/scrapgenius/';
-  const REWARD_COUPON_INR = 20;
+
+  function getRefCfg() {
+    try {
+      if (window.SG_DEV_RATES && typeof window.SG_DEV_RATES.getReferralConfig === 'function') {
+        return window.SG_DEV_RATES.getReferralConfig();
+      }
+      const raw = JSON.parse(localStorage.getItem('sg_dev_rates_v1') || 'null');
+      if (raw && raw.referral) {
+        return {
+          enabled: typeof raw.referral.enabled === 'boolean' ? raw.referral.enabled : true,
+          couponInr: Number.isFinite(Number(raw.referral.couponInr)) ? Number(raw.referral.couponInr) : 20,
+          rareSeeds: Number.isFinite(Number(raw.referral.rareSeeds)) ? Number(raw.referral.rareSeeds) : 1,
+          minTasksRequired: Number.isFinite(Number(raw.referral.minTasksRequired)) ? Math.max(1, Number(raw.referral.minTasksRequired)) : 1
+        };
+      }
+    } catch (_) {}
+    return { enabled: true, couponInr: 20, rareSeeds: 1, minTasksRequired: 1 };
+  }
 
   const COPY = {
     tanglish: {
       title: '🤝 Invite Friends & Win Eco Rewards',
-      sub: 'Un friend join panni first verified task mudicha udane renduperukkum: Rare Seed 🌱 + ₹20 Market Coupon 🎟️ + Badge 🏅!',
+      sub: (cp, sd, mt) => `Un friend join panni ${mt} verified task mudicha udane renduperukkum: ${sd ? `${sd} Rare Seed 🌱 + ` : ''}₹${cp} Market Coupon 🎟️ + Badge 🏅!`,
+      paused: 'Referral rewards ippo temporary-aa paused-la irukku.',
       codeLabel: 'Your Invite Code:',
       copyBtn: '📋 Copy',
       shareBtn: '📲 Share Invite',
@@ -15131,12 +15457,13 @@ window.SG_GENIUS = (function () {
       applyBtn: 'Apply',
       selfBlock: 'Un own invite code-a use panna mudiyadhu!',
       badCode: 'Valid invite code enter pannunga (SG-XXXX).',
-      applied: (code) => `Code ${code} saved! 1st verified task mudicha udane reward unlock aagum.`,
-      unlockedMsg: '🎉 Referral Verified! Rare Seed + ₹20 Coupon unlocked!'
+      applied: (code, mt) => `Code ${code} saved! ${mt} verified task mudicha udane reward unlock aagum.`,
+      unlockedMsg: (cp, sd) => `🎉 Referral Verified! ${sd ? `${sd} Rare Seed + ` : ''}₹${cp} Coupon unlocked!`
     },
     tamil: {
       title: '🤝 நண்பர்களை அழைத்து பரிசு வெல்லுங்க',
-      sub: 'உங்க நண்பர் முதல் சரிபார்க்கப்பட்ட பணியை முடித்ததும் இருவருக்கும்: அரிய விதை 🌱 + ₹20 கூப்பன் 🎟️ + பேட்ஜ் 🏅!',
+      sub: (cp, sd, mt) => `உங்க நண்பர் ${mt} சரிபார்க்கப்பட்ட பணி முடித்ததும் இருவருக்கும்: ${sd ? `${sd} அரிய விதை 🌱 + ` : ''}₹${cp} கூப்பன் 🎟️ + பேட்ஜ் 🏅!`,
+      paused: 'பரிந்துரை பரிசுகள் தற்காலிகமாக நிறுத்தப்பட்டுள்ளன.',
       codeLabel: 'உங்க அழைப்பு குறியீடு:',
       copyBtn: '📋 நகலெடு',
       shareBtn: '📲 பகிர்க',
@@ -15146,12 +15473,13 @@ window.SG_GENIUS = (function () {
       applyBtn: 'சேர்',
       selfBlock: 'உங்க சொந்த குறியீட்டைப் பயன்படுத்த முடியாது!',
       badCode: 'சரியான குறியீட்டை உள்ளிடவும் (SG-XXXX).',
-      applied: (code) => `${code} சேமிக்கப்பட்டது! முதல் பணி முடிந்ததும் பரிசு திறக்கும்.`,
-      unlockedMsg: '🎉 பரிசு திறந்தது! அரிய விதை + ₹20 கூப்பன் கிடைத்தது!'
+      applied: (code, mt) => `${code} சேமிக்கப்பட்டது! ${mt} பணி முடிந்ததும் பரிசு திறக்கும்.`,
+      unlockedMsg: (cp, sd) => `🎉 பரிசு திறந்தது! ${sd ? `${sd} அரிய விதை + ` : ''}₹${cp} கூப்பன் கிடைத்தது!`
     },
     en: {
       title: '🤝 Invite Friends & Earn Eco Rewards',
-      sub: 'When your friend completes their first verified task, you both unlock a Rare Seed 🌱 + ₹20 Market Coupon 🎟️ + Badge 🏅!',
+      sub: (cp, sd, mt) => `When your friend completes ${mt} verified task(s), you both unlock ${sd ? `${sd} Rare Seed 🌱 + ` : ''}₹${cp} Market Coupon 🎟️ + Badge 🏅!`,
+      paused: 'Referral rewards are temporarily paused.',
       codeLabel: 'Your Invite Code:',
       copyBtn: '📋 Copy',
       shareBtn: '📲 Share Invite',
@@ -15161,8 +15489,8 @@ window.SG_GENIUS = (function () {
       applyBtn: 'Apply',
       selfBlock: 'You cannot use your own invite code.',
       badCode: 'Please enter a valid invite code (SG-XXXX).',
-      applied: (code) => `Code ${code} saved! Complete 1 verified task to unlock the reward.`,
-      unlockedMsg: '🎉 Referral Verified! Rare Seed + ₹20 Coupon unlocked!'
+      applied: (code, mt) => `Code ${code} saved! Complete ${mt} verified task(s) to unlock the reward.`,
+      unlockedMsg: (cp, sd) => `🎉 Referral Verified! ${sd ? `${sd} Rare Seed + ` : ''}₹${cp} Coupon unlocked!`
     }
   };
 
@@ -15217,8 +15545,12 @@ window.SG_GENIUS = (function () {
   }
 
   function applyReferralCode(rawCode) {
-    const code = String(rawCode || '').trim().toUpperCase();
+    const cfg = getRefCfg();
     const c = COPY[getLang()];
+    if (!cfg.enabled) {
+      return { ok: false, error: c.paused };
+    }
+    const code = String(rawCode || '').trim().toUpperCase();
     if (!/^SG-[A-Z0-9]{4,10}$/.test(code)) {
       return { ok: false, error: c.badCode };
     }
@@ -15231,33 +15563,44 @@ window.SG_GENIUS = (function () {
     }
     st.referredBy = code;
     st.referredVerified = false;
+    st.tasksDoneSinceRef = 0;
     save(st);
-    return { ok: true, code, message: c.applied(code) };
+    return { ok: true, code, message: c.applied(code, cfg.minTasksRequired) };
   }
 
   // Called strictly when the user completes a real verified photo/DIY task
   function onVerifiedTask() {
+    const cfg = getRefCfg();
+    if (!cfg.enabled) return { unlocked: false };
     const st = load();
     if (st.referredBy && !st.referredVerified) {
+      st.tasksDoneSinceRef = (st.tasksDoneSinceRef || 0) + 1;
+      if (st.tasksDoneSinceRef < cfg.minTasksRequired) {
+        save(st);
+        return { unlocked: false, progress: st.tasksDoneSinceRef, needed: cfg.minTasksRequired };
+      }
       st.referredVerified = true;
       st.verifiedCount += 1;
-      st.rareSeeds += 1;
+      st.rareSeeds += cfg.rareSeeds;
       st.badgeUnlocked = true;
-      const couponCode = 'ECO20-' + Date.now().toString(36).toUpperCase().slice(-5);
-      st.coupons.unshift({
-        code: couponCode,
-        amountInr: REWARD_COUPON_INR,
-        used: false,
-        ts: new Date().toISOString()
-      });
+      const couponAmt = Number(cfg.couponInr || 0);
+      const couponCode = 'ECO' + Math.round(couponAmt) + '-' + Date.now().toString(36).toUpperCase().slice(-5);
+      if (couponAmt > 0) {
+        st.coupons.unshift({
+          code: couponCode,
+          amountInr: couponAmt,
+          used: false,
+          ts: new Date().toISOString()
+        });
+      }
       save(st);
       try {
         if (window.SG_PAY_GUARD && typeof window.SG_PAY_GUARD.appendLog === 'function') {
-          window.SG_PAY_GUARD.appendLog('REFERRAL_VERIFIED', `Unlocked ₹${REWARD_COUPON_INR} coupon ${couponCode} for ${st.referredBy}`, couponCode);
+          window.SG_PAY_GUARD.appendLog('REFERRAL_VERIFIED', `Unlocked ₹${couponAmt} coupon ${couponCode} + ${cfg.rareSeeds} seeds for ${st.referredBy}`, couponCode);
         }
       } catch (_) {}
       renderCard();
-      return { unlocked: true, couponCode, rareSeeds: st.rareSeeds };
+      return { unlocked: true, couponCode, amountInr: couponAmt, rareSeeds: st.rareSeeds };
     }
     return { unlocked: false };
   }
@@ -15276,6 +15619,7 @@ window.SG_GENIUS = (function () {
       myCode: st.myCode,
       referredBy: st.referredBy,
       referredVerified: st.referredVerified,
+      tasksDoneSinceRef: st.tasksDoneSinceRef || 0,
       verifiedCount: st.verifiedCount,
       pendingCount: st.referredBy && !st.referredVerified ? 1 : 0,
       activeCouponInr,
@@ -15296,30 +15640,31 @@ window.SG_GENIUS = (function () {
       host.appendChild(card);
     }
     const c = COPY[getLang()];
+    const cfg = getRefCfg();
     const s = getStats();
     card.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
         <strong style="font-size:0.98rem;color:#1B6B4A">${c.title}</strong>
         ${s.badgeUnlocked ? '<span style="font-size:0.7rem;font-weight:700;padding:3px 9px;border-radius:999px;background:#D97706;color:#fff">🏅 Invite Champion</span>' : ''}
       </div>
-      <p style="margin:0 0 10px;font-size:0.8rem;color:#334155;line-height:1.38">${c.sub}</p>
+      <p style="margin:0 0 10px;font-size:0.8rem;color:#334155;line-height:1.38">${cfg.enabled ? c.sub(cfg.couponInr, cfg.rareSeeds, cfg.minTasksRequired) : c.paused}</p>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 11px;border-radius:12px;background:#fff;border:1px dashed #1B6B4A;margin-bottom:9px">
         <span style="font-size:0.76rem;color:#475569">${c.codeLabel}</span>
         <strong style="font-size:0.95rem;color:#1B6B4A;letter-spacing:0.6px">${esc(s.myCode)}</strong>
         <div style="display:flex;gap:6px;margin-left:auto">
           <button id="sgRefCopyBtn" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid #1B6B4A;background:#fff;color:#1B6B4A;font-size:0.74rem;font-weight:700;cursor:pointer">${c.copyBtn}</button>
-          <button id="sgRefShareBtn" type="button" style="padding:5px 11px;border-radius:8px;border:none;background:#1B6B4A;color:#fff;font-size:0.74rem;font-weight:700;cursor:pointer">${c.shareBtn}</button>
+          <button id="sgRefShareBtn" type="button" ${cfg.enabled ? '' : 'disabled'} style="padding:5px 11px;border-radius:8px;border:none;background:${cfg.enabled ? '#1B6B4A' : '#CBD5E1'};color:#fff;font-size:0.74rem;font-weight:700;cursor:${cfg.enabled ? 'pointer' : 'not-allowed'}">${c.shareBtn}</button>
         </div>
       </div>
       <div style="font-size:0.76rem;font-weight:700;color:#065F46;margin-bottom:8px">
         ${c.stats(s.verifiedCount, s.pendingCount, s.activeCouponInr)}${s.rareSeeds ? ` • 🌱 ${s.rareSeeds} Seed` : ''}
       </div>
-      ${!s.referredBy ? `
+      ${!s.referredBy ? (cfg.enabled ? `
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <input id="sgRefInput" type="text" maxlength="16" placeholder="${c.applyPh}" style="flex:1 1 160px;padding:7px 10px;border-radius:9px;border:1px solid #CBD5E1;font-size:0.8rem;background:#fff" />
           <button id="sgRefApplyBtn" type="button" style="padding:7px 14px;border-radius:9px;border:none;background:#0F766E;color:#fff;font-size:0.78rem;font-weight:700;cursor:pointer">${c.applyBtn}</button>
         </div>
-      ` : `<div style="font-size:0.74rem;color:${s.referredVerified ? '#059669' : '#B45309'};font-weight:600">${s.referredVerified ? c.unlockedMsg : `⏳ Referred by ${esc(s.referredBy)} — finish 1 verified task to unlock!`}</div>`}
+      ` : '') : `<div style="font-size:0.74rem;color:${s.referredVerified ? '#059669' : '#B45309'};font-weight:600">${s.referredVerified ? c.unlockedMsg(cfg.couponInr, cfg.rareSeeds) : `⏳ Referred by ${esc(s.referredBy)} — ${s.tasksDoneSinceRef}/${cfg.minTasksRequired} verified tasks done!`}</div>`}
       <div id="sgRefMsg" style="font-size:0.74rem;color:#0F766E;margin-top:6px"></div>
     `;
 
@@ -15333,7 +15678,7 @@ window.SG_GENIUS = (function () {
     });
     document.getElementById('sgRefShareBtn')?.addEventListener('click', async () => {
       const url = getInviteUrl();
-      const text = `Join me on ScrapGenius & turn waste into useful builds! Use my invite code ${s.myCode} to unlock ₹20 Market Coupon + Rare Seed after your 1st verified task: ${url}`;
+      const text = `Join me on ScrapGenius & turn waste into useful builds! Use my invite code ${s.myCode} to unlock ₹${cfg.couponInr} Market Coupon${cfg.rareSeeds ? ` + ${cfg.rareSeeds} Rare Seed` : ''} after ${cfg.minTasksRequired} verified task(s): ${url}`;
       if (navigator.share) {
         try { await navigator.share({ title: 'ScrapGenius Invite', text, url }); return; } catch (_) {}
       }
@@ -15351,6 +15696,7 @@ window.SG_GENIUS = (function () {
   }
 
   window.SG_REFERRAL = {
+    getRefCfg,
     getInviteUrl,
     applyReferralCode,
     onVerifiedTask,
