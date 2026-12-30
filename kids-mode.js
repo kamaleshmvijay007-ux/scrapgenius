@@ -288,24 +288,40 @@ window.SG_KIDS = (function () {
     return 'month';
   }
 
-  // ---------- Voice Buddy ("Kutti Eco") ----------
+  // ---------- Voice Buddy ("Kutti Eco" — Soft, Cute & Gentle) ----------
   let voiceMuted = false;
+  let voiceStyle = 'soft'; // 'soft' | 'playful'
   let lastSpoken = '';
   function speak(text) {
     lastSpoken = String(text || '');
     const bubble = document.getElementById('sgkBuddyText');
     if (bubble) bubble.textContent = lastSpoken;
-    if (voiceMuted || typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
+    if (voiceMuted || typeof window === 'undefined') return false;
+    const langKey = (getProfile() && getProfile().lang) || 'tanglish';
+    if (window.SG_VOICE && typeof window.SG_VOICE.speakCute === 'function') {
+      window.SG_VOICE.speakCute(lastSpoken, langKey, voiceStyle);
+      return true;
+    }
+    if (!('speechSynthesis' in window)) return false;
     try {
       window.speechSynthesis.cancel();
-      const langKey = (getProfile() && getProfile().lang) || 'tanglish';
-      const u = new SpeechSynthesisUtterance(lastSpoken);
+      const cleaned = lastSpoken
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ' ')
+        .replace(/[*#`~_]/g, '')
+        .replace(/\s*\/\s*/g, ' or ')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+      const u = new SpeechSynthesisUtterance(cleaned);
       u.lang = (LANGS[langKey] || LANGS.tanglish).code;
-      u.rate = 0.96;
-      u.pitch = 1.15;
+      u.rate = voiceStyle === 'playful' ? 0.94 : 0.89;
+      u.pitch = voiceStyle === 'playful' ? 1.24 : 1.18;
+      u.volume = 0.90;
       const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-      const match = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(u.lang.slice(0, 2).toLowerCase()));
-      if (match) u.voice = match;
+      const prefix = u.lang.slice(0, 2).toLowerCase();
+      const softMatch =
+        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(prefix) && /google|natural|female|neerja|heera|pallavi|vani|kavya|aditi|samantha/i.test(v.name || '')) ||
+        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(prefix));
+      if (softMatch) u.voice = softMatch;
       window.speechSynthesis.speak(u);
       return true;
     } catch (_) { return false; }
