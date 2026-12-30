@@ -715,6 +715,25 @@
       renderChatMsgs();
       renderGroupTasks();
       renderGroupCalls();
+      // Pull any messages sent from other phones
+      fetch(`${apiBase()}/api/groups/messages?groupId=${encodeURIComponent(grpId)}`)
+        .then((r) => r.json())
+        .then((json) => {
+          const remote = (json && json.messages) || [];
+          if (!remote.length || activeGrpId !== grpId) return;
+          const local = loadJson('sg_grp_msgs_' + grpId, []);
+          const ids = new Set(local.map((m) => m.id));
+          let changed = false;
+          for (const rm of remote) {
+            if (rm && rm.id && !ids.has(rm.id)) {
+              local.push(Object.assign({ reports: 0, hidden: false }, rm));
+              ids.add(rm.id);
+              changed = true;
+            }
+          }
+          if (changed) { saveJson('sg_grp_msgs_' + grpId, local.slice(-60)); renderChatMsgs(); }
+        })
+        .catch(() => {});
     };
 
     document.getElementById('sgGrpJoinLeave').addEventListener('click', () => {
@@ -784,11 +803,17 @@
       if (!activeGrpId || !text) return;
       if (!checkDailyTaskGate()) { err.textContent = '🔒 Complete 1 task today to unlock sending messages.'; return; }
       if (hasBlockedLink(text)) { err.textContent = 'External links are blocked for safety.'; return; }
+      const newMsg = { id: 'M-' + Date.now().toString(36), author: 'Eco Hero', text: text.slice(0, 220), reports: 0, hidden: false, ts: new Date().toISOString() };
       const all = loadJson('sg_grp_msgs_' + activeGrpId, []);
-      all.push({ id: 'M-' + Date.now().toString(36), author: 'Eco Hero', text: text.slice(0, 220), reports: 0, hidden: false, ts: new Date().toISOString() });
+      all.push(newMsg);
       saveJson('sg_grp_msgs_' + activeGrpId, all.slice(-50));
       inp.value = '';
       renderChatMsgs();
+      fetch(`${apiBase()}/api/groups/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ groupId: activeGrpId, author: newMsg.author, text: newMsg.text })
+      }).catch(() => {});
     });
 
     document.getElementById('sgGrpCreateBtn').addEventListener('click', () => {
@@ -800,14 +825,41 @@
       if (hasBlockedLink(name)) { msg.textContent = 'Links are not allowed in group names.'; return; }
       const list = loadJson(TEAMS_KEY, getDefaultTeams());
       const code = type === 'private' ? Math.random().toString(36).slice(2, 8).toUpperCase() : '';
-      list.unshift({ id: 'grp-' + Date.now().toString(36), name: name.slice(0, 40), type, code, goal, progress: 0, unit: 'eco tasks' });
+      const newGrp = { id: 'grp-' + Date.now().toString(36), name: name.slice(0, 40), type, code, goal, progress: 0, unit: 'eco tasks' };
+      list.unshift(newGrp);
       saveJson(TEAMS_KEY, list);
       document.getElementById('sgGrpName').value = '';
       msg.textContent = code ? `✅ Private group created! Invite Code: ${code}` : '✅ Public group created!';
       renderGroups();
+      fetch(`${apiBase()}/api/groups`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newGrp)
+      }).catch(() => {});
     });
 
+    const syncRemoteGroups = async () => {
+      try {
+        const res = await fetch(`${apiBase()}/api/groups`);
+        const json = await res.json();
+        const remote = (json && json.groups) || [];
+        if (!remote.length) return;
+        const local = loadJson(TEAMS_KEY, getDefaultTeams());
+        const ids = new Set(local.map((g) => g.id));
+        let changed = false;
+        for (const rg of remote) {
+          if (rg && rg.id && !ids.has(rg.id)) {
+            local.unshift(rg);
+            ids.add(rg.id);
+            changed = true;
+          }
+        }
+        if (changed) { saveJson(TEAMS_KEY, local); renderGroups(); }
+      } catch (_) {}
+    };
+
     renderGroups();
+    syncRemoteGroups();
     loadLeaderboard();
   }
 
