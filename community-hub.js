@@ -886,6 +886,7 @@
       b.classList.toggle('active', b.getAttribute('data-community-tab') === '1');
     });
     sec.style.display = 'block';
+    try { window.SG_ECO_CUP?.renderEcoCup?.(); } catch (_) {}
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 

@@ -235,6 +235,12 @@
       }
     }
     const res = G.addXp(finalAmount, skillKey, anchorEl);
+    try {
+      if (window.SG_COMMUNITY && typeof window.SG_COMMUNITY.markDailyTaskDone === 'function') window.SG_COMMUNITY.markDailyTaskDone();
+      if (window.SG_CHAT_GATE && typeof window.SG_CHAT_GATE.markTaskDone === 'function') window.SG_CHAT_GATE.markTaskDone();
+      if (window.SG_REFERRAL && typeof window.SG_REFERRAL.onVerifiedTask === 'function') window.SG_REFERRAL.onVerifiedTask();
+      if (window.SG_ECO_CUP && typeof window.SG_ECO_CUP.addVerifiedCredit === 'function') window.SG_ECO_CUP.addVerifiedCredit(1);
+    } catch (_) {}
     if (challengeType) {
       const ch = G.progressChallenge(challengeType);
       if (ch && ch.completed) {
