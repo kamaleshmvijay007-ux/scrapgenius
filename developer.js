@@ -341,7 +341,7 @@
     const tree = MON.checkTreeSync ? MON.checkTreeSync() : { realCount: 0, monthsTracked: 0, currentDigitalStage: 1, maxDigitalStage: 1, synced: true };
     $('devPaceBox').innerHTML = `
       <div class="kpi-card"><span>Journey Day</span><strong>${pace.elapsedDays} / ${pace.fullJourneyDays}d</strong></div>
-      <div class="kpi-card blue"><span>Allowed Max Level</span><strong>Lv.${pace.allowedMaxLevel} / 25</strong></div>
+      <div class="kpi-card blue"><span>Allowed Max Level</span><strong>Lv.${pace.allowedMaxLevel} / 100</strong></div>
       <div class="kpi-card amber"><span>Daily XP / Held</span><strong>${pace.dailyXp}/${pace.maxDailyXp} (${pace.heldXp} held)</strong></div>
       <div class="kpi-card ${tree.synced ? '' : 'red'}"><span>Tree Sync (Digital/Real)</span><strong>Stage ${tree.currentDigitalStage}/${tree.maxDigitalStage} (${tree.realCount}🌳)</strong></div>
     `;
