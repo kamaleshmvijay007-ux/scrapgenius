@@ -60,10 +60,11 @@ const MODULES = [
   'user-live-studio.js',
   'company-hub.js',
   'trust-ai-monitor.js',
+  'vendor-hub.js',
   'app.js'
 ];
 
-const parts = [`/* ScrapGenius Core Bundle (v119) — ${MODULES.length} modules */\n`];
+const parts = [`/* ScrapGenius Core Bundle (v121) — ${MODULES.length} modules */\n`];
 let rawTotal = 0;
 
 for (const file of MODULES) {

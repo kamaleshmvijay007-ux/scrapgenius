@@ -1981,6 +1981,505 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // ---- v121: Hyperlocal Eco Vendor Hub, Blind-Quote Reverse Demand & Dual User/Vendor Fee Engine ----
+  if (!server._sgVendorState) {
+    server._sgVendorState = {
+      pricing: {
+        userServiceFeePct: 5.0,
+        scrapVendorCommPct: 5.0,
+        nurseryVendorCommPct: 8.0,
+        vendorFixedFeeInr: 4.5,
+        deliverySlabs: { nearKm3Inr: 30, midKm7Inr: 50, farKm15Inr: 85 },
+        courierBufferInr: 10,
+        cancelAttemptFeeInr: 25,
+        quoteExpiryMinutes: 120
+      },
+      vendors: new Map([
+        ['VND-SEED-SCRAP', {
+          id: 'VND-SEED-SCRAP',
+          shopName: 'Kaveri Clean Scrap & Craft Supply',
+          category: 'scrap',
+          city: 'Chennai',
+          area: 'Anna Nagar',
+          address: 'Anna Nagar West (Verified Hub)',
+          eWasteAuthorized: false,
+          verified: true,
+          trustedTier: true,
+          isOpen: true,
+          strikes: 0,
+          status: 'APPROVED',
+          catalog: [
+            { id: 'c1', name: 'Clean Glass Jars (Pack of 10)', priceInr: 120, unit: 'pack', inStock: true },
+            { id: 'c2', name: 'Sorted Kraft Cardboard Sheets (5 kg)', priceInr: 110, unit: '5 kg', inStock: true },
+            { id: 'c3', name: 'Upcycled PVC Pipe Cut Pieces', priceInr: 95, unit: 'bundle', inStock: true }
+          ],
+          rating: 4.8,
+          createdAt: '2026-12-20T08:00:00.000Z'
+        }],
+        ['VND-SEED-NURS', {
+          id: 'VND-SEED-NURS',
+          shopName: 'Pasumai Native Nursery',
+          category: 'nursery',
+          city: 'Chennai',
+          area: 'Velachery',
+          address: 'Velachery Eco Corner (Verified Hub)',
+          eWasteAuthorized: false,
+          verified: true,
+          trustedTier: true,
+          isOpen: true,
+          strikes: 0,
+          status: 'APPROVED',
+          catalog: [
+            { id: 'n1', name: 'Native Neem Sapling (2 ft)', priceInr: 90, unit: 'sapling', inStock: true },
+            { id: 'n2', name: 'Organic Cocopeat Block (5 kg)', priceInr: 160, unit: '5 kg', inStock: true },
+            { id: 'n3', name: 'Clay Planter Pot + Seed Starter', priceInr: 140, unit: 'set', inStock: true }
+          ],
+          rating: 4.9,
+          createdAt: '2026-12-21T08:00:00.000Z'
+        }]
+      ]),
+      requests: new Map(),
+      quotes: new Map(),
+      vendorOrders: new Map(),
+      ledgerBuckets: {
+        VENDOR_ESCROW: 0,
+        PLATFORM_FEE: 0,
+        DONATION_FUND: 0
+      }
+    };
+  }
+  const vState = server._sgVendorState;
+
+  const hasBannedScrap = (txt) => /\b(acid|battery|batteries|medical\s*waste|syringe|hospital\s*waste|cfl|mercury|asbestos|toxic|explosive|radioactive|stolen|manhole|railway\s*cable|eb\s*wire)\b/i.test(String(txt || ''));
+  const hasContactBypass = (txt) => /(?:\b\d{10}\b|\+91[\s-]?\d{10}|[a-z0-9._-]+@(?:ybl|okaxis|okicici|oksbi|okhdfcbank|paytm|ibl|axl|upi|icici|sbi|axisbank|hdfcbank|kotak)\b|wa\.me|t\.me|bit\.ly|tinyurl\.|https?:\/\/|call\s*me|whatsapp\s*me|dm\s*me)/i.test(String(txt || ''));
+
+  const calcVendorSettlement = ({ itemPriceInr, category = 'nursery', distanceKm = 4 }) => {
+    const vp = vState.pricing;
+    const rawP = toPaisa(itemPriceInr);
+    if (rawP < toPaisa(20)) return { invalid: true, error: 'Minimum item price is ₹20.00.' };
+    const dist = Math.max(0, Math.min(25, Number(distanceKm) || 3));
+    const delivInr = dist <= 3 ? vp.deliverySlabs.nearKm3Inr : dist <= 7 ? vp.deliverySlabs.midKm7Inr : vp.deliverySlabs.farKm15Inr;
+    const commPct = category === 'scrap' ? vp.scrapVendorCommPct : vp.nurseryVendorCommPct;
+    const userSvcP = Math.round(rawP * (vp.userServiceFeePct / 100));
+    const delivP = toPaisa(delivInr);
+    const bufP = toPaisa(vp.courierBufferInr);
+    const vendorCommP = Math.round(rawP * (commPct / 100));
+    const vendorFixP = toPaisa(vp.vendorFixedFeeInr);
+    const buyerTotalP = rawP + userSvcP + delivP + bufP;
+    const vendorPayoutP = Math.max(0, rawP - vendorCommP - vendorFixP);
+    const platformGrossP = userSvcP + vendorCommP + vendorFixP + bufP;
+    return {
+      invalid: false,
+      itemPriceInr: fromPaisa(rawP),
+      distanceKm: dist,
+      deliveryFeeInr: fromPaisa(delivP),
+      courierBufferInr: fromPaisa(bufP),
+      userServiceFeeInr: fromPaisa(userSvcP),
+      vendorCommPct: commPct,
+      vendorCommInr: fromPaisa(vendorCommP),
+      vendorFixedFeeInr: fromPaisa(vendorFixP),
+      buyerTotalInr: fromPaisa(buyerTotalP),
+      vendorPayoutInr: fromPaisa(vendorPayoutP),
+      platformGrossInr: fromPaisa(platformGrossP),
+      // Exact-paisa invariant: buyerTotal === vendorPayout + platformGross + deliveryBase
+      balanced: buyerTotalP === (vendorPayoutP + platformGrossP + delivP)
+    };
+  };
+
+  // Public: List verified & active vendors (ZERO phone/bank/PII leaked)
+  if (req.method === 'GET' && url === '/api/vendors') {
+    const qUrl = new URL(req.url || '/api/vendors', 'http://localhost');
+    const cat = String(qUrl.searchParams.get('category') || 'all').toLowerCase();
+    const city = String(qUrl.searchParams.get('city') || '').trim().toLowerCase();
+    const list = Array.from(vState.vendors.values())
+      .filter((v) => v.status === 'APPROVED')
+      .filter((v) => cat === 'all' || v.category === cat)
+      .filter((v) => !city || String(v.city || '').toLowerCase().includes(city))
+      .map((v) => ({
+        id: v.id,
+        shopName: v.shopName,
+        category: v.category,
+        city: v.city,
+        area: v.area,
+        eWasteAuthorized: Boolean(v.eWasteAuthorized),
+        verified: Boolean(v.verified),
+        trustedTier: Boolean(v.trustedTier),
+        isOpen: Boolean(v.isOpen),
+        rating: v.rating || 4.7,
+        catalog: v.catalog || []
+      }));
+    return origSendJson(200, {
+      ok: true,
+      vendors: list,
+      pricing: vState.pricing,
+      slots: ['Morning 8–11 AM', 'Evening 4–7 PM']
+    });
+  }
+
+  // Public: Apply as Local Scrap Shop or Nursery Vendor (always PENDING — manual Dev KYC only!)
+  if (req.method === 'POST' && url === '/api/vendors/apply') {
+    const body = await readBody(req);
+    const rawCheck = `${body.shopName || ''} ${body.area || ''} ${body.notes || ''}`;
+    if (/(<\s*script|javascript:|onerror\s*=|bit\.ly|tinyurl\.|t\.me|wa\.me)/i.test(rawCheck)) {
+      logEvent('VENDOR_BLOCK', `Blocked unsafe vendor application from ${ip}`);
+      return origSendJson(400, { ok: false, error: 'Unsafe script or shortened links blocked.' });
+    }
+    if (hasBannedScrap(rawCheck)) {
+      logEvent('VENDOR_BANNED_BLOCK', `Blocked hazardous/banned item in vendor apply from ${ip}`);
+      return origSendJson(400, { ok: false, error: 'Hazardous or banned scrap items are not permitted.' });
+    }
+    const shopName = cleanStr(body.shopName, 80);
+    const category = body.category === 'scrap' ? 'scrap' : 'nursery';
+    const city = cleanStr(body.city || 'Chennai', 40);
+    const area = cleanStr(body.area || '', 60);
+    const contactRef = cleanStr(body.contactRef || '', 60); // Private — never exposed in GET /api/vendors
+    if (!shopName || shopName.length < 3) return origSendJson(400, { ok: false, error: 'Shop name is required (min 3 chars).' });
+    const id = 'VND-' + Date.now().toString(36).toUpperCase().slice(-5) + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
+    const rec = {
+      id,
+      shopName,
+      category,
+      city,
+      area,
+      contactRef,
+      eWasteAuthorized: Boolean(body.eWasteAuthorized),
+      verified: false,
+      trustedTier: false,
+      isOpen: true,
+      strikes: 0,
+      status: 'PENDING',
+      catalog: [],
+      rating: 5.0,
+      createdAt: new Date().toISOString()
+    };
+    vState.vendors.set(id, rec);
+    sbInsert('sg_posts', { id, kind: 'vendor_kyc', data: rec });
+    logEvent('VENDOR_APPLY', `New ${category} vendor KYC pending: ${shopName} (${city})`, id);
+    return origSendJson(201, { ok: true, id, status: 'PENDING' });
+  }
+
+  // Public: Toggle Vendor Open/Closed status (low-tech vendor mode)
+  if (req.method === 'POST' && url === '/api/vendors/toggle-open') {
+    const body = await readBody(req);
+    const v = vState.vendors.get(String(body.vendorId || ''));
+    if (!v || v.status !== 'APPROVED') return origSendJson(404, { ok: false, error: 'Approved vendor not found.' });
+    v.isOpen = Boolean(body.isOpen);
+    return origSendJson(200, { ok: true, vendorId: v.id, isOpen: v.isOpen });
+  }
+
+  // Public: Reverse Demand Board — list open "I Need This!" requests (BLIND quotes!)
+  if (req.method === 'GET' && url === '/api/vendors/requests') {
+    const qUrl = new URL(req.url || '/api/vendors/requests', 'http://localhost');
+    const viewerVendorId = String(qUrl.searchParams.get('vendorId') || '').trim();
+    const ownerRef = String(qUrl.searchParams.get('ownerRef') || '').trim();
+    const now = Date.now();
+    const list = Array.from(vState.requests.values())
+      .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0))
+      .map((r) => {
+        const expired = r.status === 'OPEN' && now > r.expiresAtMs;
+        if (expired) r.status = 'EXPIRED';
+        const qList = Array.from(vState.quotes.values()).filter((q) => q.requestId === r.id);
+        const canSeeAllPrices = Boolean(ownerRef && r.ownerRef && ownerRef === r.ownerRef);
+        return {
+          id: r.id,
+          itemSummary: r.itemSummary,
+          category: r.category,
+          city: r.city,
+          area: r.area,
+          budgetInr: r.budgetInr,
+          deliverySlot: r.deliverySlot,
+          distanceKm: r.distanceKm,
+          status: r.status,
+          expiresAt: r.expiresAt,
+          quoteCount: qList.length,
+          quotes: qList
+            .filter((q) => canSeeAllPrices || (viewerVendorId && q.vendorId === viewerVendorId))
+            .map((q) => ({
+              id: q.id,
+              vendorId: q.vendorId,
+              vendorName: q.vendorName,
+              priceInr: q.priceInr,
+              etaText: q.etaText,
+              note: q.note,
+              status: q.status
+            }))
+        };
+      });
+    return origSendJson(200, { ok: true, requests: list });
+  }
+
+  // Public: Post a new "I Need This!" request (2h expiry + banned scrap + contact anti-bypass shield)
+  if (req.method === 'POST' && url === '/api/vendors/requests') {
+    const body = await readBody(req);
+    const rawItem = String(body.itemSummary || '');
+    if (hasBannedScrap(rawItem)) {
+      logEvent('VENDOR_BANNED_BLOCK', `Blocked banned scrap request from ${ip}`);
+      return origSendJson(400, { ok: false, error: 'Hazardous, medical, battery, or stolen items are strictly banned.' });
+    }
+    if (hasContactBypass(rawItem)) {
+      logEvent('VENDOR_BYPASS_BLOCK', `Blocked phone/UPI/link in need request from ${ip}`);
+      return origSendJson(400, { ok: false, error: 'Phone numbers, UPI IDs, and external links are blocked for safety.' });
+    }
+    const itemSummary = cleanStr(rawItem, 180);
+    if (!itemSummary || itemSummary.length < 4) return origSendJson(400, { ok: false, error: 'Describe what you need (min 4 chars).' });
+    const category = body.category === 'scrap' ? 'scrap' : 'nursery';
+    const budgetInr = Math.max(20, Math.min(50000, Math.round(Number(body.budgetInr || 300))));
+    const distanceKm = Math.max(0.5, Math.min(15, Number(body.distanceKm || 4)));
+    const deliverySlot = body.deliverySlot === 'Evening 4–7 PM' ? 'Evening 4–7 PM' : 'Morning 8–11 AM';
+    const expiryMs = Date.now() + Number(vState.pricing.quoteExpiryMinutes || 120) * 60 * 1000;
+    const id = 'REQ-' + Date.now().toString(36).toUpperCase().slice(-5) + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
+    const rec = {
+      id,
+      itemSummary,
+      category,
+      city: cleanStr(body.city || 'Chennai', 40),
+      area: cleanStr(body.area || 'Anna Nagar', 50),
+      budgetInr,
+      distanceKm,
+      deliverySlot,
+      ownerRef: cleanStr(body.ownerRef || ('anon-' + ip), 50),
+      status: 'OPEN',
+      createdAtMs: Date.now(),
+      expiresAtMs: expiryMs,
+      expiresAt: new Date(expiryMs).toISOString()
+    };
+    vState.requests.set(id, rec);
+    logEvent('DEMAND_POSTED', `Reverse demand ${category}: ${itemSummary.slice(0, 60)}`, id);
+    return origSendJson(201, { ok: true, request: { ...rec, quoteCount: 0 } });
+  }
+
+  // Public: Submit a Blind Quote to an open request (anti-bypass phone/UPI shield!)
+  if (req.method === 'POST' && url === '/api/vendors/quotes') {
+    const body = await readBody(req);
+    const reqRec = vState.requests.get(String(body.requestId || ''));
+    if (!reqRec || reqRec.status !== 'OPEN' || Date.now() > reqRec.expiresAtMs) {
+      return origSendJson(400, { ok: false, error: 'Request is closed or expired.' });
+    }
+    const vendor = vState.vendors.get(String(body.vendorId || ''));
+    if (!vendor || vendor.status !== 'APPROVED') return origSendJson(403, { ok: false, error: 'Only approved verified vendors can quote.' });
+    if (!vendor.isOpen) return origSendJson(400, { ok: false, error: 'Shop is currently marked Closed.' });
+    const rawNote = String(body.note || '');
+    if (hasContactBypass(rawNote)) {
+      logEvent('VENDOR_BYPASS_BLOCK', `Blocked contact/UPI leak in vendor quote from ${vendor.id}`);
+      return origSendJson(400, { ok: false, error: 'Do not share phone numbers, UPI IDs, or external links in quotes.' });
+    }
+    const priceInr = Math.max(20, Math.min(50000, Math.round(Number(body.priceInr || 0) * 100) / 100));
+    if (!priceInr) return origSendJson(400, { ok: false, error: 'Valid quote price required.' });
+    const id = 'QT-' + Date.now().toString(36).toUpperCase().slice(-5) + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
+    const quote = {
+      id,
+      requestId: reqRec.id,
+      vendorId: vendor.id,
+      vendorName: vendor.shopName,
+      priceInr,
+      etaText: cleanStr(body.etaText || reqRec.deliverySlot, 40),
+      note: cleanStr(rawNote, 140),
+      status: 'SUBMITTED',
+      createdAt: new Date().toISOString()
+    };
+    vState.quotes.set(id, quote);
+    logEvent('VENDOR_QUOTE', `${vendor.shopName} quoted ₹${priceInr} for ${reqRec.id}`, id);
+    return origSendJson(201, { ok: true, quote });
+  }
+
+  // Public: Accept quote (or direct catalog order) -> Dual Fee Escrow Hold + 4-digit Handover OTP!
+  if (req.method === 'POST' && url === '/api/vendors/orders/accept') {
+    const body = await readBody(req);
+    let itemPriceInr = 0, category = 'nursery', distanceKm = Number(body.distanceKm || 4), vendorId = '', title = '', requestId = null, quoteId = null;
+    if (body.quoteId) {
+      const q = vState.quotes.get(String(body.quoteId));
+      if (!q || q.status !== 'SUBMITTED') return origSendJson(404, { ok: false, error: 'Quote not available.' });
+      const r = vState.requests.get(q.requestId);
+      if (!r || r.status !== 'OPEN') return origSendJson(400, { ok: false, error: 'Request already closed.' });
+      q.status = 'ACCEPTED';
+      r.status = 'MATCHED';
+      itemPriceInr = q.priceInr;
+      category = r.category;
+      distanceKm = r.distanceKm;
+      vendorId = q.vendorId;
+      title = r.itemSummary;
+      requestId = r.id;
+      quoteId = q.id;
+    } else {
+      const v = vState.vendors.get(String(body.vendorId || ''));
+      if (!v || v.status !== 'APPROVED') return origSendJson(404, { ok: false, error: 'Approved vendor not found.' });
+      category = v.category;
+      vendorId = v.id;
+      itemPriceInr = Number(body.itemPriceInr || 0);
+      title = cleanStr(body.title || 'Vendor Order', 120);
+    }
+    const vendor = vState.vendors.get(vendorId);
+    const settlement = calcVendorSettlement({ itemPriceInr, category, distanceKm });
+    if (settlement.invalid || !settlement.balanced) {
+      return origSendJson(400, { ok: false, error: settlement.error || 'Settlement imbalance rejected.' });
+    }
+    const otp = String(crypto.randomInt(1000, 10000));
+    const otpSalt = crypto.randomBytes(8).toString('hex');
+    const otpHash = crypto.createHash('sha256').update(`${otpSalt}:${otp}`).digest('hex');
+    const orderId = 'VORD-' + Date.now().toString(36).toUpperCase().slice(-5) + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
+    const holdHours = vendor && vendor.trustedTier ? 24 : 48; // T+1 fast payout for trusted vendors, 48h for new!
+    const vOrd = {
+      id: orderId,
+      requestId,
+      quoteId,
+      vendorId,
+      vendorName: vendor ? vendor.shopName : 'Verified Vendor',
+      category,
+      title,
+      settlement,
+      ledgerBucket: 'VENDOR_ESCROW',
+      otpSalt,
+      otpHash,
+      otpFails: 0,
+      status: 'ESCROW_HOLD',
+      payoutHoldHours: holdHours,
+      weightAdjusted: false,
+      scalePhotoVerified: false,
+      createdAt: new Date().toISOString()
+    };
+    vState.vendorOrders.set(orderId, vOrd);
+    vState.ledgerBuckets.VENDOR_ESCROW = Math.round((vState.ledgerBuckets.VENDOR_ESCROW + settlement.vendorPayoutInr) * 100) / 100;
+    vState.ledgerBuckets.PLATFORM_FEE = Math.round((vState.ledgerBuckets.PLATFORM_FEE + settlement.platformGrossInr) * 100) / 100;
+    logEvent('VENDOR_ORDER_ESCROW', `Order ${orderId} ₹${settlement.buyerTotalInr} (Dev margin ₹${settlement.platformGrossInr})`, orderId);
+    return origSendJson(201, {
+      ok: true,
+      order: {
+        id: vOrd.id,
+        vendorId: vOrd.vendorId,
+        vendorName: vOrd.vendorName,
+        title: vOrd.title,
+        category: vOrd.category,
+        status: vOrd.status,
+        payoutHoldHours: holdHours,
+        settlement: vOrd.settlement,
+        handoverOtp: otp // Shown ONLY to buyer upon order creation!
+      }
+    });
+  }
+
+  // Public: Weight / Quality Mismatch Price Adjustment (scale photo + buyer confirmation!)
+  if (req.method === 'POST' && url === '/api/vendors/orders/adjust') {
+    const body = await readBody(req);
+    const vOrd = vState.vendorOrders.get(String(body.orderId || ''));
+    if (!vOrd || vOrd.status !== 'ESCROW_HOLD') return origSendJson(404, { ok: false, error: 'Active Escrow order not found.' });
+    if (!body.scalePhotoConfirmed) return origSendJson(400, { ok: false, error: 'Digital weighing scale photo confirmation is required.' });
+    const newPrice = Number(body.revisedItemPriceInr || 0);
+    const newSettle = calcVendorSettlement({ itemPriceInr: newPrice, category: vOrd.category, distanceKm: vOrd.settlement.distanceKm });
+    if (newSettle.invalid || !newSettle.balanced) return origSendJson(400, { ok: false, error: 'Invalid revised price.' });
+    const oldEscrow = vOrd.settlement.vendorPayoutInr;
+    const oldFee = vOrd.settlement.platformGrossInr;
+    vOrd.settlement = newSettle;
+    vOrd.weightAdjusted = true;
+    vOrd.scalePhotoVerified = true;
+    vOrd.adjustReason = cleanStr(body.reason || 'Weight/quality adjusted after weighing', 120);
+    vState.ledgerBuckets.VENDOR_ESCROW = Math.max(0, Math.round((vState.ledgerBuckets.VENDOR_ESCROW - oldEscrow + newSettle.vendorPayoutInr) * 100) / 100);
+    vState.ledgerBuckets.PLATFORM_FEE = Math.max(0, Math.round((vState.ledgerBuckets.PLATFORM_FEE - oldFee + newSettle.platformGrossInr) * 100) / 100);
+    logEvent('VENDOR_WEIGHT_ADJUST', `Revised ${vOrd.id} to ₹${newSettle.itemPriceInr} (scale photo verified)`, vOrd.id);
+    return origSendJson(200, { ok: true, orderId: vOrd.id, settlement: newSettle, adjustReason: vOrd.adjustReason });
+  }
+
+  // Public: Complete delivery / pickup by verifying 4-digit Handover OTP (5-strike lockout!)
+  if (req.method === 'POST' && url === '/api/vendors/orders/complete') {
+    const body = await readBody(req);
+    const vOrd = vState.vendorOrders.get(String(body.orderId || ''));
+    if (!vOrd || vOrd.status !== 'ESCROW_HOLD') return origSendJson(404, { ok: false, error: 'Active Escrow order not found.' });
+    if (vOrd.otpFails >= 5) return origSendJson(429, { ok: false, error: 'Too many wrong OTP attempts. Order locked for Support review.' });
+    const cand = crypto.createHash('sha256').update(`${vOrd.otpSalt}:${String(body.otp || '').trim()}`).digest('hex');
+    const a = Buffer.from(cand), b = Buffer.from(vOrd.otpHash);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      vOrd.otpFails += 1;
+      return origSendJson(401, { ok: false, error: 'Incorrect handover OTP.' });
+    }
+    vOrd.status = 'DELIVERED';
+    vOrd.deliveredAt = new Date().toISOString();
+    vOrd.payoutReleaseAt = new Date(Date.now() + vOrd.payoutHoldHours * 3600 * 1000).toISOString();
+    logEvent('VENDOR_DELIVERED', `OTP verified handover complete for ${vOrd.id} (payout release +${vOrd.payoutHoldHours}h)`, vOrd.id);
+    return origSendJson(200, { ok: true, orderId: vOrd.id, status: 'DELIVERED', payoutReleaseAt: vOrd.payoutReleaseAt });
+  }
+
+  // Public: Cancel / No-Show Strike / Damaged-Plant 24h Dispute
+  if (req.method === 'POST' && url === '/api/vendors/orders/cancel') {
+    const body = await readBody(req);
+    const vOrd = vState.vendorOrders.get(String(body.orderId || ''));
+    if (!vOrd) return origSendJson(404, { ok: false, error: 'Order not found.' });
+    const reason = String(body.reason || 'buyer_cancel');
+    if (reason === 'damaged_plant') {
+      vOrd.status = 'DISPUTE_HOLD';
+      vOrd.disputeNote = cleanStr(body.note || 'Plant damaged in transit — 24h photo review', 160);
+      logEvent('VENDOR_DISPUTE', `Damaged plant dispute opened for ${vOrd.id}`, vOrd.id);
+      return origSendJson(200, { ok: true, orderId: vOrd.id, status: vOrd.status, attemptFeeInr: 0 });
+    }
+    if (reason === 'vendor_noshow') {
+      vOrd.status = 'CANCELLED_NOSHOW';
+      const v = vState.vendors.get(vOrd.vendorId);
+      if (v) {
+        v.strikes = (v.strikes || 0) + 1;
+        if (v.strikes >= 3) v.status = 'SUSPENDED';
+      }
+      logEvent('VENDOR_NOSHOW', `Vendor no-show on ${vOrd.id} (strike ${v ? v.strikes : 1})`, vOrd.id);
+      return origSendJson(200, { ok: true, orderId: vOrd.id, status: vOrd.status, attemptFeeInr: 0, vendorSuspended: Boolean(v && v.status === 'SUSPENDED') });
+    }
+    vOrd.status = 'CANCELLED';
+    const fee = body.vendorDispatched ? Number(vState.pricing.cancelAttemptFeeInr || 25) : 0;
+    logEvent('VENDOR_CANCEL', `Order ${vOrd.id} cancelled (attempt fee ₹${fee})`, vOrd.id);
+    return origSendJson(200, { ok: true, orderId: vOrd.id, status: 'CANCELLED', attemptFeeInr: fee });
+  }
+
+  // Developer PIN-protected Vendor Hub Control Routes
+  if (url === '/api/dev/vendors' || url === '/api/dev/vendors/review' || url === '/api/dev/vendors/pricing') {
+    const fRec = devFailMap.get(ip) || { count: 0, lockUntil: 0 };
+    if (fRec.lockUntil && Date.now() < fRec.lockUntil) {
+      return origSendJson(429, { ok: false, error: 'Too many failed PIN attempts. Try again in 15 minutes.' });
+    }
+    const pin = String(req.headers['x-dev-pin'] || '');
+    const pinBuf = Buffer.from(pin), devBuf = Buffer.from(String(DEV_PIN));
+    if (pinBuf.length !== devBuf.length || !crypto.timingSafeEqual(pinBuf, devBuf)) {
+      fRec.count += 1;
+      if (fRec.count >= 5) fRec.lockUntil = Date.now() + 15 * 60 * 1000;
+      devFailMap.set(ip, fRec);
+      logEvent('DEV_AUTH_FAIL', `Rejected ${url} from ${ip}`);
+      return origSendJson(401, { ok: false, error: 'Unauthorized Developer PIN.' });
+    }
+    devFailMap.delete(ip);
+    if (req.method === 'GET' && url === '/api/dev/vendors') {
+      return origSendJson(200, {
+        ok: true,
+        pricing: vState.pricing,
+        ledgerBuckets: vState.ledgerBuckets,
+        vendors: Array.from(vState.vendors.values()),
+        requestsCount: vState.requests.size,
+        orders: Array.from(vState.vendorOrders.values()).map((o) => ({
+          id: o.id, vendorName: o.vendorName, title: o.title, status: o.status,
+          buyerTotalInr: o.settlement.buyerTotalInr, vendorPayoutInr: o.settlement.vendorPayoutInr,
+          platformGrossInr: o.settlement.platformGrossInr, weightAdjusted: o.weightAdjusted, payoutHoldHours: o.payoutHoldHours
+        }))
+      });
+    }
+    if (req.method === 'POST' && url === '/api/dev/vendors/review') {
+      const body = await readBody(req);
+      const v = vState.vendors.get(String(body.vendorId || ''));
+      if (!v) return origSendJson(404, { ok: false, error: 'Vendor not found.' });
+      const act = String(body.action || 'APPROVE').toUpperCase();
+      if (act === 'APPROVE') { v.status = 'APPROVED'; v.verified = true; v.strikes = 0; }
+      else if (act === 'SUSPEND') { v.status = 'SUSPENDED'; }
+      else if (act === 'TRUST') { v.trustedTier = true; }
+      else { v.status = 'REJECTED'; }
+      logEvent('VENDOR_REVIEW', `${v.shopName} marked ${v.status} (trusted=${v.trustedTier})`, v.id);
+      return origSendJson(200, { ok: true, vendor: v });
+    }
+    if (req.method === 'POST' && url === '/api/dev/vendors/pricing') {
+      const body = await readBody(req);
+      const vp = vState.pricing;
+      if (Number.isFinite(Number(body.userServiceFeePct))) vp.userServiceFeePct = Math.max(0, Math.min(25, Number(body.userServiceFeePct)));
+      if (Number.isFinite(Number(body.scrapVendorCommPct))) vp.scrapVendorCommPct = Math.max(0, Math.min(25, Number(body.scrapVendorCommPct)));
+      if (Number.isFinite(Number(body.nurseryVendorCommPct))) vp.nurseryVendorCommPct = Math.max(0, Math.min(25, Number(body.nurseryVendorCommPct)));
+      if (Number.isFinite(Number(body.vendorFixedFeeInr))) vp.vendorFixedFeeInr = Math.max(0, Math.min(100, Number(body.vendorFixedFeeInr)));
+      if (Number.isFinite(Number(body.courierBufferInr))) vp.courierBufferInr = Math.max(0, Math.min(100, Number(body.courierBufferInr)));
+      logEvent('VENDOR_PRICING_UPDATED', `Updated vendor dual-fee slabs (${vp.userServiceFeePct}% / ${vp.scrapVendorCommPct}% / ${vp.nurseryVendorCommPct}%)`);
+      return origSendJson(200, { ok: true, pricing: vp });
+    }
+  }
+
   return origSendJson(404, { ok: false, error: 'Not found' });
 });
 
