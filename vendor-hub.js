@@ -168,7 +168,7 @@ window.SG_VENDORS = (function () {
         body.innerHTML = `
           <form id="sgVhReqForm" style="background:#fff;border:1px solid #86EFAC;border-radius:14px;padding:12px;margin-bottom:12px;display:grid;gap:7px">
             <strong style="font-size:.88rem;color:#0F5132">🙋 Post "I Need This!" (Blind Quotes • 2h Expiry)</strong>
-            <input id="sgVrItem" type="text" required maxlength="180" placeholder="e.g. 15 clean glass bottles + 2 Neem saplings" style="padding:8px 10px;border-radius:9px;border:1px solid #CBD5E1;font-size:.82rem" />
+            <input id="sgVrItem" type="text" required maxlength="180" placeholder="e.g. 10 glass jars, 2 Neem saplings" style="padding:8px 10px;border-radius:9px;border:1px solid #CBD5E1;font-size:.82rem" />
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px">
               <select id="sgVrCat" style="padding:7px;border-radius:9px;border:1px solid #CBD5E1;font-size:.79rem;background:#fff">
                 <option value="nursery">🌱 Nursery</option>
@@ -252,8 +252,8 @@ window.SG_VENDORS = (function () {
           <form id="sgVendorApplyForm" style="background:#fff;border:1px solid #CBD5E1;border-radius:14px;padding:12px;display:grid;gap:7px">
             <strong style="font-size:.9rem;color:#0F5132">📝 Register Your Scrap Shop / Nursery (KYC Manual Approval)</strong>
             <input id="sgVaName" type="text" required maxlength="80" placeholder="Shop / Nursery Name" style="padding:8px 10px;border-radius:9px;border:1px solid #CBD5E1;font-size:.82rem" />
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px">
-              <select id="sgVaCat" style="padding:8px;border-radius:9px;border:1px solid #CBD5E1;font-size:.8rem;background:#fff">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px">
+              <select id="sgVaCat" style="padding:8px;border-radius:9px;border:1px solid #CBD5E1;font-size:.8rem;background:#fff;width:100%;box-sizing:border-box">
                 <option value="scrap">♻️ Local Scrap Shop</option>
                 <option value="nursery">🌱 Nursery Vendor</option>
               </select>

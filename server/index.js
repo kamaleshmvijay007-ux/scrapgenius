@@ -81,9 +81,14 @@ const hydrationState = {
   configKids: null,
   configPriceHub: null,
   configCompany: null,
+  vendorPricing: null,
   kidsFamilies: new Map(),
   pledges: new Map(),
-  partnerApps: new Map()
+  partnerApps: new Map(),
+  vendors: new Map(),
+  vendorRequests: new Map(),
+  vendorQuotes: new Map(),
+  vendorOrders: new Map()
 };
 
 // In-memory store (synced to Supabase REST tables when SUPABASE_URL & SUPABASE_ANON_KEY are configured)
@@ -2047,6 +2052,19 @@ const server = http.createServer(async (req, res) => {
         DONATION_FUND: 0
       }
     };
+    if (hydrationState.vendorPricing && typeof hydrationState.vendorPricing === 'object') {
+      server._sgVendorState.pricing = { ...server._sgVendorState.pricing, ...hydrationState.vendorPricing };
+    }
+    hydrationState.vendors.forEach((v, k) => server._sgVendorState.vendors.set(k, v));
+    hydrationState.vendorRequests.forEach((v, k) => server._sgVendorState.requests.set(k, v));
+    hydrationState.vendorQuotes.forEach((v, k) => server._sgVendorState.quotes.set(k, v));
+    hydrationState.vendorOrders.forEach((v, k) => {
+      server._sgVendorState.vendorOrders.set(k, v);
+      if (v && v.settlement && v.status !== 'CANCELLED' && v.status !== 'CANCELLED_NOSHOW') {
+        server._sgVendorState.ledgerBuckets.VENDOR_ESCROW = Math.round((server._sgVendorState.ledgerBuckets.VENDOR_ESCROW + Number(v.settlement.vendorPayoutInr || 0)) * 100) / 100;
+        server._sgVendorState.ledgerBuckets.PLATFORM_FEE = Math.round((server._sgVendorState.ledgerBuckets.PLATFORM_FEE + Number(v.settlement.platformGrossInr || 0)) * 100) / 100;
+      }
+    });
   }
   const vState = server._sgVendorState;
 
@@ -2244,6 +2262,7 @@ const server = http.createServer(async (req, res) => {
       expiresAt: new Date(expiryMs).toISOString()
     };
     vState.requests.set(id, rec);
+    sbInsert('sg_posts', { id, kind: 'vendor_req', data: rec });
     logEvent('DEMAND_POSTED', `Reverse demand ${category}: ${itemSummary.slice(0, 60)}`, id);
     return origSendJson(201, { ok: true, request: { ...rec, quoteCount: 0 } });
   }
@@ -2278,6 +2297,7 @@ const server = http.createServer(async (req, res) => {
       createdAt: new Date().toISOString()
     };
     vState.quotes.set(id, quote);
+    sbInsert('sg_posts', { id, kind: 'vendor_quote', data: quote });
     logEvent('VENDOR_QUOTE', `${vendor.shopName} quoted ₹${priceInr} for ${reqRec.id}`, id);
     return origSendJson(201, { ok: true, quote });
   }
@@ -2340,6 +2360,7 @@ const server = http.createServer(async (req, res) => {
     vState.vendorOrders.set(orderId, vOrd);
     vState.ledgerBuckets.VENDOR_ESCROW = Math.round((vState.ledgerBuckets.VENDOR_ESCROW + settlement.vendorPayoutInr) * 100) / 100;
     vState.ledgerBuckets.PLATFORM_FEE = Math.round((vState.ledgerBuckets.PLATFORM_FEE + settlement.platformGrossInr) * 100) / 100;
+    sbInsert('sg_posts', { id: orderId, kind: 'vendor_order', data: vOrd });
     logEvent('VENDOR_ORDER_ESCROW', `Order ${orderId} ₹${settlement.buyerTotalInr} (Dev margin ₹${settlement.platformGrossInr})`, orderId);
     return origSendJson(201, {
       ok: true,
@@ -2475,6 +2496,7 @@ const server = http.createServer(async (req, res) => {
       if (Number.isFinite(Number(body.nurseryVendorCommPct))) vp.nurseryVendorCommPct = Math.max(0, Math.min(25, Number(body.nurseryVendorCommPct)));
       if (Number.isFinite(Number(body.vendorFixedFeeInr))) vp.vendorFixedFeeInr = Math.max(0, Math.min(100, Number(body.vendorFixedFeeInr)));
       if (Number.isFinite(Number(body.courierBufferInr))) vp.courierBufferInr = Math.max(0, Math.min(100, Number(body.courierBufferInr)));
+      sbInsert('sg_posts', { id: 'cfg-vp-' + Date.now().toString(36) + '-' + crypto.randomBytes(2).toString('hex').toUpperCase(), kind: 'config_vendor_pricing', data: vp });
       logEvent('VENDOR_PRICING_UPDATED', `Updated vendor dual-fee slabs (${vp.userServiceFeePct}% / ${vp.scrapVendorCommPct}% / ${vp.nurseryVendorCommPct}%)`);
       return origSendJson(200, { ok: true, pricing: vp });
     }
@@ -2544,6 +2566,27 @@ async function hydrateFromSupabase() {
         if (aid) {
           hydrationState.partnerApps.set(aid, r.data);
           if (server._sgPartnerApps && !server._sgPartnerApps.has(aid)) server._sgPartnerApps.set(aid, r.data);
+        }
+      } else if (k === 'config_vendor_pricing' && typeof r.data === 'object') {
+        hydrationState.vendorPricing = r.data;
+        if (server._sgVendorState) server._sgVendorState.pricing = { ...server._sgVendorState.pricing, ...r.data };
+      } else if (k === 'vendor_kyc' && r.data.id) {
+        hydrationState.vendors.set(r.data.id, r.data);
+        if (server._sgVendorState) server._sgVendorState.vendors.set(r.data.id, r.data);
+      } else if (k === 'vendor_req' && r.data.id) {
+        hydrationState.vendorRequests.set(r.data.id, r.data);
+        if (server._sgVendorState) server._sgVendorState.requests.set(r.data.id, r.data);
+      } else if (k === 'vendor_quote' && r.data.id) {
+        hydrationState.vendorQuotes.set(r.data.id, r.data);
+        if (server._sgVendorState) server._sgVendorState.quotes.set(r.data.id, r.data);
+      } else if (k === 'vendor_order' && r.data.id) {
+        hydrationState.vendorOrders.set(r.data.id, r.data);
+        if (server._sgVendorState && !server._sgVendorState.vendorOrders.has(r.data.id)) {
+          server._sgVendorState.vendorOrders.set(r.data.id, r.data);
+          if (r.data.settlement && r.data.status !== 'CANCELLED' && r.data.status !== 'CANCELLED_NOSHOW') {
+            server._sgVendorState.ledgerBuckets.VENDOR_ESCROW = Math.round((server._sgVendorState.ledgerBuckets.VENDOR_ESCROW + Number(r.data.settlement.vendorPayoutInr || 0)) * 100) / 100;
+            server._sgVendorState.ledgerBuckets.PLATFORM_FEE = Math.round((server._sgVendorState.ledgerBuckets.PLATFORM_FEE + Number(r.data.settlement.platformGrossInr || 0)) * 100) / 100;
+          }
         }
       } else if (k === 'kids_family' && r.data.familyId) {
         hydrationState.kidsFamilies.set(r.data.familyId, r.data);
