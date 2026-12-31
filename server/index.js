@@ -2176,13 +2176,37 @@ const server = http.createServer(async (req, res) => {
     return origSendJson(201, { ok: true, id, status: 'PENDING' });
   }
 
-  // Public: Toggle Vendor Open/Closed status (low-tech vendor mode)
+  // Public: Toggle Vendor Open/Closed status (low-tech vendor mode — persisted!)
   if (req.method === 'POST' && url === '/api/vendors/toggle-open') {
     const body = await readBody(req);
     const v = vState.vendors.get(String(body.vendorId || ''));
     if (!v || v.status !== 'APPROVED') return origSendJson(404, { ok: false, error: 'Approved vendor not found.' });
     v.isOpen = Boolean(body.isOpen);
+    sbInsert('sg_posts', { id: v.id, kind: 'vendor_kyc', data: v });
     return origSendJson(200, { ok: true, vendorId: v.id, isOpen: v.isOpen });
+  }
+
+  // Public (Vendor-scoped): List active/delivered orders for a vendor (NEVER exposes handoverOtp/otpHash/otpSalt!)
+  if (req.method === 'GET' && url === '/api/vendors/orders') {
+    const qUrl = new URL(req.url || '/api/vendors/orders', 'http://localhost');
+    const vendorId = String(qUrl.searchParams.get('vendorId') || '').trim();
+    if (!vendorId) return origSendJson(400, { ok: false, error: 'vendorId required.' });
+    const list = Array.from(vState.vendorOrders.values())
+      .filter((o) => o.vendorId === vendorId)
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+      .map((o) => ({
+        id: o.id,
+        title: o.title,
+        category: o.category,
+        status: o.status,
+        payoutHoldHours: o.payoutHoldHours,
+        payoutReleaseAt: o.payoutReleaseAt || null,
+        weightAdjusted: Boolean(o.weightAdjusted),
+        adjustReason: o.adjustReason || '',
+        createdAt: o.createdAt,
+        settlement: o.settlement
+      }));
+    return origSendJson(200, { ok: true, orders: list });
   }
 
   // Public: Reverse Demand Board — list open "I Need This!" requests (BLIND quotes!)

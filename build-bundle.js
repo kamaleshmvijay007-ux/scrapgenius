@@ -64,7 +64,7 @@ const MODULES = [
   'app.js'
 ];
 
-const parts = [`/* ScrapGenius Core Bundle (v122) — ${MODULES.length} modules */\n`];
+const parts = [`/* ScrapGenius Core Bundle (v123) — ${MODULES.length} modules */\n`];
 let rawTotal = 0;
 
 for (const file of MODULES) {

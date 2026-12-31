@@ -1,4 +1,4 @@
-/* ScrapGenius Core Bundle (v122) — 55 modules */
+/* ScrapGenius Core Bundle (v123) — 55 modules */
 
 ;
 /* === data.js === */
@@ -22172,66 +22172,231 @@ window.SG_VENDORS = (function () {
           });
         });
       } else if (activeTab === 'vendor') {
-        body.innerHTML = `
-          <div style="background:#FFFBEB;border:1px solid #FCD34D;border-radius:14px;padding:12px;margin-bottom:12px">
-            <strong style="font-size:.9rem;color:#92400E;display:block;margin-bottom:4px">🗣️ எளிய கடைக்காரர் முறை (Low-Tech Vendor Mode)</strong>
-            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px">
-              <button id="sgVmSpeakBtn" type="button" style="padding:10px 6px;border-radius:12px;border:none;background:#0F766E;color:#fff;font-weight:800;font-size:.75rem;cursor:pointer">🔊 புதிய ஆர்டர் கேள்</button>
-              <button id="sgVmOpenToggle" type="button" style="padding:10px 6px;border-radius:12px;border:none;background:#198754;color:#fff;font-weight:800;font-size:.75rem;cursor:pointer">🟢 கடை திறந்துள்ளது</button>
-              <button id="sgVmOtpHelp" type="button" style="padding:10px 6px;border-radius:12px;border:none;background:#B45309;color:#fff;font-weight:800;font-size:.75rem;cursor:pointer">🔐 OTP சரிபார்</button>
+        const ACTIVE_V_KEY = 'sg_active_vendor_id_v1';
+        let activeVid = '';
+        try { activeVid = localStorage.getItem(ACTIVE_V_KEY) || ''; } catch (_) {}
+
+        const vRes = await fetch(`${apiBase()}/api/vendors`).catch(() => null);
+        const vData = vRes ? await vRes.json().catch(() => ({})) : {};
+        const vendors = vData.vendors || [];
+        const activeVendor = vendors.find((v) => v.id === activeVid) || null;
+
+        if (!activeVendor) {
+          body.innerHTML = `
+            <div style="background:linear-gradient(135deg,#0F5132,#198754);color:#fff;border-radius:16px;padding:14px;margin-bottom:12px">
+              <strong style="font-size:1rem;display:block;margin-bottom:3px">🏪 Dedicated Vendor Mode (கடைக்காரர் பக்கம்)</strong>
+              <div style="font-size:.76rem;color:#D1FAE5">Sign in to your verified shop to toggle Open/Closed, send blind quotes, adjust weight &amp; verify 4-digit OTP.</div>
             </div>
-            <div style="font-size:.7rem;color:#78350F;margin-top:6px">⚖️ எடை வித்தியாசம் இருந்தால்: தராசு போட்டோ + புதிய விலை உறுதிசெய்த பின்பே OTP பெறவும்.</div>
-          </div>
-          <form id="sgVendorApplyForm" style="background:#fff;border:1px solid #CBD5E1;border-radius:14px;padding:12px;display:grid;gap:7px">
-            <strong style="font-size:.9rem;color:#0F5132">📝 Register Your Scrap Shop / Nursery (KYC Manual Approval)</strong>
-            <input id="sgVaName" type="text" required maxlength="80" placeholder="Shop / Nursery Name" style="padding:8px 10px;border-radius:9px;border:1px solid #CBD5E1;font-size:.82rem" />
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px">
-              <select id="sgVaCat" style="padding:8px;border-radius:9px;border:1px solid #CBD5E1;font-size:.8rem;background:#fff;width:100%;box-sizing:border-box">
-                <option value="scrap">♻️ Local Scrap Shop</option>
-                <option value="nursery">🌱 Nursery Vendor</option>
-              </select>
-              <input id="sgVaCity" type="text" required maxlength="40" value="Chennai" placeholder="City" style="padding:8px;border-radius:9px;border:1px solid #CBD5E1;font-size:.8rem" />
-              <input id="sgVaArea" type="text" maxlength="60" placeholder="Area / Landmark" style="padding:8px;border-radius:9px;border:1px solid #CBD5E1;font-size:.8rem" />
+            <div style="background:#fff;border:1px solid #CBD5E1;border-radius:14px;padding:12px;margin-bottom:12px">
+              <strong style="font-size:.86rem;color:#0F5132;display:block;margin-bottom:8px">Demo / Verified Shop Sign-In</strong>
+              <div style="display:grid;gap:7px">
+                ${vendors.map((v) => `
+                  <button type="button" data-vlogin="${esc(v.id)}" style="text-align:left;padding:10px 12px;border-radius:12px;border:1.5px solid #86EFAC;background:#F0FDF4;color:#0F5132;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px">
+                    <span><strong style="font-size:.84rem;display:block">${v.category === 'scrap' ? '♻️' : '🌱'} ${esc(v.shopName)}</strong><small style="color:#475569">${esc(v.area)}, ${esc(v.city)} • ${v.isOpen ? '🟢 Open' : '🔴 Closed'}</small></span>
+                    <span style="font-size:.74rem;font-weight:800;background:#198754;color:#fff;padding:5px 10px;border-radius:999px">Open →</span>
+                  </button>`).join('') || '<div style="font-size:.8rem;color:#64748B">No approved vendors loaded yet.</div>'}
+              </div>
+              <div style="display:flex;gap:6px;margin-top:9px">
+                <input id="sgCustomVid" type="text" maxlength="40" placeholder="Or enter approved Vendor ID (e.g. VND-...)" style="flex:1;padding:7px 9px;border-radius:9px;border:1px solid #CBD5E1;font-size:.78rem" />
+                <button id="sgCustomVidBtn" type="button" style="border:none;background:#0F5132;color:#fff;border-radius:9px;padding:7px 12px;font-size:.76rem;font-weight:800;cursor:pointer">Enter</button>
+              </div>
             </div>
-            <input id="sgVaContact" type="text" maxlength="60" placeholder="Private contact for KYC review (hidden from public)" style="padding:8px 10px;border-radius:9px;border:1px solid #CBD5E1;font-size:.8rem" />
-            <label style="font-size:.75rem;color:#334155;display:flex;gap:6px;align-items:center">
-              <input id="sgVaEwaste" type="checkbox" /> Authorized E-Waste Recycler (license verified during KYC)
-            </label>
-            <button type="submit" style="padding:9px 12px;border-radius:10px;border:none;background:#198754;color:#fff;font-weight:800;font-size:.84rem;cursor:pointer">Submit Shop for KYC Review</button>
-            <div id="sgVaMsg" style="font-size:.76rem;font-weight:700"></div>
-          </form>
-        `;
-        body.querySelector('#sgVmSpeakBtn')?.addEventListener('click', () => {
-          speakReq('Puthiya Eco order irukku! Price anuppuvadharku I Need This tab paarunga. Veliyil direct cash vangatheenga.');
-        });
-        let shopOpen = true;
-        body.querySelector('#sgVmOpenToggle')?.addEventListener('click', (e) => {
-          shopOpen = !shopOpen;
-          e.currentTarget.textContent = shopOpen ? '🟢 கடை திறந்துள்ளது' : '🔴 கடை மூடப்பட்டுள்ளது';
-          e.currentTarget.style.background = shopOpen ? '#198754' : '#DC2626';
-        });
-        body.querySelector('#sgVmOtpHelp')?.addEventListener('click', () => {
-          speakReq('Customer kitta irundhu 4 digit OTP vaangi My Orders la podunga. Delivery complete aanadhum payout release aagum.');
-        });
-        body.querySelector('#sgVendorApplyForm')?.addEventListener('submit', async (ev) => {
-          ev.preventDefault();
-          const msg = body.querySelector('#sgVaMsg');
-          const r = await fetch(`${apiBase()}/api/vendors/apply`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              shopName: body.querySelector('#sgVaName').value,
-              category: body.querySelector('#sgVaCat').value,
-              city: body.querySelector('#sgVaCity').value,
-              area: body.querySelector('#sgVaArea').value,
-              contactRef: body.querySelector('#sgVaContact').value,
-              eWasteAuthorized: body.querySelector('#sgVaEwaste').checked
-            })
+            <details style="background:#fff;border:1px solid #CBD5E1;border-radius:14px;padding:11px">
+              <summary style="cursor:pointer;font-size:.86rem;font-weight:800;color:#0F5132">📝 Register a New Scrap Shop / Nursery (KYC)</summary>
+              <form id="sgVendorApplyForm" style="display:grid;gap:7px;margin-top:10px">
+                <input id="sgVaName" type="text" required maxlength="80" placeholder="Shop / Nursery Name" style="padding:8px 10px;border-radius:9px;border:1px solid #CBD5E1;font-size:.82rem" />
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px">
+                  <select id="sgVaCat" style="padding:8px;border-radius:9px;border:1px solid #CBD5E1;font-size:.8rem;background:#fff;width:100%;box-sizing:border-box">
+                    <option value="scrap">♻️ Local Scrap Shop</option>
+                    <option value="nursery">🌱 Nursery Vendor</option>
+                  </select>
+                  <input id="sgVaCity" type="text" required maxlength="40" value="Chennai" placeholder="City" style="padding:8px;border-radius:9px;border:1px solid #CBD5E1;font-size:.8rem" />
+                  <input id="sgVaArea" type="text" maxlength="60" placeholder="Area / Landmark" style="padding:8px;border-radius:9px;border:1px solid #CBD5E1;font-size:.8rem" />
+                </div>
+                <input id="sgVaContact" type="text" maxlength="60" placeholder="Private contact for KYC review (hidden from public)" style="padding:8px 10px;border-radius:9px;border:1px solid #CBD5E1;font-size:.8rem" />
+                <label style="font-size:.75rem;color:#334155;display:flex;gap:6px;align-items:center">
+                  <input id="sgVaEwaste" type="checkbox" /> Authorized E-Waste Recycler (license verified during KYC)
+                </label>
+                <button type="submit" style="padding:9px 12px;border-radius:10px;border:none;background:#198754;color:#fff;font-weight:800;font-size:.84rem;cursor:pointer">Submit Shop for KYC Review</button>
+                <div id="sgVaMsg" style="font-size:.76rem;font-weight:700"></div>
+              </form>
+            </details>
+          `;
+          body.querySelectorAll('[data-vlogin]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              try { localStorage.setItem(ACTIVE_V_KEY, btn.dataset.vlogin); } catch (_) {}
+              renderTab();
+            });
           });
-          const d = await r.json();
-          if (r.ok && d.ok) { msg.style.color = '#059669'; msg.textContent = `✅ Shop submitted (${d.id}) — Status: PENDING KYC approval!`; ev.target.reset(); }
-          else { msg.style.color = '#DC2626'; msg.textContent = d.error || 'Submission failed.'; }
-        });
+          body.querySelector('#sgCustomVidBtn')?.addEventListener('click', () => {
+            const val = (body.querySelector('#sgCustomVid')?.value || '').trim().toUpperCase();
+            if (!val) return;
+            try { localStorage.setItem(ACTIVE_V_KEY, val); } catch (_) {}
+            renderTab();
+          });
+          body.querySelector('#sgVendorApplyForm')?.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            const msg = body.querySelector('#sgVaMsg');
+            const r = await fetch(`${apiBase()}/api/vendors/apply`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                shopName: body.querySelector('#sgVaName').value,
+                category: body.querySelector('#sgVaCat').value,
+                city: body.querySelector('#sgVaCity').value,
+                area: body.querySelector('#sgVaArea').value,
+                contactRef: body.querySelector('#sgVaContact').value,
+                eWasteAuthorized: body.querySelector('#sgVaEwaste').checked
+              })
+            });
+            const d = await r.json();
+            if (r.ok && d.ok) { msg.style.color = '#059669'; msg.textContent = `✅ Shop submitted (${d.id}) — Status: PENDING KYC approval!`; ev.target.reset(); }
+            else { msg.style.color = '#DC2626'; msg.textContent = d.error || 'Submission failed.'; }
+          });
+        } else {
+          // Signed-in Dedicated Vendor Dashboard!
+          const [reqRes, ordRes] = await Promise.all([
+            fetch(`${apiBase()}/api/vendors/requests?vendorId=${encodeURIComponent(activeVendor.id)}`).catch(() => null),
+            fetch(`${apiBase()}/api/vendors/orders?vendorId=${encodeURIComponent(activeVendor.id)}`).catch(() => null)
+          ]);
+          const openReqs = ((reqRes ? await reqRes.json().catch(() => ({})) : {}).requests || []).filter((r) => r.status === 'OPEN');
+          const vOrders = ((ordRes ? await ordRes.json().catch(() => ({})) : {}).orders || []);
+          let shopOpen = Boolean(activeVendor.isOpen);
+
+          body.innerHTML = `
+            <div style="background:#FFFBEB;border:1.5px solid #FCD34D;border-radius:14px;padding:11px;margin-bottom:10px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+                <div>
+                  <strong style="font-size:.92rem;color:#78350F">${activeVendor.category === 'scrap' ? '♻️' : '🌱'} ${esc(activeVendor.shopName)}</strong>
+                  <div style="font-size:.7rem;color:#92400E">${esc(activeVendor.area)}, ${esc(activeVendor.city)} • ${activeVendor.trustedTier ? '⚡ T+1 Payout' : '48h Escrow'} • ID: ${esc(activeVendor.id)}</div>
+                </div>
+                <button id="sgVmSwitchBtn" type="button" style="border:1px solid #D97706;background:#fff;color:#92400E;border-radius:999px;padding:4px 9px;font-size:.7rem;font-weight:800;cursor:pointer">Switch Shop</button>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
+                <button id="sgVmSpeakBtn" type="button" style="padding:9px 5px;border-radius:11px;border:none;background:#0F766E;color:#fff;font-weight:800;font-size:.73rem;cursor:pointer">🔊 புதிய ஆர்டர் கேள்</button>
+                <button id="sgVmOpenToggle" type="button" style="padding:9px 5px;border-radius:11px;border:none;background:${shopOpen ? '#198754' : '#DC2626'};color:#fff;font-weight:800;font-size:.73rem;cursor:pointer">${shopOpen ? '🟢 கடை திறந்துள்ளது' : '🔴 கடை மூடப்பட்டுள்ளது'}</button>
+                <button id="sgVmOtpHelp" type="button" style="padding:9px 5px;border-radius:11px;border:none;background:#B45309;color:#fff;font-weight:800;font-size:.73rem;cursor:pointer">🔐 OTP சரிபார்</button>
+              </div>
+            </div>
+
+            <div style="background:#fff;border:1px solid #86EFAC;border-radius:14px;padding:11px;margin-bottom:10px">
+              <strong style="font-size:.86rem;color:#0F5132;display:block;margin-bottom:6px">🙋 Incoming "I Need This!" Requests (${openReqs.length}) — Blind Quotes</strong>
+              ${openReqs.map((r) => `
+                <div style="border:1px solid #E2E8F0;border-radius:10px;padding:9px;margin-bottom:7px;background:#F8FAFC">
+                  <div style="font-size:.8rem;font-weight:800;color:#0F5132">${r.category === 'scrap' ? '♻️' : '🌱'} ${esc(r.itemSummary)}</div>
+                  <div style="font-size:.71rem;color:#475569;margin:2px 0 6px">📍 ${esc(r.area)}, ${esc(r.city)} • Budget ₹${r.budgetInr} • ${esc(r.deliverySlot)} • ${r.quoteCount} quote(s)</div>
+                  ${r.quotes && r.quotes.length
+                    ? `<div style="font-size:.74rem;color:#065F46;font-weight:700">✅ Your Quote: ₹${r.quotes[0].priceInr} (${esc(r.quotes[0].status)})</div>`
+                    : `<div style="display:grid;grid-template-columns:90px 1fr auto;gap:5px;align-items:center">
+                        <input id="qtP_${esc(r.id)}" type="number" min="20" value="${Math.max(20, Math.round(r.budgetInr * 0.9))}" placeholder="₹ Price" style="padding:6px;border-radius:8px;border:1px solid #CBD5E1;font-size:.78rem" />
+                        <input id="qtN_${esc(r.id)}" type="text" maxlength="100" placeholder="Note (no phone/UPI!)" style="padding:6px;border-radius:8px;border:1px solid #CBD5E1;font-size:.76rem" />
+                        <button type="button" data-send-qt="${esc(r.id)}" style="border:none;background:#198754;color:#fff;border-radius:8px;padding:7px 9px;font-size:.72rem;font-weight:800;cursor:pointer">Send</button>
+                      </div>`}
+                </div>`).join('') || '<div style="font-size:.78rem;color:#64748B">No open requests right now — ask a customer to post in "I Need This!"</div>'}
+              <div id="sgVmQtMsg" style="font-size:.74rem;font-weight:700"></div>
+            </div>
+
+            <div style="background:#fff;border:1px solid #CBD5E1;border-radius:14px;padding:11px">
+              <strong style="font-size:.86rem;color:#0F5132;display:block;margin-bottom:6px">📦 Active Shop Orders (${vOrders.length}) — Weigh &amp; OTP Handover</strong>
+              ${vOrders.map((o) => `
+                <div style="border:1px solid #E2E8F0;border-radius:10px;padding:9px;margin-bottom:7px;font-size:.76rem">
+                  <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap">
+                    <strong>${esc(o.title)} (${esc(o.id)})</strong>
+                    <span style="font-weight:800;color:${o.status === 'DELIVERED' ? '#059669' : '#B45309'}">${esc(o.status)}</span>
+                  </div>
+                  <div style="color:#475569;margin:2px 0 6px">Your Payout: <strong>₹${o.settlement?.vendorPayoutInr}</strong> (${o.payoutHoldHours}h hold) ${o.weightAdjusted ? '• ⚖️ Revised' : ''}</div>
+                  ${o.status === 'ESCROW_HOLD' ? `
+                    <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:5px">
+                      <input id="otpI_${esc(o.id)}" type="text" inputmode="numeric" maxlength="4" placeholder="4-digit OTP" style="width:105px;padding:6px;border-radius:8px;border:1px solid #CBD5E1;font-size:.78rem" />
+                      <button type="button" data-verify-otp="${esc(o.id)}" style="border:none;background:#0F5132;color:#fff;border-radius:8px;padding:6px 10px;font-size:.72rem;font-weight:800;cursor:pointer">✅ Verify OTP &amp; Deliver</button>
+                    </div>
+                    <details style="font-size:.72rem;color:#475569">
+                      <summary style="cursor:pointer;font-weight:700;color:#B45309">⚖️ Weight / Quality Mismatch? Adjust Price</summary>
+                      <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:5px">
+                        <input id="adjP_${esc(o.id)}" type="number" min="20" value="${o.settlement?.itemPriceInr}" style="width:90px;padding:5px;border-radius:7px;border:1px solid #CBD5E1;font-size:.74rem" />
+                        <label style="display:flex;gap:4px;align-items:center"><input id="adjC_${esc(o.id)}" type="checkbox" /> Scale photo taken</label>
+                        <button type="button" data-adj-ord="${esc(o.id)}" style="border:none;background:#B45309;color:#fff;border-radius:7px;padding:5px 8px;font-size:.7rem;font-weight:800;cursor:pointer">Revise</button>
+                      </div>
+                    </details>
+                  ` : ''}
+                </div>`).join('') || '<div style="font-size:.78rem;color:#64748B">No orders yet for this shop.</div>'}
+              <div id="sgVmOrdMsg" style="font-size:.74rem;font-weight:700"></div>
+            </div>
+          `;
+
+          body.querySelector('#sgVmSwitchBtn')?.addEventListener('click', () => {
+            try { localStorage.removeItem(ACTIVE_V_KEY); } catch (_) {}
+            renderTab();
+          });
+          body.querySelector('#sgVmSpeakBtn')?.addEventListener('click', () => {
+            speakReq(`${openReqs.length} puthiya order irukku. ${vOrders.filter((o) => o.status === 'ESCROW_HOLD').length} order delivery OTP kaga wait pannudhu.`);
+          });
+          body.querySelector('#sgVmOtpHelp')?.addEventListener('click', () => {
+            speakReq('Customer kitta irundhu 4 digit OTP vaangi podunga. Delivery mudinchadhum payout release aagum.');
+          });
+          body.querySelector('#sgVmOpenToggle')?.addEventListener('click', async (e) => {
+            const btn = e.currentTarget;
+            shopOpen = !shopOpen;
+            btn.textContent = shopOpen ? '🟢 கடை திறந்துள்ளது' : '🔴 கடை மூடப்பட்டுள்ளது';
+            btn.style.background = shopOpen ? '#198754' : '#DC2626';
+            await fetch(`${apiBase()}/api/vendors/toggle-open`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ vendorId: activeVendor.id, isOpen: shopOpen })
+            }).catch(() => {});
+          });
+          body.querySelectorAll('[data-send-qt]').forEach((b) => {
+            b.addEventListener('click', async () => {
+              const rid = b.dataset.sendQt;
+              const msg = body.querySelector('#sgVmQtMsg');
+              const r = await fetch(`${apiBase()}/api/vendors/quotes`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  requestId: rid,
+                  vendorId: activeVendor.id,
+                  priceInr: Number(body.querySelector('#qtP_' + rid)?.value || 0),
+                  note: body.querySelector('#qtN_' + rid)?.value || ''
+                })
+              });
+              const d = await r.json();
+              if (r.ok && d.ok) { msg.style.color = '#059669'; msg.textContent = `✅ Blind quote ₹${d.quote.priceInr} sent!`; setTimeout(renderTab, 450); }
+              else { msg.style.color = '#DC2626'; msg.textContent = d.error || 'Quote failed.'; }
+            });
+          });
+          body.querySelectorAll('[data-verify-otp]').forEach((b) => {
+            b.addEventListener('click', async () => {
+              const oid = b.dataset.verifyOtp;
+              const msg = body.querySelector('#sgVmOrdMsg');
+              const r = await fetch(`${apiBase()}/api/vendors/orders/complete`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ orderId: oid, otp: (body.querySelector('#otpI_' + oid)?.value || '').trim() })
+              });
+              const d = await r.json();
+              if (r.ok && d.ok) { msg.style.color = '#059669'; msg.textContent = `✅ ${oid} DELIVERED! Payout scheduled.`; setTimeout(renderTab, 500); }
+              else { msg.style.color = '#DC2626'; msg.textContent = d.error || 'Wrong OTP.'; }
+            });
+          });
+          body.querySelectorAll('[data-adj-ord]').forEach((b) => {
+            b.addEventListener('click', async () => {
+              const oid = b.dataset.adjOrd;
+              const msg = body.querySelector('#sgVmOrdMsg');
+              const r = await fetch(`${apiBase()}/api/vendors/orders/adjust`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  orderId: oid,
+                  revisedItemPriceInr: Number(body.querySelector('#adjP_' + oid)?.value || 0),
+                  scalePhotoConfirmed: Boolean(body.querySelector('#adjC_' + oid)?.checked)
+                })
+              });
+              const d = await r.json();
+              if (r.ok && d.ok) { msg.style.color = '#059669'; msg.textContent = `⚖️ Price revised to ₹${d.settlement.itemPriceInr}!`; setTimeout(renderTab, 500); }
+              else { msg.style.color = '#DC2626'; msg.textContent = d.error || 'Adjustment failed.'; }
+            });
+          });
+        }
       } else {
         const list = loadLocalOrders();
         body.innerHTML = `
