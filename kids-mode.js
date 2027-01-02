@@ -1047,18 +1047,30 @@ window.SG_KIDS = (function () {
     if (!prog.stickers.includes(name)) prog.stickers.push(name);
   }
 
+  let customCraftObj = null;
+
   function renderCraftsTab(body, prog, L) {
     const langKey = (getProfile() && getProfile().lang) || 'tanglish';
     if (activeCraftId) {
-      const c = CRAFTS.find((x) => x.id === activeCraftId);
+      const c = activeCraftId === '__custom__' ? customCraftObj : CRAFTS.find((x) => x.id === activeCraftId);
       const step = c && c.steps[activeCraftStep];
       if (!c || !step) { activeCraftId = null; renderShell(); return; }
+      const matHtml = (c.materials && c.materials.length)
+        ? `<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:12px;padding:8px 10px;margin-bottom:8px;font-size:.76rem;color:#065f46"><strong>🎒 Needs:</strong> ${c.materials.map((m) => esc(m)).join(' • ')}</div>`
+        : '';
+      const warnHtml = c.safetyWarning
+        ? `<div style="background:#fff7ed;border:1.5px solid #fb923c;border-radius:12px;padding:8px 10px;margin-bottom:8px;font-size:.76rem;color:#9a3412"><strong>🛡️ Safety Note:</strong> ${esc(c.safetyWarning)}</div>`
+        : '';
+      const visualHtml = c.isCustom
+        ? `<div style="background:linear-gradient(135deg,#e0f2fe,#dcfce7);border:2px solid #86efac;border-radius:16px;padding:18px;text-align:center;margin-bottom:10px;cursor:pointer" id="sgkStepSvgBox" title="Tap to hear"><div style="font-size:3rem">${esc(step.visualCue || c.icon || '✨')}</div><small style="font-weight:700;color:#065f46">Step ${activeCraftStep + 1} • Tap to hear</small></div>`
+        : (window.SG_KIDS_LIVE ? `<div id="sgkStepSvgBox" style="cursor:pointer;margin-bottom:10px" title="Tap to hear">${window.SG_KIDS_LIVE.getStepSvg(c.id, activeCraftStep, step.needParent)}</div>` : '');
       body.innerHTML = `
         <div class="sgk-card">
           <button id="sgkCraftBack" class="sgk-btn gray sm" type="button">← Back</button>
-          <h3 style="margin:10px 0 4px">${c.icon} ${esc(c.title[langKey] || c.title.en)} <small style="color:#64748b">(Lv.${c.lv})</small></h3>
+          <h3 style="margin:10px 0 4px">${esc(c.icon)} ${esc(c.title[langKey] || c.title.en)} <small style="color:#64748b">${c.isCustom ? '(Custom Safe Guide)' : `(Lv.${c.lv})`}</small></h3>
           <p style="font-size:.78rem;color:#047857;font-weight:700;margin:0 0 8px">Step ${activeCraftStep + 1} of ${c.steps.length}</p>
-          ${window.SG_KIDS_LIVE ? `<div id="sgkStepSvgBox" style="cursor:pointer;margin-bottom:10px" title="Tap to hear">${window.SG_KIDS_LIVE.getStepSvg(c.id, activeCraftStep, step.needParent)}</div>` : ''}
+          ${activeCraftStep === 0 ? warnHtml + matHtml : ''}
+          ${visualHtml}
           ${step.needParent ? `<div style="background:#fef3c7;border:2px solid #f59e0b;border-radius:14px;padding:9px;font-size:.82rem;color:#92400e;margin-bottom:10px"><strong>👨‍👩‍👧 Safety Step!</strong> Call Mom or Dad before doing this!</div>` : ''}
           <p style="font-size:1rem;font-weight:600;line-height:1.45">${esc(step.txt[langKey] || step.txt.en)}</p>
           <div style="background:#eff6ff;border-radius:14px;padding:10px;margin:10px 0">
@@ -1125,7 +1137,20 @@ window.SG_KIDS = (function () {
 
     const gateRules = (window.SG_GATE && window.SG_GATE.getRules) ? window.SG_GATE.getRules() : { kidsFreeAdvLv: 5 };
     const freeBanner = (trBlockedCheck()) ? '' : `<div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:14px;padding:8px 10px;margin-bottom:10px;font-size:.78rem;color:#92400e;font-weight:700;text-align:center">🎁 Kids Levels 1–${gateRules.kidsFreeAdvLv} FREE • Levels ${gateRules.kidsFreeAdvLv + 1}–10 need Parent Family Pass!</div>`;
-    body.innerHTML = `${freeBanner}<div class="sgk-grid">${CRAFTS.map((c) => {
+    const askPlaceholder = langKey === 'tamil'
+      ? 'என்ன செய்ய வேண்டும்? (எ.கா: பேப்பர் ராக்கெட்)'
+      : 'What do you want to make? (e.g. Paper rocket)';
+    const askCard = `
+      <div class="sgk-card" style="background:linear-gradient(135deg,#ecfdf5,#eff6ff);border:2px solid #34d399;margin-bottom:12px">
+        <div style="font-size:.86rem;font-weight:800;color:#065f46;margin-bottom:6px">✨ Ask Kutti Eco — Make ANY Safe Craft!</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <input id="sgkCustomItemInp" class="sgk-input" type="text" maxlength="90" placeholder="${esc(askPlaceholder)}" style="flex:1;min-width:170px;margin:0" />
+          <button id="sgkCustomMicBtn" class="sgk-btn yellow sm" type="button" title="Speak">🎤</button>
+          <button id="sgkCustomGoBtn" class="sgk-btn sm" type="button">✨ Guide Me!</button>
+        </div>
+        <div id="sgkCustomStatus" style="font-size:.74rem;color:#047857;margin-top:6px">🛡️ Same Kids Safety Rules ON • No sharp/fire/glass items!</div>
+      </div>`;
+    body.innerHTML = `${freeBanner}${askCard}<div class="sgk-grid">${CRAFTS.map((c) => {
       const done = prog.craftsDone.includes(c.id);
       const gate = (window.SG_GATE && window.SG_GATE.canUseKidsAdvanced)
         ? window.SG_GATE.canUseKidsAdvanced(c.lv)
@@ -1140,6 +1165,73 @@ window.SG_KIDS = (function () {
         </div>
       `;
     }).join('')}</div>`;
+    const customInp = body.querySelector('#sgkCustomItemInp');
+    const customMic = body.querySelector('#sgkCustomMicBtn');
+    const customGo = body.querySelector('#sgkCustomGoBtn');
+    const customStatus = body.querySelector('#sgkCustomStatus');
+    if (customMic && customInp) {
+      customMic.addEventListener('click', () => {
+        const Rec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+        if (!Rec) { customStatus.textContent = 'Voice input not supported — type your craft name!'; return; }
+        const r = new Rec();
+        r.lang = langKey === 'tamil' ? 'ta-IN' : 'en-IN';
+        r.continuous = false;
+        r.interimResults = false;
+        customStatus.textContent = '🎤 Listening chellam... say what you want to make!';
+        r.onresult = (ev) => {
+          const heard = (ev.results?.[0]?.[0]?.transcript || '').trim();
+          if (heard) { customInp.value = heard; customStatus.textContent = `Heard: "${heard}" — tap Guide Me!`; }
+        };
+        r.onerror = () => { customStatus.textContent = 'Could not hear clearly — try typing!'; };
+        try { r.start(); } catch (_) {}
+      });
+    }
+    if (customGo && customInp) {
+      customGo.addEventListener('click', async () => {
+        const wanted = customInp.value.trim();
+        if (!wanted) { customStatus.textContent = 'Type or say an item first!'; return; }
+        customGo.disabled = true;
+        customStatus.textContent = '✨ Kutti Eco is making your safe step-by-step guide...';
+        try {
+          const res = await fetch(`${apiBase()}/api/diy/generate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ item: wanted, kidsMode: true, lang: langKey, level: prog.level || 1 })
+          });
+          const data = await res.json().catch(() => ({}));
+          const bp = data && data.blueprint;
+          if (!res.ok || !bp || !Array.isArray(bp.steps) || !bp.steps.length) {
+            customStatus.textContent = (data && data.error) || 'Could not create guide right now. Try a preset craft!';
+            customGo.disabled = false;
+            return;
+          }
+          customCraftObj = {
+            id: '__custom__',
+            isCustom: true,
+            lv: Math.min(5, Math.max(1, prog.level || 1)),
+            icon: bp.icon || '✨',
+            sticker: '✨ Custom Maker Star',
+            materials: bp.materials || [],
+            safetyWarning: bp.safetyWarning || '',
+            title: { en: bp.title, tanglish: bp.title, tamil: bp.title },
+            steps: bp.steps.map((st) => ({
+              txt: { en: st.text, tanglish: st.text, tamil: st.text },
+              check: { en: st.check, tanglish: st.check, tamil: st.check },
+              needParent: Boolean(st.needParent),
+              visualCue: st.visualCue || '✨'
+            }))
+          };
+          activeCraftId = '__custom__';
+          activeCraftStep = 0;
+          if (data.blocked && bp.safetyWarning) speak(bp.safetyWarning);
+          else speak(bp.steps[0].text);
+          renderShell();
+        } catch (_) {
+          customStatus.textContent = 'Internet slow — try again or pick a preset craft!';
+          customGo.disabled = false;
+        }
+      });
+    }
     body.querySelectorAll('[data-craft-go]').forEach((b) => {
       b.addEventListener('click', () => {
         const c = CRAFTS.find((x) => x.id === b.dataset.craftGo);

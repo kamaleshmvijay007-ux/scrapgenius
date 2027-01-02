@@ -253,7 +253,7 @@ const server = http.createServer(async (req, res) => {
   const ip = getClientIp(req);
 
   if (url !== '/health') {
-    const strictAi = url === '/api/chat/ask' || url === '/api/vision/analyze';
+    const strictAi = url === '/api/chat/ask' || url === '/api/vision/analyze' || url === '/api/diy/generate';
     if (isRateLimited(ip, strictAi ? 'ai' : 'api', strictAi ? 12 : 60)) {
       logEvent('RATE_LIMIT', `Blocked excessive requests from ${ip} on ${url}`);
       return origSendJson(429, { ok: false, error: 'Too many requests. Please slow down.' });
@@ -608,6 +608,139 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       logEvent('VISION_API_ERR', String(err && err.message || err));
       return sendJson(res, 502, { ok: false, mode: 'fallback', error: 'Vision AI temporarily unavailable.' });
+    }
+  }
+
+  if (req.method === 'POST' && url === '/api/diy/generate') {
+    const body = await readBody(req);
+    const item = String(body.item || '').trim().replace(/[<>]/g, '').slice(0, 120);
+    if (!item) return sendJson(res, 400, { ok: false, error: 'Please type or say what item you want to make!' });
+    const kidsMode = Boolean(body.kidsMode);
+    const langKey = body.lang === 'tamil' ? 'tamil' : (body.lang === 'en' ? 'en' : 'tanglish');
+    const langName = langKey === 'tamil' ? 'Tamil' : (langKey === 'en' ? 'English' : 'Tanglish');
+    const level = Math.max(1, Math.min(kidsMode ? 10 : 100, Number(body.level || 1)));
+
+    const KIDS_UNSAFE_RE = /\b(knife|blade|razor|cutter|fire|matchbox|lighter|candle|stove|cracker|firework|bomb|acid|bleach|chemical|toxic|poison|battery|electric|wire|plug|socket|solder|glass|mirror|ceramic|hot\s*glue|glue\s*gun|drill|hammer|nail|saw|syringe|needle|alcohol|petrol|diesel|weapon|gun|sword)\b/i;
+    const KIDS_PARENT_STEP_RE = /\b(scissor|cut|hole|tape|staple|string|tie|sharp|fold tight|poke|trim|கத்தரி|வெட்டு|துளை)\b/i;
+
+    function buildOfflineBlueprint(safeTitle, blockedMsg) {
+      if (kidsMode) {
+        return {
+          title: safeTitle,
+          icon: blockedMsg ? '🛡️' : '🎨',
+          materials: ['Used paper or cardboard', 'Crayons or color pencils', 'Safe glue stick (with parent)'],
+          safetyWarning: blockedMsg || 'Use only blunt/safe tools and keep your phone on a tripod/stand — table view only!',
+          needsParent: Boolean(blockedMsg),
+          steps: [
+            { text: `Step 1: Collect clean scrap paper/cardboard for your "${safeTitle}" on a bright table.`, check: 'Clean table & scrap item visible (no face!).', needParent: false, visualCue: '📄' },
+            { text: `Step 2: Draw the shape of your "${safeTitle}" neatly with a pencil or crayon.`, check: 'Simple shape drawn clearly.', needParent: false, visualCue: '✏️' },
+            { text: `Step 3: Fold or stick the pieces together carefully. Ask Mom/Dad if any cutting is needed!`, check: 'Pieces joined safely with parent help if needed.', needParent: true, visualCue: '👨‍👩‍👧' },
+            { text: `Step 4: Color and decorate your "${safeTitle}" with stars and smiles!`, check: 'Finished eco craft ready to show!', needParent: false, visualCue: '⭐' }
+          ]
+        };
+      }
+      return {
+        title: safeTitle,
+        icon: '🛠️',
+        materials: ['Clean recycled scrap material', 'Ruler & marker', 'Scissors / cutter (with care)', 'Strong eco glue or tape'],
+        safetyWarning: 'Wear eye/hand protection if cutting hard plastic, metal, or thick cardboard.',
+        needsParent: false,
+        steps: [
+          { text: `Prep & clean your scrap materials for "${safeTitle}" on a well-lit flat workspace.`, check: 'Workspace clear and materials visible.', needParent: false, visualCue: '🧹' },
+          { text: `Measure, align, and mark clean cutting/folding lines for "${safeTitle}".`, check: 'Clear markings visible before cutting.', needParent: false, visualCue: '📏' },
+          { text: `Cut/fold safely and assemble the core structure of "${safeTitle}". Press joints firmly.`, check: 'Structure aligned and stable.', needParent: false, visualCue: '🔧' },
+          { text: `Reinforce edges, decorate/finish neatly, and capture a crisp 4-angle showcase photo!`, check: 'Clean finished build ready for sharing/sale.', needParent: false, visualCue: '🏆' }
+        ]
+      };
+    }
+
+    if (kidsMode && KIDS_UNSAFE_RE.test(item)) {
+      const safeTitle = langKey === 'tamil'
+        ? 'சேஃப் பேப்பர் / கார்ட்போர்டு கிராஃப்ட்'
+        : (langKey === 'en' ? 'Safe Paper & Cardboard Craft' : 'Safe Paper Craft Alternative');
+      const warn = langKey === 'tamil'
+        ? `அச்சச்சோ செல்லம்! "${item}"-ல கூர்மையான / ஆபத்தான பொருள் இருக்கலாம். அதுக்குப் பதிலா அம்மா-அப்பா கூட சேர்ந்து சேஃப் பேப்பர் கிராஃப்ட் பண்ணலாமா?`
+        : (langKey === 'en'
+          ? `Oops buddy! "${item}" may involve sharp, hot, or unsafe tools. Let's make a safe paper craft instead — or ask Mom/Dad!`
+          : `Oops chellam! "${item}"-la sharp/hot/unsafe items irukkalam. Adhukku badhila Mom/Dad kooda safe paper craft pannalama?`);
+      logEvent('KIDS_DIY_BLOCKED', `Safety-redirected Kids DIY request: ${item}`);
+      return sendJson(res, 200, {
+        ok: true,
+        blocked: true,
+        mode: 'safety-redirect',
+        blueprint: buildOfflineBlueprint(safeTitle, warn)
+      });
+    }
+
+    if (!GEMINI_API_KEY) {
+      return sendJson(res, 200, {
+        ok: true,
+        blocked: false,
+        mode: 'offline-guide',
+        blueprint: buildOfflineBlueprint(item, '')
+      });
+    }
+
+    const sysPrompt = kidsMode
+      ? [
+          `You are Kutti Eco, a super sweet, safe kids DIY craft coach (ages 5-12, Level ${level}/10).`,
+          `The child wants to make: "${item}".`,
+          'SAFETY RULES (STRICT): Never suggest fire, knives, blades, glass, hot glue, electricity, batteries, chemicals, or needles.',
+          'If ANY cutting or tricky step is needed, set needParent=true on that step so Mom/Dad helps.',
+          `Respond in ONLY valid JSON with keys: title (string), icon (1 emoji), materials (array of 3-5 safe strings), safetyWarning (string), needsParent (boolean), steps (array of exactly 4 objects with keys: text, check, needParent (boolean), visualCue (1 emoji)).`,
+          `Write title, materials, safetyWarning, text, and check in simple, cute, short ${langName}.`
+        ].join(' ')
+      : [
+          `You are ScrapGenius Master DIY Coach (Level ${level}/100).`,
+          `The user wants to build/upcycle: "${item}" using recycled scrap materials.`,
+          'Keep steps practical, eco-friendly, safe, and clear for a hands-free camera workspace.',
+          `Respond in ONLY valid JSON with keys: title (string), icon (1 emoji), materials (array of 3-6 strings), safetyWarning (string), needsParent (boolean, always false for 13+), steps (array of 4-5 objects with keys: text, check, needParent (boolean), visualCue (1 emoji)).`,
+          `Write title, materials, safetyWarning, text, and check in friendly fluent ${langName}.`
+        ].join(' ');
+
+    try {
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+      const gRes = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: sysPrompt }] }],
+          generationConfig: { temperature: 0.4, response_mime_type: 'application/json' }
+        })
+      });
+      if (!gRes.ok) throw new Error('Gemini HTTP ' + gRes.status);
+      const gJson = await gRes.json();
+      const rawText = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const parsed = JSON.parse(rawText);
+      const cleanSteps = Array.isArray(parsed.steps) && parsed.steps.length
+        ? parsed.steps.slice(0, 6).map((st, idx) => {
+            const stTxt = String(st.text || st.instruction || `Step ${idx + 1}`).replace(/[<>]/g, '').slice(0, 260);
+            const needP = kidsMode ? (Boolean(st.needParent) || KIDS_PARENT_STEP_RE.test(stTxt)) : false;
+            return {
+              text: stTxt,
+              check: String(st.check || 'Show this step clearly on camera.').replace(/[<>]/g, '').slice(0, 140),
+              needParent: needP,
+              visualCue: String(st.visualCue || '✨').slice(0, 6)
+            };
+          })
+        : buildOfflineBlueprint(item, '').steps;
+      const bp = {
+        title: String(parsed.title || item).replace(/[<>]/g, '').slice(0, 64),
+        icon: String(parsed.icon || (kidsMode ? '🎨' : '🛠️')).slice(0, 6),
+        materials: Array.isArray(parsed.materials) ? parsed.materials.slice(0, 6).map((m) => String(m).replace(/[<>]/g, '').slice(0, 80)) : [],
+        safetyWarning: String(parsed.safetyWarning || '').replace(/[<>]/g, '').slice(0, 220),
+        needsParent: kidsMode ? (Boolean(parsed.needsParent) || cleanSteps.some((s) => s.needParent)) : false,
+        steps: cleanSteps
+      };
+      return sendJson(res, 200, { ok: true, blocked: false, mode: 'gemini-flash', blueprint: bp });
+    } catch (err) {
+      logEvent('DIY_GEN_ERR', String(err && err.message || err));
+      return sendJson(res, 200, {
+        ok: true,
+        blocked: false,
+        mode: 'offline-guide',
+        blueprint: buildOfflineBlueprint(item, '')
+      });
     }
   }
 

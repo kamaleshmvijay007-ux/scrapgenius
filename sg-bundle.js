@@ -19911,18 +19911,30 @@ window.SG_KIDS = (function () {
     if (!prog.stickers.includes(name)) prog.stickers.push(name);
   }
 
+  let customCraftObj = null;
+
   function renderCraftsTab(body, prog, L) {
     const langKey = (getProfile() && getProfile().lang) || 'tanglish';
     if (activeCraftId) {
-      const c = CRAFTS.find((x) => x.id === activeCraftId);
+      const c = activeCraftId === '__custom__' ? customCraftObj : CRAFTS.find((x) => x.id === activeCraftId);
       const step = c && c.steps[activeCraftStep];
       if (!c || !step) { activeCraftId = null; renderShell(); return; }
+      const matHtml = (c.materials && c.materials.length)
+        ? `<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:12px;padding:8px 10px;margin-bottom:8px;font-size:.76rem;color:#065f46"><strong>🎒 Needs:</strong> ${c.materials.map((m) => esc(m)).join(' • ')}</div>`
+        : '';
+      const warnHtml = c.safetyWarning
+        ? `<div style="background:#fff7ed;border:1.5px solid #fb923c;border-radius:12px;padding:8px 10px;margin-bottom:8px;font-size:.76rem;color:#9a3412"><strong>🛡️ Safety Note:</strong> ${esc(c.safetyWarning)}</div>`
+        : '';
+      const visualHtml = c.isCustom
+        ? `<div style="background:linear-gradient(135deg,#e0f2fe,#dcfce7);border:2px solid #86efac;border-radius:16px;padding:18px;text-align:center;margin-bottom:10px;cursor:pointer" id="sgkStepSvgBox" title="Tap to hear"><div style="font-size:3rem">${esc(step.visualCue || c.icon || '✨')}</div><small style="font-weight:700;color:#065f46">Step ${activeCraftStep + 1} • Tap to hear</small></div>`
+        : (window.SG_KIDS_LIVE ? `<div id="sgkStepSvgBox" style="cursor:pointer;margin-bottom:10px" title="Tap to hear">${window.SG_KIDS_LIVE.getStepSvg(c.id, activeCraftStep, step.needParent)}</div>` : '');
       body.innerHTML = `
         <div class="sgk-card">
           <button id="sgkCraftBack" class="sgk-btn gray sm" type="button">← Back</button>
-          <h3 style="margin:10px 0 4px">${c.icon} ${esc(c.title[langKey] || c.title.en)} <small style="color:#64748b">(Lv.${c.lv})</small></h3>
+          <h3 style="margin:10px 0 4px">${esc(c.icon)} ${esc(c.title[langKey] || c.title.en)} <small style="color:#64748b">${c.isCustom ? '(Custom Safe Guide)' : `(Lv.${c.lv})`}</small></h3>
           <p style="font-size:.78rem;color:#047857;font-weight:700;margin:0 0 8px">Step ${activeCraftStep + 1} of ${c.steps.length}</p>
-          ${window.SG_KIDS_LIVE ? `<div id="sgkStepSvgBox" style="cursor:pointer;margin-bottom:10px" title="Tap to hear">${window.SG_KIDS_LIVE.getStepSvg(c.id, activeCraftStep, step.needParent)}</div>` : ''}
+          ${activeCraftStep === 0 ? warnHtml + matHtml : ''}
+          ${visualHtml}
           ${step.needParent ? `<div style="background:#fef3c7;border:2px solid #f59e0b;border-radius:14px;padding:9px;font-size:.82rem;color:#92400e;margin-bottom:10px"><strong>👨‍👩‍👧 Safety Step!</strong> Call Mom or Dad before doing this!</div>` : ''}
           <p style="font-size:1rem;font-weight:600;line-height:1.45">${esc(step.txt[langKey] || step.txt.en)}</p>
           <div style="background:#eff6ff;border-radius:14px;padding:10px;margin:10px 0">
@@ -19989,7 +20001,20 @@ window.SG_KIDS = (function () {
 
     const gateRules = (window.SG_GATE && window.SG_GATE.getRules) ? window.SG_GATE.getRules() : { kidsFreeAdvLv: 5 };
     const freeBanner = (trBlockedCheck()) ? '' : `<div style="background:#fffbeb;border:1.5px solid #fcd34d;border-radius:14px;padding:8px 10px;margin-bottom:10px;font-size:.78rem;color:#92400e;font-weight:700;text-align:center">🎁 Kids Levels 1–${gateRules.kidsFreeAdvLv} FREE • Levels ${gateRules.kidsFreeAdvLv + 1}–10 need Parent Family Pass!</div>`;
-    body.innerHTML = `${freeBanner}<div class="sgk-grid">${CRAFTS.map((c) => {
+    const askPlaceholder = langKey === 'tamil'
+      ? 'என்ன செய்ய வேண்டும்? (எ.கா: பேப்பர் ராக்கெட்)'
+      : 'What do you want to make? (e.g. Paper rocket)';
+    const askCard = `
+      <div class="sgk-card" style="background:linear-gradient(135deg,#ecfdf5,#eff6ff);border:2px solid #34d399;margin-bottom:12px">
+        <div style="font-size:.86rem;font-weight:800;color:#065f46;margin-bottom:6px">✨ Ask Kutti Eco — Make ANY Safe Craft!</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <input id="sgkCustomItemInp" class="sgk-input" type="text" maxlength="90" placeholder="${esc(askPlaceholder)}" style="flex:1;min-width:170px;margin:0" />
+          <button id="sgkCustomMicBtn" class="sgk-btn yellow sm" type="button" title="Speak">🎤</button>
+          <button id="sgkCustomGoBtn" class="sgk-btn sm" type="button">✨ Guide Me!</button>
+        </div>
+        <div id="sgkCustomStatus" style="font-size:.74rem;color:#047857;margin-top:6px">🛡️ Same Kids Safety Rules ON • No sharp/fire/glass items!</div>
+      </div>`;
+    body.innerHTML = `${freeBanner}${askCard}<div class="sgk-grid">${CRAFTS.map((c) => {
       const done = prog.craftsDone.includes(c.id);
       const gate = (window.SG_GATE && window.SG_GATE.canUseKidsAdvanced)
         ? window.SG_GATE.canUseKidsAdvanced(c.lv)
@@ -20004,6 +20029,73 @@ window.SG_KIDS = (function () {
         </div>
       `;
     }).join('')}</div>`;
+    const customInp = body.querySelector('#sgkCustomItemInp');
+    const customMic = body.querySelector('#sgkCustomMicBtn');
+    const customGo = body.querySelector('#sgkCustomGoBtn');
+    const customStatus = body.querySelector('#sgkCustomStatus');
+    if (customMic && customInp) {
+      customMic.addEventListener('click', () => {
+        const Rec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+        if (!Rec) { customStatus.textContent = 'Voice input not supported — type your craft name!'; return; }
+        const r = new Rec();
+        r.lang = langKey === 'tamil' ? 'ta-IN' : 'en-IN';
+        r.continuous = false;
+        r.interimResults = false;
+        customStatus.textContent = '🎤 Listening chellam... say what you want to make!';
+        r.onresult = (ev) => {
+          const heard = (ev.results?.[0]?.[0]?.transcript || '').trim();
+          if (heard) { customInp.value = heard; customStatus.textContent = `Heard: "${heard}" — tap Guide Me!`; }
+        };
+        r.onerror = () => { customStatus.textContent = 'Could not hear clearly — try typing!'; };
+        try { r.start(); } catch (_) {}
+      });
+    }
+    if (customGo && customInp) {
+      customGo.addEventListener('click', async () => {
+        const wanted = customInp.value.trim();
+        if (!wanted) { customStatus.textContent = 'Type or say an item first!'; return; }
+        customGo.disabled = true;
+        customStatus.textContent = '✨ Kutti Eco is making your safe step-by-step guide...';
+        try {
+          const res = await fetch(`${apiBase()}/api/diy/generate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ item: wanted, kidsMode: true, lang: langKey, level: prog.level || 1 })
+          });
+          const data = await res.json().catch(() => ({}));
+          const bp = data && data.blueprint;
+          if (!res.ok || !bp || !Array.isArray(bp.steps) || !bp.steps.length) {
+            customStatus.textContent = (data && data.error) || 'Could not create guide right now. Try a preset craft!';
+            customGo.disabled = false;
+            return;
+          }
+          customCraftObj = {
+            id: '__custom__',
+            isCustom: true,
+            lv: Math.min(5, Math.max(1, prog.level || 1)),
+            icon: bp.icon || '✨',
+            sticker: '✨ Custom Maker Star',
+            materials: bp.materials || [],
+            safetyWarning: bp.safetyWarning || '',
+            title: { en: bp.title, tanglish: bp.title, tamil: bp.title },
+            steps: bp.steps.map((st) => ({
+              txt: { en: st.text, tanglish: st.text, tamil: st.text },
+              check: { en: st.check, tanglish: st.check, tamil: st.check },
+              needParent: Boolean(st.needParent),
+              visualCue: st.visualCue || '✨'
+            }))
+          };
+          activeCraftId = '__custom__';
+          activeCraftStep = 0;
+          if (data.blocked && bp.safetyWarning) speak(bp.safetyWarning);
+          else speak(bp.steps[0].text);
+          renderShell();
+        } catch (_) {
+          customStatus.textContent = 'Internet slow — try again or pick a preset craft!';
+          customGo.disabled = false;
+        }
+      });
+    }
     body.querySelectorAll('[data-craft-go]').forEach((b) => {
       b.addEventListener('click', () => {
         const c = CRAFTS.find((x) => x.id === b.dataset.craftGo);
@@ -20881,6 +20973,8 @@ window.SG_USER_LIVE = (function () {
     currentSession = {
       title: String(opts.title || 'DIY Eco Build'),
       steps,
+      materials: Array.isArray(opts.materials) ? opts.materials : [],
+      safetyWarning: String(opts.safetyWarning || ''),
       stepIdx: Math.max(0, Math.min(steps.length - 1, Number(opts.stepIdx || 0)))
     };
     studioOpen = true;
@@ -20906,7 +21000,9 @@ window.SG_USER_LIVE = (function () {
         </div>
         <div style="background:#13201b;border:1px solid #10b981;border-radius:14px;padding:12px;margin-bottom:10px">
           <div style="font-size:.74rem;color:#6ee7b7;font-weight:700">${esc(currentSession.title)} • Tripod/Stand Recommended</div>
-          <div id="sgUlStepTxt" style="font-size:.95rem;font-weight:700;margin-top:3px"></div>
+          ${currentSession.safetyWarning ? `<div style="margin-top:5px;padding:6px 8px;border-radius:8px;background:#451a03;color:#fed7aa;font-size:.73rem">⚠️ ${esc(currentSession.safetyWarning)}</div>` : ''}
+          ${currentSession.materials.length ? `<div style="margin-top:5px;font-size:.72rem;color:#a7f3d0"><strong>Materials:</strong> ${currentSession.materials.map((x) => esc(x)).join(' • ')}</div>` : ''}
+          <div id="sgUlStepTxt" style="font-size:.95rem;font-weight:700;margin-top:6px"></div>
           <div id="sgUlMsg" style="font-size:.82rem;color:#cbd5e1;margin-top:6px"></div>
           <div id="sgUlHeard" style="font-size:.72rem;color:#94a3b8;margin-top:3px"></div>
         </div>
@@ -20960,6 +21056,89 @@ window.SG_USER_LIVE = (function () {
     if (el) el.remove();
   }
 
+  async function openCustomDiyPrompt() {
+    if (document.body && (document.body.classList.contains('visitor-mode') || document.body.classList.contains('kids-mode-active'))) {
+      return { ok: false, reason: 'Unavailable in this mode.' };
+    }
+    const gate = (window.SG_GATE && typeof window.SG_GATE.canUseUserAdvanced === 'function')
+      ? window.SG_GATE.canUseUserAdvanced('Hands-Free Live Studio', 1)
+      : { allowed: true, isPreview: false, level: 1, maxFreeLv: 3 };
+    if (!gate.allowed) {
+      showUpgradePrompt(gate);
+      return { ok: false, needsUpgrade: true, gate };
+    }
+    const old = document.getElementById('sgCustomDiyModal');
+    if (old) old.remove();
+    const lang = getLang();
+    const m = document.createElement('div');
+    m.id = 'sgCustomDiyModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:10038;background:rgba(15,23,42,.68);display:flex;align-items:center;justify-content:center;padding:16px';
+    m.innerHTML = `<div style="background:#0c1411;border:1.5px solid #10b981;border-radius:20px;padding:18px;max-width:420px;width:100%;color:#f1f5f9;font-family:'Plus Jakarta Sans',system-ui,sans-serif;box-shadow:0 20px 50px rgba(0,0,0,.45)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong style="font-size:1rem;color:#6ee7b7">✨ Ask Any DIY Item</strong>
+        <button id="sgCdClose" type="button" style="border:none;background:#1e293b;color:#fff;border-radius:8px;padding:4px 9px;cursor:pointer">✕</button>
+      </div>
+      <p style="font-size:.8rem;color:#cbd5e1;margin:0 0 10px">Type or speak ANY item you want to build — AI creates a step-by-step guide &amp; opens Live Studio with your existing plan rules!</p>
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <input id="sgCdInput" type="text" maxlength="100" placeholder="e.g. Cardboard phone stand, Jeans laptop bag" style="flex:1;padding:10px 12px;border-radius:12px;border:1px solid #334155;background:#13201b;color:#fff;font-size:.88rem" />
+        <button id="sgCdMic" type="button" style="padding:10px 12px;border-radius:12px;border:none;background:#f59e0b;color:#111827;font-weight:800;cursor:pointer">🎤</button>
+      </div>
+      <div id="sgCdStatus" style="font-size:.75rem;color:#94a3b8;margin-bottom:10px">Same ${gate.isPreview ? `Free Preview (Lv.${gate.level}/${gate.maxFreeLv})` : 'Pro/Master'} &amp; safety rules apply.</div>
+      <button id="sgCdGo" type="button" style="width:100%;padding:11px;border-radius:12px;border:none;background:#10b981;color:#052e16;font-weight:800;cursor:pointer">🚀 Generate Guide &amp; Open Live Studio</button>
+    </div>`;
+    document.body.appendChild(m);
+    const inp = m.querySelector('#sgCdInput');
+    const st = m.querySelector('#sgCdStatus');
+    const go = m.querySelector('#sgCdGo');
+    m.querySelector('#sgCdClose').addEventListener('click', () => m.remove());
+    m.querySelector('#sgCdMic').addEventListener('click', () => {
+      const Rec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+      if (!Rec) { st.textContent = 'Voice input unavailable — please type the item name.'; return; }
+      const r = new Rec();
+      r.lang = lang === 'tamil' ? 'ta-IN' : 'en-IN';
+      r.continuous = false;
+      r.interimResults = false;
+      st.textContent = '🎤 Listening... say the item you want to make!';
+      r.onresult = (ev) => {
+        const heard = (ev.results?.[0]?.[0]?.transcript || '').trim();
+        if (heard) { inp.value = heard; st.textContent = `Heard: "${heard}"`; }
+      };
+      r.onerror = () => { st.textContent = 'Could not hear clearly — try typing!'; };
+      try { r.start(); } catch (_) {}
+    });
+    go.addEventListener('click', async () => {
+      const wanted = inp.value.trim();
+      if (!wanted) { st.textContent = 'Please type or speak an item first!'; return; }
+      go.disabled = true;
+      st.textContent = '🤖 Building your custom DIY blueprint...';
+      try {
+        const res = await fetch(`${apiBase()}/api/diy/generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ item: wanted, kidsMode: false, lang, level: gate.level || 1 })
+        });
+        const data = await res.json().catch(() => ({}));
+        const bp = data && data.blueprint;
+        if (!res.ok || !bp || !Array.isArray(bp.steps) || !bp.steps.length) {
+          st.textContent = (data && data.error) || 'Could not generate blueprint. Try again!';
+          go.disabled = false;
+          return;
+        }
+        m.remove();
+        openStudio({
+          title: `${bp.icon || '🛠️'} ${bp.title}`,
+          steps: bp.steps.map((s) => `${s.visualCue || '•'} ${s.text}`),
+          materials: bp.materials || [],
+          safetyWarning: bp.safetyWarning || ''
+        });
+      } catch (_) {
+        st.textContent = 'Network error — check internet and retry.';
+        go.disabled = false;
+      }
+    });
+    return { ok: true };
+  }
+
   function mountLauncherButton() {
     if (typeof document === 'undefined') return;
     const guideBtn = document.getElementById('openGuideBtn');
@@ -20975,6 +21154,15 @@ window.SG_USER_LIVE = (function () {
         openStudio({ title });
       });
       guideBtn.parentElement.appendChild(b);
+
+      const cb = document.createElement('button');
+      cb.id = 'sgOpenCustomDiyBtn';
+      cb.type = 'button';
+      cb.className = 'btn btn-secondary btn-sm';
+      cb.textContent = '✨ Custom DIY';
+      cb.style.marginLeft = '6px';
+      cb.addEventListener('click', openCustomDiyPrompt);
+      guideBtn.parentElement.appendChild(cb);
     }
   }
 
@@ -20985,6 +21173,7 @@ window.SG_USER_LIVE = (function () {
 
   return {
     openStudio,
+    openCustomDiyPrompt,
     closeStudio,
     showUpgradePrompt,
     isOpen: () => studioOpen

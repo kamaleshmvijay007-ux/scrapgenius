@@ -269,6 +269,8 @@ window.SG_USER_LIVE = (function () {
     currentSession = {
       title: String(opts.title || 'DIY Eco Build'),
       steps,
+      materials: Array.isArray(opts.materials) ? opts.materials : [],
+      safetyWarning: String(opts.safetyWarning || ''),
       stepIdx: Math.max(0, Math.min(steps.length - 1, Number(opts.stepIdx || 0)))
     };
     studioOpen = true;
@@ -294,7 +296,9 @@ window.SG_USER_LIVE = (function () {
         </div>
         <div style="background:#13201b;border:1px solid #10b981;border-radius:14px;padding:12px;margin-bottom:10px">
           <div style="font-size:.74rem;color:#6ee7b7;font-weight:700">${esc(currentSession.title)} • Tripod/Stand Recommended</div>
-          <div id="sgUlStepTxt" style="font-size:.95rem;font-weight:700;margin-top:3px"></div>
+          ${currentSession.safetyWarning ? `<div style="margin-top:5px;padding:6px 8px;border-radius:8px;background:#451a03;color:#fed7aa;font-size:.73rem">⚠️ ${esc(currentSession.safetyWarning)}</div>` : ''}
+          ${currentSession.materials.length ? `<div style="margin-top:5px;font-size:.72rem;color:#a7f3d0"><strong>Materials:</strong> ${currentSession.materials.map((x) => esc(x)).join(' • ')}</div>` : ''}
+          <div id="sgUlStepTxt" style="font-size:.95rem;font-weight:700;margin-top:6px"></div>
           <div id="sgUlMsg" style="font-size:.82rem;color:#cbd5e1;margin-top:6px"></div>
           <div id="sgUlHeard" style="font-size:.72rem;color:#94a3b8;margin-top:3px"></div>
         </div>
@@ -348,6 +352,89 @@ window.SG_USER_LIVE = (function () {
     if (el) el.remove();
   }
 
+  async function openCustomDiyPrompt() {
+    if (document.body && (document.body.classList.contains('visitor-mode') || document.body.classList.contains('kids-mode-active'))) {
+      return { ok: false, reason: 'Unavailable in this mode.' };
+    }
+    const gate = (window.SG_GATE && typeof window.SG_GATE.canUseUserAdvanced === 'function')
+      ? window.SG_GATE.canUseUserAdvanced('Hands-Free Live Studio', 1)
+      : { allowed: true, isPreview: false, level: 1, maxFreeLv: 3 };
+    if (!gate.allowed) {
+      showUpgradePrompt(gate);
+      return { ok: false, needsUpgrade: true, gate };
+    }
+    const old = document.getElementById('sgCustomDiyModal');
+    if (old) old.remove();
+    const lang = getLang();
+    const m = document.createElement('div');
+    m.id = 'sgCustomDiyModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:10038;background:rgba(15,23,42,.68);display:flex;align-items:center;justify-content:center;padding:16px';
+    m.innerHTML = `<div style="background:#0c1411;border:1.5px solid #10b981;border-radius:20px;padding:18px;max-width:420px;width:100%;color:#f1f5f9;font-family:'Plus Jakarta Sans',system-ui,sans-serif;box-shadow:0 20px 50px rgba(0,0,0,.45)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong style="font-size:1rem;color:#6ee7b7">✨ Ask Any DIY Item</strong>
+        <button id="sgCdClose" type="button" style="border:none;background:#1e293b;color:#fff;border-radius:8px;padding:4px 9px;cursor:pointer">✕</button>
+      </div>
+      <p style="font-size:.8rem;color:#cbd5e1;margin:0 0 10px">Type or speak ANY item you want to build — AI creates a step-by-step guide &amp; opens Live Studio with your existing plan rules!</p>
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <input id="sgCdInput" type="text" maxlength="100" placeholder="e.g. Cardboard phone stand, Jeans laptop bag" style="flex:1;padding:10px 12px;border-radius:12px;border:1px solid #334155;background:#13201b;color:#fff;font-size:.88rem" />
+        <button id="sgCdMic" type="button" style="padding:10px 12px;border-radius:12px;border:none;background:#f59e0b;color:#111827;font-weight:800;cursor:pointer">🎤</button>
+      </div>
+      <div id="sgCdStatus" style="font-size:.75rem;color:#94a3b8;margin-bottom:10px">Same ${gate.isPreview ? `Free Preview (Lv.${gate.level}/${gate.maxFreeLv})` : 'Pro/Master'} &amp; safety rules apply.</div>
+      <button id="sgCdGo" type="button" style="width:100%;padding:11px;border-radius:12px;border:none;background:#10b981;color:#052e16;font-weight:800;cursor:pointer">🚀 Generate Guide &amp; Open Live Studio</button>
+    </div>`;
+    document.body.appendChild(m);
+    const inp = m.querySelector('#sgCdInput');
+    const st = m.querySelector('#sgCdStatus');
+    const go = m.querySelector('#sgCdGo');
+    m.querySelector('#sgCdClose').addEventListener('click', () => m.remove());
+    m.querySelector('#sgCdMic').addEventListener('click', () => {
+      const Rec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+      if (!Rec) { st.textContent = 'Voice input unavailable — please type the item name.'; return; }
+      const r = new Rec();
+      r.lang = lang === 'tamil' ? 'ta-IN' : 'en-IN';
+      r.continuous = false;
+      r.interimResults = false;
+      st.textContent = '🎤 Listening... say the item you want to make!';
+      r.onresult = (ev) => {
+        const heard = (ev.results?.[0]?.[0]?.transcript || '').trim();
+        if (heard) { inp.value = heard; st.textContent = `Heard: "${heard}"`; }
+      };
+      r.onerror = () => { st.textContent = 'Could not hear clearly — try typing!'; };
+      try { r.start(); } catch (_) {}
+    });
+    go.addEventListener('click', async () => {
+      const wanted = inp.value.trim();
+      if (!wanted) { st.textContent = 'Please type or speak an item first!'; return; }
+      go.disabled = true;
+      st.textContent = '🤖 Building your custom DIY blueprint...';
+      try {
+        const res = await fetch(`${apiBase()}/api/diy/generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ item: wanted, kidsMode: false, lang, level: gate.level || 1 })
+        });
+        const data = await res.json().catch(() => ({}));
+        const bp = data && data.blueprint;
+        if (!res.ok || !bp || !Array.isArray(bp.steps) || !bp.steps.length) {
+          st.textContent = (data && data.error) || 'Could not generate blueprint. Try again!';
+          go.disabled = false;
+          return;
+        }
+        m.remove();
+        openStudio({
+          title: `${bp.icon || '🛠️'} ${bp.title}`,
+          steps: bp.steps.map((s) => `${s.visualCue || '•'} ${s.text}`),
+          materials: bp.materials || [],
+          safetyWarning: bp.safetyWarning || ''
+        });
+      } catch (_) {
+        st.textContent = 'Network error — check internet and retry.';
+        go.disabled = false;
+      }
+    });
+    return { ok: true };
+  }
+
   function mountLauncherButton() {
     if (typeof document === 'undefined') return;
     const guideBtn = document.getElementById('openGuideBtn');
@@ -363,6 +450,15 @@ window.SG_USER_LIVE = (function () {
         openStudio({ title });
       });
       guideBtn.parentElement.appendChild(b);
+
+      const cb = document.createElement('button');
+      cb.id = 'sgOpenCustomDiyBtn';
+      cb.type = 'button';
+      cb.className = 'btn btn-secondary btn-sm';
+      cb.textContent = '✨ Custom DIY';
+      cb.style.marginLeft = '6px';
+      cb.addEventListener('click', openCustomDiyPrompt);
+      guideBtn.parentElement.appendChild(cb);
     }
   }
 
@@ -373,6 +469,7 @@ window.SG_USER_LIVE = (function () {
 
   return {
     openStudio,
+    openCustomDiyPrompt,
     closeStudio,
     showUpgradePrompt,
     isOpen: () => studioOpen
