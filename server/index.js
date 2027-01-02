@@ -265,6 +265,7 @@ const server = http.createServer(async (req, res) => {
       ok: true,
       service: 'scrapgenius-backend',
       paymentMode: RAZORPAY_SECRET ? 'live-razorpay' : 'sandbox',
+      razorpayKeyConfigured: Boolean(process.env.RAZORPAY_KEY_ID && RAZORPAY_SECRET),
       razorpayWebhookConfigured: Boolean(RAZORPAY_WEBHOOK_SECRET),
       otpDeliveryMode: RESEND_API_KEY ? 'resend-email' : 'sandbox-preview',
       alertWebhookConfigured: Boolean(ALERT_WEBHOOK_URL),
@@ -312,19 +313,127 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 201, { ok: true, order });
   }
 
+  function safeCompareHex(a, b) {
+    const aa = String(a || '');
+    const bb = String(b || '');
+    if (!aa || !bb || aa.length !== bb.length) return false;
+    try {
+      return crypto.timingSafeEqual(Buffer.from(aa, 'hex'), Buffer.from(bb, 'hex'));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  if (req.method === 'POST' && url === '/api/razorpay/order') {
+    const body = await readBody(req);
+    const key = String(body.idempotencyKey || '');
+    if (key && idempotency.has(key)) {
+      logEvent('DOUBLE_CHARGE_BLOCK', `Blocked duplicate Razorpay order for ${key}`, idempotency.get(key));
+      return sendJson(res, 409, { ok: false, error: 'Duplicate payment request blocked (idempotent).' });
+    }
+    const rawInr = Number(body.amountInr);
+    if (!Number.isFinite(rawInr) || rawInr < 1 || rawInr > 500000) {
+      return sendJson(res, 400, { ok: false, error: 'Valid amountInr between ₹1 and ₹500000 is required.' });
+    }
+    const amountPaise = Math.max(100, Math.round(rawInr * 100));
+    const purpose = String(body.purpose || 'subscription').slice(0, 40);
+    const planId = String(body.planId || '').slice(0, 40);
+    const cycle = String(body.cycle || 'monthly').slice(0, 20);
+    const title = String(body.title || `ScrapGenius ${purpose}`).slice(0, 120);
+    const sgOrderId = 'SGORD-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+    const rzpKeyId = process.env.RAZORPAY_KEY_ID || '';
+
+    if (RAZORPAY_SECRET && rzpKeyId && typeof fetch === 'function') {
+      try {
+        const auth = Buffer.from(`${rzpKeyId}:${RAZORPAY_SECRET}`).toString('base64');
+        const receipt = sgOrderId.slice(0, 40);
+        const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Basic ${auth}` },
+          body: JSON.stringify({
+            amount: amountPaise,
+            currency: 'INR',
+            receipt,
+            notes: { sgOrderId, purpose, planId, cycle }
+          })
+        });
+        const rzpData = await rzpRes.json().catch(() => ({}));
+        if (!rzpRes.ok || !rzpData.id) {
+          logEvent('RZP_ORDER_FAIL', `Razorpay HTTP ${rzpRes.status}: ${rzpData?.error?.description || 'unknown'}`, sgOrderId);
+          return sendJson(res, 502, { ok: false, error: rzpData?.error?.description || 'Razorpay order creation failed. Check Key ID/Secret.' });
+        }
+        const orderRecord = {
+          id: sgOrderId,
+          razorpayOrderId: rzpData.id,
+          title,
+          purpose,
+          planId,
+          cycle,
+          buyer: String(body.buyer || 'user').slice(0, 60),
+          seller: 'scrapgenius_official',
+          amountPaise,
+          amountInr: Number((amountPaise / 100).toFixed(2)),
+          status: 'CREATED',
+          createdAt: new Date().toISOString()
+        };
+        orders.set(sgOrderId, orderRecord);
+        if (key) idempotency.set(key, sgOrderId);
+        sbInsert('sg_orders', { id: sgOrderId, data: orderRecord });
+        logEvent('RZP_ORDER_CREATED', `Live Razorpay order ${rzpData.id} (₹${orderRecord.amountInr})`, sgOrderId);
+        return sendJson(res, 200, {
+          ok: true,
+          mode: 'live-razorpay',
+          keyId: rzpKeyId,
+          razorpayOrderId: rzpData.id,
+          sgOrderId,
+          amountPaise,
+          currency: 'INR',
+          description: title
+        });
+      } catch (err) {
+        logEvent('RZP_ORDER_ERR', String(err && err.message || err), sgOrderId);
+        return sendJson(res, 502, { ok: false, error: 'Razorpay gateway unreachable. Please try again.' });
+      }
+    }
+
+    return sendJson(res, 200, {
+      ok: true,
+      mode: 'preview-mock',
+      sgOrderId,
+      amountPaise,
+      currency: 'INR',
+      description: title
+    });
+  }
+
   if (req.method === 'POST' && url === '/api/payments/verify') {
     const body = await readBody(req);
+    const rzpOrderId = String(body.razorpay_order_id || '');
+    const rzpPayId = String(body.razorpay_payment_id || '');
+    const rzpSig = String(body.razorpay_signature || '');
     if (RAZORPAY_SECRET) {
+      if (!rzpOrderId || !rzpPayId || !rzpSig) {
+        logEvent('SIGNATURE_FAIL', 'Missing Razorpay verification fields!', body.sgOrderId || body.orderId || '');
+        return sendJson(res, 400, { ok: false, error: 'Missing payment verification fields.' });
+      }
       const expected = crypto.createHmac('sha256', RAZORPAY_SECRET)
-        .update(`${body.razorpay_order_id}|${body.razorpay_payment_id}`)
+        .update(`${rzpOrderId}|${rzpPayId}`)
         .digest('hex');
-      if (expected !== body.razorpay_signature) {
-        logEvent('SIGNATURE_FAIL', 'Razorpay HMAC signature mismatch!', body.orderId || '');
+      if (!safeCompareHex(expected, rzpSig)) {
+        logEvent('SIGNATURE_FAIL', 'Razorpay HMAC signature mismatch!', body.sgOrderId || body.orderId || rzpOrderId);
         return sendJson(res, 403, { ok: false, error: 'Payment signature verification failed!' });
       }
     }
-    logEvent('PAYMENT_VERIFIED', `Payment verified (${RAZORPAY_SECRET ? 'razorpay' : 'sandbox'})`, body.orderId || '');
-    return sendJson(res, 200, { ok: true, mode: RAZORPAY_SECRET ? 'live-razorpay' : 'sandbox' });
+    const targetId = String(body.sgOrderId || body.orderId || '');
+    if (targetId && orders.has(targetId)) {
+      const ord = orders.get(targetId);
+      ord.status = 'PAID';
+      ord.razorpayPaymentId = rzpPayId || ord.razorpayPaymentId || '';
+      ord.paidAt = new Date().toISOString();
+      sbInsert('sg_orders', { id: targetId, data: ord });
+    }
+    logEvent('PAYMENT_VERIFIED', `Payment verified (${RAZORPAY_SECRET ? 'razorpay' : 'sandbox'})`, targetId || rzpOrderId);
+    return sendJson(res, 200, { ok: true, mode: RAZORPAY_SECRET ? 'live-razorpay' : 'sandbox', paymentId: rzpPayId });
   }
 
   if (url.startsWith('/api/dev/')) {
@@ -1003,7 +1112,7 @@ const server = http.createServer(async (req, res) => {
       const paymentId = String(body.razorpay_payment_id || '');
       const sig = String(body.razorpay_signature || '');
       const expected = crypto.createHmac('sha256', RAZORPAY_SECRET).update(`${orderId}|${paymentId}`).digest('hex');
-      if (!paymentId || !sig || sig !== expected) {
+      if (!paymentId || !sig || !safeCompareHex(expected, sig)) {
         logEvent('KIDS_PAY_FAIL', `Invalid signature on ${orderId}`, familyId);
         return origSendJson(400, { ok: false, error: 'Payment signature verification failed.' });
       }

@@ -9860,28 +9860,157 @@ window.SG_BILLING = (function () {
     return Boolean(window.SG_GATE && window.SG_GATE.canUseUserAdvanced('Auction Bidding', 1).allowed);
   }
 
-  // Developer Payment Integration Hook (switches live automatically when Render RAZORPAY_KEY_SECRET is set!)
-  async function startRealCheckout(planId, cycle, pricing) {
-    const base = (window.SG_API && window.SG_API.BASE_URL) ? window.SG_API.BASE_URL : 'https://scrapgenius-backend.onrender.com';
+  const RZP_SDK_URL = 'https://checkout.razorpay.com/v1/checkout.js';
+  let cachedLiveMode = null;
+
+  function apiBase() {
+    return (window.SG_API && window.SG_API.BASE_URL) ? window.SG_API.BASE_URL : 'https://scrapgenius-backend.onrender.com';
+  }
+
+  function ensureRazorpaySdk() {
+    if (window.Razorpay) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const existing = document.querySelector(`script[src^="${RZP_SDK_URL}"]`);
+      if (existing) {
+        let tries = 0;
+        const t = setInterval(() => {
+          tries += 1;
+          if (window.Razorpay) { clearInterval(t); resolve(true); }
+          else if (tries > 60) { clearInterval(t); resolve(false); }
+        }, 120);
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = RZP_SDK_URL;
+      s.async = true;
+      const timer = setTimeout(() => resolve(Boolean(window.Razorpay)), 8000);
+      s.onload = () => { clearTimeout(timer); resolve(Boolean(window.Razorpay)); };
+      s.onerror = () => { clearTimeout(timer); resolve(false); };
+      document.head.appendChild(s);
+    });
+  }
+
+  async function refreshPaymentMode() {
     try {
-      const hRes = await fetch(`${base}/health`);
+      const hRes = await fetch(`${apiBase()}/health`);
       const h = await hRes.json();
-      if (!hRes.ok || h.paymentMode !== 'live-razorpay') return null;
-      const res = await fetch(`${base}/api/orders/create`, {
+      cachedLiveMode = Boolean(hRes.ok && h.paymentMode === 'live-razorpay' && h.razorpayKeyConfigured !== false);
+      return cachedLiveMode;
+    } catch (_) {
+      return Boolean(cachedLiveMode);
+    }
+  }
+
+  function isLiveMode() {
+    return Boolean(cachedLiveMode);
+  }
+
+  function activateVerifiedPlan(planId, cycle = 'monthly', pricing = {}, payInfo = {}) {
+    const plan = getPlan(planId);
+    const durMs = cycle === 'yearly' ? 365 * 24 * 60 * 60 * 1000 : 30 * 24 * 60 * 60 * 1000;
+    const sub = {
+      planId: plan.id,
+      cycle,
+      paidInr: Number(pricing.finalInr || 0),
+      discountPct: Number(pricing.discountPct || 0),
+      status: 'active',
+      demoMode: false,
+      razorpayOrderId: payInfo.razorpay_order_id || '',
+      razorpayPaymentId: payInfo.razorpay_payment_id || '',
+      sgOrderId: payInfo.sgOrderId || '',
+      startedAt: Date.now(),
+      expiresAt: plan.id === 'beginner_free' ? null : Date.now() + durMs,
+      updatedAt: Date.now()
+    };
+    saveSub(sub);
+    return { ok: true, sub: { ...sub, plan }, pricing };
+  }
+
+  // Real Razorpay Checkout integration (opens popup automatically when Render RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET are set)
+  async function startRealCheckout(planId, cycle, pricing, callbacks = {}) {
+    if (planId === 'beginner_free' || !pricing || Number(pricing.finalInr) <= 0) return null;
+    const base = apiBase();
+    const plan = getPlan(planId);
+    const amountInr = Math.max(1, Number(pricing.finalInr));
+    try {
+      const res = await fetch(`${base}/api/razorpay/order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: `ScrapGenius Plan: ${planId} (${cycle})`,
+          purpose: 'subscription',
+          planId,
+          cycle,
+          amountInr,
+          title: `ScrapGenius ${plan.name} (${cycle})`,
           buyer: 'subscriber',
-          seller: 'scrapgenius_official',
-          itemPriceInr: Math.max(150, Number((pricing && pricing.finalInr) || 199)),
           idempotencyKey: `PLAN-${planId}-${cycle}-${Date.now().toString(36)}`
         })
       });
-      const data = await res.json();
-      return (res.ok && data.ok) ? { mode: 'server-order-ready', order: data.order } : null;
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        if (callbacks.onError) callbacks.onError(data.error || 'Could not start Razorpay checkout. Please try again.');
+        return { handled: true, ok: false, error: data.error || 'order-failed' };
+      }
+      if (data.mode !== 'live-razorpay' || !data.keyId || !data.razorpayOrderId) {
+        cachedLiveMode = false;
+        return null;
+      }
+      cachedLiveMode = true;
+      const sdkReady = await ensureRazorpaySdk();
+      if (!sdkReady || !window.Razorpay) {
+        if (callbacks.onError) callbacks.onError('Razorpay SDK blocked or offline. Please disable ad-blockers and retry.');
+        return { handled: true, ok: false, error: 'sdk-unavailable' };
+      }
+      const rzp = new window.Razorpay({
+        key: data.keyId,
+        amount: data.amountPaise,
+        currency: data.currency || 'INR',
+        name: 'ScrapGenius',
+        description: data.description || `${plan.name} (${cycle})`,
+        order_id: data.razorpayOrderId,
+        theme: { color: '#1F7A54' },
+        notes: { sgOrderId: data.sgOrderId, planId, cycle },
+        handler: async (resp) => {
+          try {
+            const vRes = await fetch(`${base}/api/payments/verify`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                sgOrderId: data.sgOrderId,
+                razorpay_order_id: resp.razorpay_order_id,
+                razorpay_payment_id: resp.razorpay_payment_id,
+                razorpay_signature: resp.razorpay_signature
+              })
+            });
+            const vData = await vRes.json().catch(() => ({}));
+            if (!vRes.ok || !vData.ok) {
+              if (callbacks.onError) callbacks.onError(vData.error || 'Payment signature verification failed!');
+              return;
+            }
+            const activated = activateVerifiedPlan(planId, cycle, pricing, {
+              ...resp,
+              sgOrderId: data.sgOrderId
+            });
+            if (callbacks.onSuccess) callbacks.onSuccess(activated);
+          } catch (_) {
+            if (callbacks.onError) callbacks.onError('Payment verification network error. Contact support with your Payment ID.');
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            if (callbacks.onCancel) callbacks.onCancel();
+          }
+        }
+      });
+      rzp.on('payment.failed', (resp) => {
+        const msg = (resp && resp.error && resp.error.description) || 'Payment failed. Please try another method.';
+        if (callbacks.onError) callbacks.onError(msg);
+      });
+      rzp.open();
+      return { handled: true, ok: true, mode: 'live-razorpay', razorpayOrderId: data.razorpayOrderId, sgOrderId: data.sgOrderId };
     } catch (_) {
-      return null;
+      if (callbacks.onError) callbacks.onError('Could not reach payment server. Please check your internet connection.');
+      return { handled: true, ok: false, error: 'network-error' };
     }
   }
 
@@ -9909,7 +10038,7 @@ window.SG_BILLING = (function () {
   }
 
   return {
-    MODE: 'demo-billing',
+    MODE: 'live-razorpay-ready',
     PLANS,
     getPlan,
     getCurrentSub,
@@ -9918,7 +10047,11 @@ window.SG_BILLING = (function () {
     canListForSale,
     canUseVoiceCoach,
     canBidAuction,
+    ensureRazorpaySdk,
+    refreshPaymentMode,
+    isLiveMode,
     startRealCheckout,
+    activateVerifiedPlan,
     activateDemoPlan
   };
 })();
@@ -19509,7 +19642,16 @@ window.SG_KIDS = (function () {
         msgEl.textContent = ord.error || 'Server offline — try again in a minute.';
         return;
       }
-      if (ord.mode === 'live-razorpay' && window.Razorpay) {
+      if (ord.mode === 'live-razorpay') {
+        const sdkReady = window.Razorpay
+          ? true
+          : (window.SG_BILLING && typeof window.SG_BILLING.ensureRazorpaySdk === 'function'
+            ? await window.SG_BILLING.ensureRazorpaySdk()
+            : false);
+        if (!sdkReady || !window.Razorpay) {
+          msgEl.textContent = 'Razorpay checkout could not load. Please disable ad-blockers and check internet connection.';
+          return;
+        }
         msgEl.textContent = 'Opening secure Razorpay checkout...';
         const rzp = new window.Razorpay({
           key: ord.keyId,
@@ -19518,8 +19660,14 @@ window.SG_KIDS = (function () {
           name: 'ScrapGenius Kids Eco Zone',
           description: ord.planLabel,
           order_id: ord.orderId,
+          theme: { color: '#1F7A54' },
           handler: async (resp) => {
             await verifyKidsOrder(fid, ord.orderId, resp, msgEl);
+          },
+          modal: {
+            ondismiss: () => {
+              msgEl.textContent = 'Payment cancelled. No money was charged.';
+            }
           }
         });
         rzp.open();
@@ -25930,10 +26078,22 @@ window.SG_VENDORS = (function () {
     if ($('cycleMonthlyBtn')) $('cycleMonthlyBtn').classList.toggle('active', state.billingCycle === 'monthly');
     if ($('cycleYearlyBtn')) $('cycleYearlyBtn').classList.toggle('active', state.billingCycle === 'yearly');
 
+    const isLivePay = Boolean(BL.isLiveMode && BL.isLiveMode());
+    if (BL.refreshPaymentMode) {
+      BL.refreshPaymentMode().then((live) => {
+        if (live !== isLivePay) renderPlansGrid();
+      });
+    }
+
     $('plansGrid').innerHTML = BL.PLANS.map((plan) => {
       const pr = BL.computePrice(plan.id, state.billingCycle, acct.discountPct);
       const isCurrent = sub.planId === plan.id;
       const canTrial = acct.score >= 85 && plan.id !== 'beginner_free' && !isCurrent;
+      const btnLabel = plan.id === 'beginner_free'
+        ? 'Switch to Free'
+        : isLivePay
+          ? `💳 Pay ${pr.finalInr === 0 ? 'Free' : `₹${pr.finalInr}${pr.periodLabel}`}`
+          : `Activate Demo (${pr.finalInr === 0 ? 'Free' : `₹${pr.finalInr}${pr.periodLabel}`})`;
       return `
         <div class="plan-card ${isCurrent ? 'current' : ''} ${plan.id === 'pro' ? 'featured' : ''}">
           <div class="plan-head">
@@ -25950,7 +26110,7 @@ window.SG_VENDORS = (function () {
           </ul>
           ${isCurrent
             ? `<button class="btn btn-secondary btn-sm" type="button" disabled>✅ Current Plan</button>`
-            : `<button class="btn btn-primary btn-sm" type="button" data-select-plan="${plan.id}">${plan.id === 'beginner_free' ? 'Switch to Free' : `Activate Demo (${pr.finalInr === 0 ? 'Free' : `₹${pr.finalInr}${pr.periodLabel}`})`}</button>`}
+            : `<button class="btn btn-primary btn-sm" type="button" data-select-plan="${plan.id}">${btnLabel}</button>`}
           ${canTrial ? `<button class="btn btn-accent btn-sm" type="button" data-trial-plan="${plan.id}">👑 Use 7-Day Hero Trial</button>` : ''}
         </div>
       `;
@@ -25960,9 +26120,37 @@ window.SG_VENDORS = (function () {
       btn.addEventListener('click', async () => {
         const pid = btn.dataset.selectPlan;
         const pricing = BL.computePrice(pid, state.billingCycle, acct.discountPct);
-        // Hook for real Razorpay/UPI checkout in Backend Step 4
-        const real = await BL.startRealCheckout(pid, state.billingCycle, pricing);
-        if (real && real.handled) return;
+        const origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = pid === 'beginner_free' ? 'Switching...' : '⏳ Opening Gateway...';
+        const real = await BL.startRealCheckout(pid, state.billingCycle, pricing, {
+          onSuccess: (res) => {
+            if (AU) AU.logEvent('PLAN_CHANGE', 'BILLING', `Verified Razorpay payment for ${res.sub.plan.name} (${state.billingCycle}, ₹${pricing.finalInr}, ${res.sub.razorpayPaymentId || ''})`);
+            syncPlansHeader();
+            renderPlansGrid();
+            if (state.currentItem) renderGeniusBrainCard();
+            G.playSfx('congrats');
+            triggerConfetti(42);
+            showToast(`✅ Payment Verified! ${res.sub.plan.badge} ${res.sub.plan.name} is now LIVE!`);
+          },
+          onError: (msg) => {
+            btn.disabled = false;
+            btn.textContent = origText;
+            showToast(`⚠️ ${msg}`);
+          },
+          onCancel: () => {
+            btn.disabled = false;
+            btn.textContent = origText;
+            showToast('Payment cancelled. No money charged.');
+          }
+        });
+        if (real && real.handled) {
+          if (real.ok === false) {
+            btn.disabled = false;
+            btn.textContent = origText;
+          }
+          return;
+        }
         const res = BL.activateDemoPlan(pid, state.billingCycle, acct.discountPct, false);
         if (res.ok) {
           if (AU) AU.logEvent('PLAN_CHANGE', 'BILLING', `Switched to ${res.sub.plan.name} (${state.billingCycle}, ₹${pricing.finalInr}, ${acct.discountPct}% Eco Discount, demo mode)`);

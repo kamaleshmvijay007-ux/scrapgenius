@@ -3300,10 +3300,22 @@
     if ($('cycleMonthlyBtn')) $('cycleMonthlyBtn').classList.toggle('active', state.billingCycle === 'monthly');
     if ($('cycleYearlyBtn')) $('cycleYearlyBtn').classList.toggle('active', state.billingCycle === 'yearly');
 
+    const isLivePay = Boolean(BL.isLiveMode && BL.isLiveMode());
+    if (BL.refreshPaymentMode) {
+      BL.refreshPaymentMode().then((live) => {
+        if (live !== isLivePay) renderPlansGrid();
+      });
+    }
+
     $('plansGrid').innerHTML = BL.PLANS.map((plan) => {
       const pr = BL.computePrice(plan.id, state.billingCycle, acct.discountPct);
       const isCurrent = sub.planId === plan.id;
       const canTrial = acct.score >= 85 && plan.id !== 'beginner_free' && !isCurrent;
+      const btnLabel = plan.id === 'beginner_free'
+        ? 'Switch to Free'
+        : isLivePay
+          ? `💳 Pay ${pr.finalInr === 0 ? 'Free' : `₹${pr.finalInr}${pr.periodLabel}`}`
+          : `Activate Demo (${pr.finalInr === 0 ? 'Free' : `₹${pr.finalInr}${pr.periodLabel}`})`;
       return `
         <div class="plan-card ${isCurrent ? 'current' : ''} ${plan.id === 'pro' ? 'featured' : ''}">
           <div class="plan-head">
@@ -3320,7 +3332,7 @@
           </ul>
           ${isCurrent
             ? `<button class="btn btn-secondary btn-sm" type="button" disabled>✅ Current Plan</button>`
-            : `<button class="btn btn-primary btn-sm" type="button" data-select-plan="${plan.id}">${plan.id === 'beginner_free' ? 'Switch to Free' : `Activate Demo (${pr.finalInr === 0 ? 'Free' : `₹${pr.finalInr}${pr.periodLabel}`})`}</button>`}
+            : `<button class="btn btn-primary btn-sm" type="button" data-select-plan="${plan.id}">${btnLabel}</button>`}
           ${canTrial ? `<button class="btn btn-accent btn-sm" type="button" data-trial-plan="${plan.id}">👑 Use 7-Day Hero Trial</button>` : ''}
         </div>
       `;
@@ -3330,9 +3342,37 @@
       btn.addEventListener('click', async () => {
         const pid = btn.dataset.selectPlan;
         const pricing = BL.computePrice(pid, state.billingCycle, acct.discountPct);
-        // Hook for real Razorpay/UPI checkout in Backend Step 4
-        const real = await BL.startRealCheckout(pid, state.billingCycle, pricing);
-        if (real && real.handled) return;
+        const origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = pid === 'beginner_free' ? 'Switching...' : '⏳ Opening Gateway...';
+        const real = await BL.startRealCheckout(pid, state.billingCycle, pricing, {
+          onSuccess: (res) => {
+            if (AU) AU.logEvent('PLAN_CHANGE', 'BILLING', `Verified Razorpay payment for ${res.sub.plan.name} (${state.billingCycle}, ₹${pricing.finalInr}, ${res.sub.razorpayPaymentId || ''})`);
+            syncPlansHeader();
+            renderPlansGrid();
+            if (state.currentItem) renderGeniusBrainCard();
+            G.playSfx('congrats');
+            triggerConfetti(42);
+            showToast(`✅ Payment Verified! ${res.sub.plan.badge} ${res.sub.plan.name} is now LIVE!`);
+          },
+          onError: (msg) => {
+            btn.disabled = false;
+            btn.textContent = origText;
+            showToast(`⚠️ ${msg}`);
+          },
+          onCancel: () => {
+            btn.disabled = false;
+            btn.textContent = origText;
+            showToast('Payment cancelled. No money charged.');
+          }
+        });
+        if (real && real.handled) {
+          if (real.ok === false) {
+            btn.disabled = false;
+            btn.textContent = origText;
+          }
+          return;
+        }
         const res = BL.activateDemoPlan(pid, state.billingCycle, acct.discountPct, false);
         if (res.ok) {
           if (AU) AU.logEvent('PLAN_CHANGE', 'BILLING', `Switched to ${res.sub.plan.name} (${state.billingCycle}, ₹${pricing.finalInr}, ${acct.discountPct}% Eco Discount, demo mode)`);

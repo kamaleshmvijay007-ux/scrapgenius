@@ -778,7 +778,16 @@ window.SG_KIDS = (function () {
         msgEl.textContent = ord.error || 'Server offline — try again in a minute.';
         return;
       }
-      if (ord.mode === 'live-razorpay' && window.Razorpay) {
+      if (ord.mode === 'live-razorpay') {
+        const sdkReady = window.Razorpay
+          ? true
+          : (window.SG_BILLING && typeof window.SG_BILLING.ensureRazorpaySdk === 'function'
+            ? await window.SG_BILLING.ensureRazorpaySdk()
+            : false);
+        if (!sdkReady || !window.Razorpay) {
+          msgEl.textContent = 'Razorpay checkout could not load. Please disable ad-blockers and check internet connection.';
+          return;
+        }
         msgEl.textContent = 'Opening secure Razorpay checkout...';
         const rzp = new window.Razorpay({
           key: ord.keyId,
@@ -787,8 +796,14 @@ window.SG_KIDS = (function () {
           name: 'ScrapGenius Kids Eco Zone',
           description: ord.planLabel,
           order_id: ord.orderId,
+          theme: { color: '#1F7A54' },
           handler: async (resp) => {
             await verifyKidsOrder(fid, ord.orderId, resp, msgEl);
+          },
+          modal: {
+            ondismiss: () => {
+              msgEl.textContent = 'Payment cancelled. No money was charged.';
+            }
           }
         });
         rzp.open();
