@@ -88,7 +88,8 @@ const hydrationState = {
   vendors: new Map(),
   vendorRequests: new Map(),
   vendorQuotes: new Map(),
-  vendorOrders: new Map()
+  vendorOrders: new Map(),
+  vendorMessages: new Map()
 };
 
 // In-memory store (synced to Supabase REST tables when SUPABASE_URL & SUPABASE_ANON_KEY are configured)
@@ -2006,7 +2007,8 @@ const server = http.createServer(async (req, res) => {
           category: 'scrap',
           city: 'Chennai',
           area: 'Anna Nagar',
-          address: 'Anna Nagar West (Verified Hub)',
+          address: 'Anna Nagar West (Admin Only)',
+          privateLocation: { address: 'No. 14, 2nd Cross Street, Anna Nagar West, Chennai (ADMIN ONLY)', lat: 13.0850, lng: 80.2101, accuracyM: 12, capturedAt: '2026-12-20T08:00:00.000Z' },
           eWasteAuthorized: false,
           verified: true,
           trustedTier: true,
@@ -2027,7 +2029,8 @@ const server = http.createServer(async (req, res) => {
           category: 'nursery',
           city: 'Chennai',
           area: 'Velachery',
-          address: 'Velachery Eco Corner (Verified Hub)',
+          address: 'Velachery Eco Corner (Admin Only)',
+          privateLocation: { address: 'Plot 8, 100 Feet Bypass Rd, Velachery, Chennai (ADMIN ONLY)', lat: 12.9815, lng: 80.2180, accuracyM: 15, capturedAt: '2026-12-21T08:00:00.000Z' },
           eWasteAuthorized: false,
           verified: true,
           trustedTier: true,
@@ -2046,6 +2049,7 @@ const server = http.createServer(async (req, res) => {
       requests: new Map(),
       quotes: new Map(),
       vendorOrders: new Map(),
+      vendorMessages: new Map(),
       ledgerBuckets: {
         VENDOR_ESCROW: 0,
         PLATFORM_FEE: 0,
@@ -2065,11 +2069,20 @@ const server = http.createServer(async (req, res) => {
         server._sgVendorState.ledgerBuckets.PLATFORM_FEE = Math.round((server._sgVendorState.ledgerBuckets.PLATFORM_FEE + Number(v.settlement.platformGrossInr || 0)) * 100) / 100;
       }
     });
+    hydrationState.vendorMessages.forEach((v, k) => server._sgVendorState.vendorMessages.set(k, v));
   }
   const vState = server._sgVendorState;
 
+  const haversineKmServer = (lat1, lon1, lat2, lon2) => {
+    const R = 6371;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  };
+
   const hasBannedScrap = (txt) => /\b(acid|battery|batteries|medical\s*waste|syringe|hospital\s*waste|cfl|mercury|asbestos|toxic|explosive|radioactive|stolen|manhole|railway\s*cable|eb\s*wire)\b/i.test(String(txt || ''));
-  const hasContactBypass = (txt) => /(?:\b\d{10}\b|\+91[\s-]?\d{10}|[a-z0-9._-]+@(?:ybl|okaxis|okicici|oksbi|okhdfcbank|paytm|ibl|axl|upi|icici|sbi|axisbank|hdfcbank|kotak)\b|wa\.me|t\.me|bit\.ly|tinyurl\.|https?:\/\/|call\s*me|whatsapp\s*me|dm\s*me)/i.test(String(txt || ''));
+  const hasContactBypass = (txt) => /(?:\b\d{10}\b|\+91[\s-]?\d{10}|[a-z0-9._-]+@(?:ybl|okaxis|okicici|oksbi|okhdfcbank|paytm|ibl|axl|upi|icici|sbi|axisbank|hdfcbank|kotak)\b|wa\.me|t\.me|bit\.ly|tinyurl\.|maps\.app\.goo\.gl|goo\.gl\/maps|google\.com\/maps|https?:\/\/|call\s*me|whatsapp\s*me|dm\s*me|come\s*to\s*shop|direct\s*cash)/i.test(String(txt || ''));
 
   const calcVendorSettlement = ({ itemPriceInr, category = 'nursery', distanceKm = 4 }) => {
     const vp = vState.pricing;
@@ -2104,28 +2117,40 @@ const server = http.createServer(async (req, res) => {
     };
   };
 
-  // Public: List verified & active vendors (ZERO phone/bank/PII leaked)
+  // Public: List verified & active vendors (STRICTLY ZERO exact address, GPS, phone, or PII leaked!)
   if (req.method === 'GET' && url === '/api/vendors') {
     const qUrl = new URL(req.url || '/api/vendors', 'http://localhost');
     const cat = String(qUrl.searchParams.get('category') || 'all').toLowerCase();
     const city = String(qUrl.searchParams.get('city') || '').trim().toLowerCase();
+    const uLat = Number(qUrl.searchParams.get('lat'));
+    const uLng = Number(qUrl.searchParams.get('lng'));
+    const hasUserGps = Number.isFinite(uLat) && Number.isFinite(uLng) && Math.abs(uLat) <= 90 && Math.abs(uLng) <= 180 && (uLat !== 0 || uLng !== 0);
     const list = Array.from(vState.vendors.values())
       .filter((v) => v.status === 'APPROVED')
       .filter((v) => cat === 'all' || v.category === cat)
       .filter((v) => !city || String(v.city || '').toLowerCase().includes(city))
-      .map((v) => ({
-        id: v.id,
-        shopName: v.shopName,
-        category: v.category,
-        city: v.city,
-        area: v.area,
-        eWasteAuthorized: Boolean(v.eWasteAuthorized),
-        verified: Boolean(v.verified),
-        trustedTier: Boolean(v.trustedTier),
-        isOpen: Boolean(v.isOpen),
-        rating: v.rating || 4.7,
-        catalog: v.catalog || []
-      }));
+      .map((v) => {
+        let approxDistanceKm = null;
+        if (hasUserGps && v.privateLocation && Number.isFinite(Number(v.privateLocation.lat)) && Number.isFinite(Number(v.privateLocation.lng))) {
+          // Round to 0.5 km fuzzy bucket so exact pin cannot be triangulated
+          approxDistanceKm = Math.max(0.5, Math.round(haversineKmServer(uLat, uLng, Number(v.privateLocation.lat), Number(v.privateLocation.lng)) * 2) / 2);
+        }
+        return {
+          id: v.id,
+          shopName: v.shopName,
+          category: v.category,
+          city: v.city,
+          area: v.area,
+          approxDistanceKm,
+          contactViaPlatformOnly: true,
+          eWasteAuthorized: Boolean(v.eWasteAuthorized),
+          verified: Boolean(v.verified),
+          trustedTier: Boolean(v.trustedTier),
+          isOpen: Boolean(v.isOpen),
+          rating: v.rating || 4.7,
+          catalog: v.catalog || []
+        };
+      });
     return origSendJson(200, {
       ok: true,
       vendors: list,
@@ -2134,10 +2159,40 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  // Public: Apply as Local Scrap Shop or Nursery Vendor (always PENDING — manual Dev KYC only!)
+  // Public: Platform-Mediated Relay Chat (ZERO direct phone/UPI/address/Maps leak between Customer & Vendor!)
+  if (req.method === 'GET' && url === '/api/vendors/messages') {
+    const qUrl = new URL(req.url || '/api/vendors/messages', 'http://localhost');
+    const orderId = String(qUrl.searchParams.get('orderId') || '').trim();
+    if (!orderId) return origSendJson(400, { ok: false, error: 'orderId required.' });
+    const list = Array.from(vState.vendorMessages.values())
+      .filter((m) => m.orderId === orderId)
+      .sort((a, b) => (a.tsMs || 0) - (b.tsMs || 0))
+      .map((m) => ({ id: m.id, orderId: m.orderId, role: m.role, text: m.text, ts: m.ts }));
+    return origSendJson(200, { ok: true, messages: list });
+  }
+
+  if (req.method === 'POST' && url === '/api/vendors/messages') {
+    const body = await readBody(req);
+    const orderId = cleanStr(body.orderId || '', 48);
+    const role = body.role === 'vendor' ? 'vendor' : 'customer';
+    const rawText = String(body.text || '').trim();
+    if (!orderId) return origSendJson(400, { ok: false, error: 'orderId required.' });
+    if (!rawText || rawText.length < 1) return origSendJson(400, { ok: false, error: 'Message text required.' });
+    if (/(<\s*script|javascript:|onerror\s*=)/i.test(rawText) || hasContactBypass(rawText) || /\b(?:door\s*no|d\.?no|plot\s*no|flat\s*no|street\s*no)\b/i.test(rawText)) {
+      logEvent('RELAY_BYPASS_BLOCK', `Blocked direct contact/address attempt in ${orderId} (${role})`);
+      return origSendJson(400, { ok: false, error: 'Phone, UPI, address, Maps link & direct-visit details are blocked. Communicate only via ScrapGenius!' });
+    }
+    const id = 'VMSG-' + Date.now().toString(36).toUpperCase().slice(-5) + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
+    const rec = { id, orderId, role, text: cleanStr(rawText, 240), ts: new Date().toISOString(), tsMs: Date.now() };
+    vState.vendorMessages.set(id, rec);
+    sbInsert('sg_posts', { id, kind: 'vendor_msg', data: rec });
+    return origSendJson(201, { ok: true, message: rec });
+  }
+
+  // Public: Apply as Local Scrap Shop or Nursery Vendor (always PENDING — Private GPS stored Admin-only!)
   if (req.method === 'POST' && url === '/api/vendors/apply') {
     const body = await readBody(req);
-    const rawCheck = `${body.shopName || ''} ${body.area || ''} ${body.notes || ''}`;
+    const rawCheck = `${body.shopName || ''} ${body.area || ''} ${body.privateAddress || ''} ${body.notes || ''}`;
     if (/(<\s*script|javascript:|onerror\s*=|bit\.ly|tinyurl\.|t\.me|wa\.me)/i.test(rawCheck)) {
       logEvent('VENDOR_BLOCK', `Blocked unsafe vendor application from ${ip}`);
       return origSendJson(400, { ok: false, error: 'Unsafe script or shortened links blocked.' });
@@ -2151,6 +2206,17 @@ const server = http.createServer(async (req, res) => {
     const city = cleanStr(body.city || 'Chennai', 40);
     const area = cleanStr(body.area || '', 60);
     const contactRef = cleanStr(body.contactRef || '', 60); // Private — never exposed in GET /api/vendors
+    const privateAddress = cleanStr(body.privateAddress || body.address || '', 200);
+    const pLat = Number(body.lat);
+    const pLng = Number(body.lng);
+    const validGps = Number.isFinite(pLat) && Number.isFinite(pLng) && Math.abs(pLat) <= 90 && Math.abs(pLng) <= 180 && (pLat !== 0 || pLng !== 0);
+    const privateLocation = {
+      address: privateAddress,
+      lat: validGps ? Math.round(pLat * 100000) / 100000 : null,
+      lng: validGps ? Math.round(pLng * 100000) / 100000 : null,
+      accuracyM: validGps && Number.isFinite(Number(body.accuracyM)) ? Math.round(Number(body.accuracyM)) : null,
+      capturedAt: new Date().toISOString()
+    };
     if (!shopName || shopName.length < 3) return origSendJson(400, { ok: false, error: 'Shop name is required (min 3 chars).' });
     const id = 'VND-' + Date.now().toString(36).toUpperCase().slice(-5) + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
     const rec = {
@@ -2160,6 +2226,7 @@ const server = http.createServer(async (req, res) => {
       city,
       area,
       contactRef,
+      privateLocation, // Strictly Admin-Only — NEVER returned in public GET /api/vendors!
       eWasteAuthorized: Boolean(body.eWasteAuthorized),
       verified: false,
       trustedTier: false,
@@ -2172,8 +2239,8 @@ const server = http.createServer(async (req, res) => {
     };
     vState.vendors.set(id, rec);
     sbInsert('sg_posts', { id, kind: 'vendor_kyc', data: rec });
-    logEvent('VENDOR_APPLY', `New ${category} vendor KYC pending: ${shopName} (${city})`, id);
-    return origSendJson(201, { ok: true, id, status: 'PENDING' });
+    logEvent('VENDOR_APPLY', `New ${category} vendor KYC pending: ${shopName} (${city}, gps=${validGps})`, id);
+    return origSendJson(201, { ok: true, id, status: 'PENDING', gpsCaptured: validGps });
   }
 
   // Public: Toggle Vendor Open/Closed status (low-tech vendor mode — persisted!)
@@ -2612,6 +2679,9 @@ async function hydrateFromSupabase() {
             server._sgVendorState.ledgerBuckets.PLATFORM_FEE = Math.round((server._sgVendorState.ledgerBuckets.PLATFORM_FEE + Number(r.data.settlement.platformGrossInr || 0)) * 100) / 100;
           }
         }
+      } else if (k === 'vendor_msg' && r.data.id) {
+        hydrationState.vendorMessages.set(r.data.id, r.data);
+        if (server._sgVendorState) server._sgVendorState.vendorMessages.set(r.data.id, r.data);
       } else if (k === 'kids_family' && r.data.familyId) {
         hydrationState.kidsFamilies.set(r.data.familyId, r.data);
         if (server._sgKidsState && !server._sgKidsState.families.has(r.data.familyId)) {

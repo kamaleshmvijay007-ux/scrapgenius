@@ -1,4 +1,4 @@
-/* ScrapGenius Core Bundle (v123) — 55 modules */
+/* ScrapGenius Core Bundle (v124) — 55 modules */
 
 ;
 /* === data.js === */
@@ -21988,6 +21988,68 @@ window.SG_VENDORS = (function () {
     }
   }
 
+  async function openRelayChat(orderId, role, title) {
+    if (typeof document === 'undefined') return;
+    const old = document.getElementById('sgRelayChatBackdrop');
+    if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'sgRelayChatBackdrop';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:10020;background:rgba(12,20,17,0.78);display:flex;align-items:center;justify-content:center;padding:12px;backdrop-filter:blur(4px);';
+    wrap.innerHTML = `
+      <div style="width:100%;max-width:440px;max-height:85vh;display:flex;flex-direction:column;background:#F4FBF6;color:#0F172A;border-radius:18px;padding:12px;box-sizing:border-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px">
+          <div>
+            <strong style="font-size:.94rem;color:#0F5132;display:block">💬 ScrapGenius Relay Chat</strong>
+            <span style="font-size:.69rem;color:#475569">${esc(title || orderId)} • ${role === 'vendor' ? 'Vendor' : 'Customer'}</span>
+          </div>
+          <button id="sgRcClose" type="button" style="border:1px solid #CBD5E1;background:#fff;border-radius:8px;padding:4px 9px;font-weight:800;cursor:pointer">✕</button>
+        </div>
+        <div style="font-size:.68rem;color:#991B1B;background:#FEF2F2;border:1px solid #FCA5A5;border-radius:9px;padding:5px 8px;margin-bottom:8px">
+          🛡️ Phone, UPI, address &amp; Maps links blocked. Communicate ONLY through ScrapGenius!
+        </div>
+        <div id="sgRcList" style="flex:1;min-height:150px;max-height:300px;overflow-y:auto;background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;margin-bottom:8px">Loading chat...</div>
+        <form id="sgRcForm" style="display:flex;gap:6px">
+          <input id="sgRcInp" type="text" required maxlength="240" placeholder="Type update (e.g. Ready for pickup)..." style="flex:1;padding:8px 10px;border-radius:9px;border:1px solid #CBD5E1;font-size:.8rem" />
+          <button type="submit" style="border:none;background:#198754;color:#fff;border-radius:9px;padding:8px 12px;font-size:.78rem;font-weight:800;cursor:pointer">Send</button>
+        </form>
+        <div id="sgRcMsg" style="font-size:.72rem;font-weight:700;margin-top:4px"></div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+    wrap.querySelector('#sgRcClose').addEventListener('click', () => wrap.remove());
+    wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.remove(); });
+    const listEl = wrap.querySelector('#sgRcList');
+    const msgEl = wrap.querySelector('#sgRcMsg');
+    async function loadMsgs() {
+      try {
+        const res = await fetch(`${apiBase()}/api/vendors/messages?orderId=${encodeURIComponent(orderId)}`);
+        const d = await res.json();
+        const items = d.messages || [];
+        listEl.innerHTML = items.length ? items.map((m) => {
+          const mine = m.role === role;
+          return `<div style="align-self:${mine ? 'flex-end' : 'flex-start'};max-width:85%;padding:6px 9px;border-radius:11px;font-size:.77rem;background:${mine ? '#DCFCE7' : '#F1F5F9'};color:#0F172A"><strong style="font-size:.63rem;color:#475569;display:block">${m.role === 'vendor' ? '🏪 Vendor' : '🧑 Customer'}</strong>${esc(m.text)}</div>`;
+        }).join('') : '<div style="font-size:.76rem;color:#64748B;text-align:center;margin:auto">No messages yet. Say hello safely!</div>';
+        listEl.scrollTop = listEl.scrollHeight;
+      } catch (_) { listEl.textContent = 'Could not load messages.'; }
+    }
+    wrap.querySelector('#sgRcForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      msgEl.textContent = '';
+      const inp = wrap.querySelector('#sgRcInp');
+      const r = await fetch(`${apiBase()}/api/vendors/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId, role, text: inp.value })
+      });
+      const d = await r.json();
+      if (r.ok && d.ok) { inp.value = ''; loadMsgs(); }
+      else { msgEl.style.color = '#DC2626'; msgEl.textContent = d.error || 'Blocked.'; }
+    });
+    loadMsgs();
+  }
+
   async function openVendorHub(startTab = 'browse') {
     if (typeof document === 'undefined') return;
     if (document.body.classList.contains('kids-mode-active')) return;
@@ -22193,7 +22255,7 @@ window.SG_VENDORS = (function () {
                 ${vendors.map((v) => `
                   <button type="button" data-vlogin="${esc(v.id)}" style="text-align:left;padding:10px 12px;border-radius:12px;border:1.5px solid #86EFAC;background:#F0FDF4;color:#0F5132;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px">
                     <span><strong style="font-size:.84rem;display:block">${v.category === 'scrap' ? '♻️' : '🌱'} ${esc(v.shopName)}</strong><small style="color:#475569">${esc(v.area)}, ${esc(v.city)} • ${v.isOpen ? '🟢 Open' : '🔴 Closed'}</small></span>
-                    <span style="font-size:.74rem;font-weight:800;background:#198754;color:#fff;padding:5px 10px;border-radius:999px">Open →</span>
+                    <span style="font-size:.74rem;font-weight:800;background:#198754;color:#fff;padding:5px 10px;border-radius:999px;white-space:nowrap;flex-shrink:0">Open →</span>
                   </button>`).join('') || '<div style="font-size:.8rem;color:#64748B">No approved vendors loaded yet.</div>'}
               </div>
               <div style="display:flex;gap:6px;margin-top:9px">
@@ -22211,7 +22273,16 @@ window.SG_VENDORS = (function () {
                     <option value="nursery">🌱 Nursery Vendor</option>
                   </select>
                   <input id="sgVaCity" type="text" required maxlength="40" value="Chennai" placeholder="City" style="padding:8px;border-radius:9px;border:1px solid #CBD5E1;font-size:.8rem" />
-                  <input id="sgVaArea" type="text" maxlength="60" placeholder="Area / Landmark" style="padding:8px;border-radius:9px;border:1px solid #CBD5E1;font-size:.8rem" />
+                  <input id="sgVaArea" type="text" maxlength="60" placeholder="Public Area / Zone (e.g. Anna Nagar)" style="padding:8px;border-radius:9px;border:1px solid #CBD5E1;font-size:.8rem" />
+                </div>
+                <div style="background:#FEF2F2;border:1px solid #FCA5A5;border-radius:10px;padding:8px;display:grid;gap:6px">
+                  <strong style="font-size:.73rem;color:#991B1B">🔒 Private Shop Location (Admin Only — Never Shown to Customers!)</strong>
+                  <div style="font-size:.69rem;color:#7F1D1D">உங்கள் சரியான முகவரி &amp; GPS லொகேஷன் ScrapGenius நிர்வாகத்திற்கு மட்டுமே தெரியும்.</div>
+                  <input id="sgVaPrivAddr" type="text" maxlength="200" placeholder="Exact door no / street / landmark (Admin only)" style="padding:7px 9px;border-radius:8px;border:1px solid #FCA5A5;font-size:.78rem;background:#fff" />
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                    <button id="sgVaGpsBtn" type="button" style="border:none;background:#991B1B;color:#fff;border-radius:8px;padding:6px 10px;font-size:.74rem;font-weight:800;cursor:pointer">📍 Capture Exact Shop GPS</button>
+                    <span id="sgVaGpsMsg" style="font-size:.7rem;color:#7F1D1D;font-weight:700">GPS not captured yet</span>
+                  </div>
                 </div>
                 <input id="sgVaContact" type="text" maxlength="60" placeholder="Private contact for KYC review (hidden from public)" style="padding:8px 10px;border-radius:9px;border:1px solid #CBD5E1;font-size:.8rem" />
                 <label style="font-size:.75rem;color:#334155;display:flex;gap:6px;align-items:center">
@@ -22222,6 +22293,21 @@ window.SG_VENDORS = (function () {
               </form>
             </details>
           `;
+          let capGps = { lat: null, lng: null, accuracyM: null };
+          body.querySelector('#sgVaGpsBtn')?.addEventListener('click', () => {
+            const gMsg = body.querySelector('#sgVaGpsMsg');
+            if (!navigator.geolocation) { gMsg.textContent = 'Geolocation not supported on this device.'; return; }
+            gMsg.textContent = 'Capturing GPS...';
+            navigator.geolocation.getCurrentPosition(
+              (pos) => {
+                capGps = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracyM: pos.coords.accuracy };
+                gMsg.style.color = '#065F46';
+                gMsg.textContent = `✅ GPS captured (±${Math.round(capGps.accuracyM || 0)}m, Admin-Only)`;
+              },
+              () => { gMsg.style.color = '#DC2626'; gMsg.textContent = 'GPS permission denied. Fill exact address above.'; },
+              { enableHighAccuracy: true, timeout: 8000 }
+            );
+          });
           body.querySelectorAll('[data-vlogin]').forEach((btn) => {
             btn.addEventListener('click', () => {
               try { localStorage.setItem(ACTIVE_V_KEY, btn.dataset.vlogin); } catch (_) {}
@@ -22245,12 +22331,16 @@ window.SG_VENDORS = (function () {
                 category: body.querySelector('#sgVaCat').value,
                 city: body.querySelector('#sgVaCity').value,
                 area: body.querySelector('#sgVaArea').value,
+                privateAddress: body.querySelector('#sgVaPrivAddr').value,
+                lat: capGps.lat,
+                lng: capGps.lng,
+                accuracyM: capGps.accuracyM,
                 contactRef: body.querySelector('#sgVaContact').value,
                 eWasteAuthorized: body.querySelector('#sgVaEwaste').checked
               })
             });
             const d = await r.json();
-            if (r.ok && d.ok) { msg.style.color = '#059669'; msg.textContent = `✅ Shop submitted (${d.id}) — Status: PENDING KYC approval!`; ev.target.reset(); }
+            if (r.ok && d.ok) { msg.style.color = '#059669'; msg.textContent = `✅ Shop submitted (${d.id}) — Private GPS ${d.gpsCaptured ? 'saved' : 'pending'} • Status: PENDING KYC!`; ev.target.reset(); }
             else { msg.style.color = '#DC2626'; msg.textContent = d.error || 'Submission failed.'; }
           });
         } else {
@@ -22309,6 +22399,7 @@ window.SG_VENDORS = (function () {
                     <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:5px">
                       <input id="otpI_${esc(o.id)}" type="text" inputmode="numeric" maxlength="4" placeholder="4-digit OTP" style="width:105px;padding:6px;border-radius:8px;border:1px solid #CBD5E1;font-size:.78rem" />
                       <button type="button" data-verify-otp="${esc(o.id)}" style="border:none;background:#0F5132;color:#fff;border-radius:8px;padding:6px 10px;font-size:.72rem;font-weight:800;cursor:pointer">✅ Verify OTP &amp; Deliver</button>
+                      <button type="button" data-v-rc="${esc(o.id)}" data-v-rc-title="${esc(o.title)}" style="border:1px solid #198754;background:#fff;color:#0F5132;border-radius:8px;padding:5px 9px;font-size:.72rem;font-weight:800;cursor:pointer">💬 Relay Chat</button>
                     </div>
                     <details style="font-size:.72rem;color:#475569">
                       <summary style="cursor:pointer;font-weight:700;color:#B45309">⚖️ Weight / Quality Mismatch? Adjust Price</summary>
@@ -22396,6 +22487,9 @@ window.SG_VENDORS = (function () {
               else { msg.style.color = '#DC2626'; msg.textContent = d.error || 'Adjustment failed.'; }
             });
           });
+          body.querySelectorAll('[data-v-rc]').forEach((b) => {
+            b.addEventListener('click', () => openRelayChat(b.dataset.vRc, 'vendor', b.dataset.vRcTitle));
+          });
         }
       } else {
         const list = loadLocalOrders();
@@ -22412,9 +22506,13 @@ window.SG_VENDORS = (function () {
                 </div>
                 <div style="color:#475569;margin:3px 0">${esc(o.vendorName)} • Total: <strong>₹${o.settlement?.buyerTotalInr}</strong> (incl. delivery ₹${o.settlement?.deliveryFeeInr})</div>
                 <div style="background:#ECFDF5;border-radius:8px;padding:6px 8px;margin-top:5px;font-weight:800;color:#065F46">🔐 Handover OTP: ${esc(o.handoverOtp || '----')} (share ONLY at delivery!)</div>
+                <button type="button" data-open-rc="${esc(o.id)}" data-rc-title="${esc(o.title)}" style="margin-top:6px;border:1px solid #198754;background:#fff;color:#0F5132;border-radius:8px;padding:5px 10px;font-size:.74rem;font-weight:800;cursor:pointer">💬 Relay Chat via ScrapGenius</button>
               </div>`).join('') || '<div style="font-size:.82rem;color:#64748B">No local vendor orders yet. Browse Vendors or post an "I Need This!" request.</div>'}
           </div>
         `;
+        body.querySelectorAll('[data-open-rc]').forEach((b) => {
+          b.addEventListener('click', () => openRelayChat(b.dataset.openRc, 'customer', b.dataset.rcTitle));
+        });
       }
     }
 
@@ -22434,7 +22532,7 @@ window.SG_VENDORS = (function () {
         <div class="section-head">
           <div>
             <h2>🏪 Local Vendors, Reverse Demand &amp; Dual-Fee Control</h2>
-            <p>Manual KYC approval, strike suspension, T+1 trusted tier, separate ledger buckets &amp; live User/Vendor fee slabs.</p>
+            <p>Manual KYC approval, <strong>Private Shop GPS/Address (Admin-Only)</strong>, strike suspension, T+1 trusted tier &amp; separate ledger buckets.</p>
           </div>
           <button id="devVendLoadBtn" class="btn btn-primary btn-sm" type="button">🔄 Load Live Vendors</button>
         </div>
@@ -22461,20 +22559,24 @@ window.SG_VENDORS = (function () {
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Shop</th><th>Type</th><th>City</th><th>Status</th><th>Strikes</th><th>Action</th></tr></thead>
+              <thead><tr><th>Shop</th><th>Type</th><th>Public Zone</th><th>🔒 Private Address / GPS (Admin Only)</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
-                ${d.vendors.map((v) => `
+                ${d.vendors.map((v) => {
+                  const pl = v.privateLocation || {};
+                  const hasGps = Number.isFinite(Number(pl.lat)) && Number.isFinite(Number(pl.lng));
+                  return `
                   <tr>
                     <td><strong>${esc(v.shopName)}</strong></td>
                     <td>${esc(v.category)}</td>
-                    <td>${esc(v.city)}</td>
-                    <td>${esc(v.status)}${v.trustedTier ? ' • T+1' : ''}</td>
-                    <td>${v.strikes || 0}</td>
+                    <td>${esc(v.area)}, ${esc(v.city)}</td>
+                    <td style="font-size:.72rem;white-space:normal;min-width:170px">${esc(pl.address || v.address || '—')}${hasGps ? `<br/><a href="https://maps.google.com/?q=${pl.lat},${pl.lng}" target="_blank" rel="noopener noreferrer" style="color:#6EE7B7">📍 ${pl.lat}, ${pl.lng}</a>` : ''}</td>
+                    <td>${esc(v.status)}${v.trustedTier ? ' • T+1' : ''} (${v.strikes || 0}⚠️)</td>
                     <td style="display:flex;gap:4px">
                       <button class="btn btn-primary btn-sm" data-vr-act="APPROVE" data-vr-id="${esc(v.id)}" type="button">Approve</button>
                       <button class="btn btn-danger btn-sm" data-vr-act="SUSPEND" data-vr-id="${esc(v.id)}" type="button">Suspend</button>
                     </td>
-                  </tr>`).join('')}
+                  </tr>`;
+                }).join('')}
               </tbody>
             </table>
           </div>
